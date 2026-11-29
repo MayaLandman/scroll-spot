@@ -18,7 +18,7 @@ from typing import Any
 
 from reel2map.extract.llm import LANGUAGE_NAMES, Extraction
 from reel2map.extract.prompts import REPORT_TOOL, SYSTEM_PROMPT, build_evidence_text
-from reel2map.models import Frame, Place, Post, Transcript
+from reel2map.models import Frame, LLMUsage, Place, Post, Transcript
 
 log = logging.getLogger(__name__)
 
@@ -128,6 +128,19 @@ class ClaudeCodeExtractor:
         if envelope.get("is_error"):
             raise ClaudeCodeError(f"Claude Code error: {envelope.get('result')}")
         data = parse_json_object(envelope.get("result", ""))
+        raw_usage = envelope.get("usage") or {}
+        usage = LLMUsage(
+            backend="claude-code",
+            model=self.model,
+            calls=1,
+            # Claude Code reports cached prompt tokens separately; count them as input.
+            input_tokens=sum(
+                int(raw_usage.get(k) or 0)
+                for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
+            ),
+            output_tokens=int(raw_usage.get("output_tokens") or 0),
+            cost_usd=envelope.get("total_cost_usd"),
+        )
 
         places = []
         for raw in data.get("places", []):
@@ -135,4 +148,4 @@ class ClaudeCodeExtractor:
                 places.append(Place.model_validate(raw))
             except ValueError as exc:
                 log.warning("dropping malformed place %r: %s", raw, exc)
-        return Extraction(summary=data.get("summary", ""), places=places)
+        return Extraction(summary=data.get("summary", ""), places=places, usage=usage)

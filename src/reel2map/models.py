@@ -99,6 +99,11 @@ class GeoMatch(BaseModel):
 
 class ResolvedPlace(Place):
     geo: GeoMatch | None = None
+    match_score: float | None = Field(
+        default=None, description="Similarity between the extracted and the geocoded name (0-1)"
+    )
+    needs_review: bool = False
+    review_reason: str | None = None
 
     @property
     def maps_url(self) -> str:
@@ -115,6 +120,28 @@ class StageTiming(BaseModel):
     seconds: float
 
 
+class LLMUsage(BaseModel):
+    backend: str
+    model: str | None = None
+    calls: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cost_usd: float | None = Field(default=None, description="Reported by the backend, if any")
+
+    def add(self, other: LLMUsage) -> LLMUsage:
+        cost = None
+        if self.cost_usd is not None or other.cost_usd is not None:
+            cost = (self.cost_usd or 0) + (other.cost_usd or 0)
+        return self.model_copy(
+            update={
+                "calls": self.calls + other.calls,
+                "input_tokens": self.input_tokens + other.input_tokens,
+                "output_tokens": self.output_tokens + other.output_tokens,
+                "cost_usd": cost,
+            }
+        )
+
+
 class ExtractionResult(BaseModel):
     post: Post
     transcript: Transcript | None = None
@@ -123,3 +150,5 @@ class ExtractionResult(BaseModel):
     places: list[ResolvedPlace] = Field(default_factory=list)
     timings: list[StageTiming] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
+    usage: LLMUsage | None = None
+    cached: bool = False

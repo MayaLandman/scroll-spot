@@ -7,7 +7,6 @@ reel2map serve
 
 from __future__ import annotations
 
-import logging
 from pathlib import Path
 from typing import Annotated
 
@@ -18,8 +17,10 @@ from rich.table import Table
 from reel2map import __version__
 from reel2map.config import get_settings
 from reel2map.export import FORMATS, export
+from reel2map.logs import setup_logging
 from reel2map.models import ExtractionResult
 from reel2map.pipeline import Options, Pipeline
+from reel2map.storage import Database, ResultCache
 
 app = typer.Typer(add_completion=False, help="Turn recommendation videos into a map of places.")
 console = Console(stderr=True)
@@ -51,15 +52,37 @@ def _print_table(result: ExtractionResult) -> None:
             p.category,
             p.city or "",
             f"{p.confidence:.2f}",
-            (p.geo.address or "yes")[:40] if p.geo else "[yellow]no[/]",
+            _map_cell(p),
             p.why[:80],
         )
     console.print(table)
     for w in result.warnings:
         console.print(f"[yellow]warning:[/] {w}")
-    console.print(
-        "[dim]" + "  ".join(f"{t.stage}: {t.seconds:.1f}s" for t in result.timings) + "[/]"
-    )
+    footer = "  ".join(f"{t.stage}: {t.seconds:.1f}s" for t in result.timings)
+    if result.cached:
+        footer = "from cache (use --no-cache to run again)"
+    if result.usage:
+        u = result.usage
+        footer += f"  ·  {u.backend}: {u.input_tokens:,} in / {u.output_tokens:,} out tokens"
+        if u.cost_usd:
+            footer += f", ${u.cost_usd:.3f}"
+    console.print(f"[dim]{footer}[/]")
+
+
+REVIEW_TEXT = {
+    "name_mismatch": "different name on the map",
+    "far_away": "far from the other places",
+    "not_found": "not found on the map",
+    "low_confidence": "model unsure",
+}
+
+
+def _map_cell(p) -> str:
+    text = (p.geo.address or "yes")[:40] if p.geo else ""
+    if p.needs_review:
+        note = REVIEW_TEXT.get(p.review_reason or "", "check")
+        return f"{text} [yellow]check: {note}[/]".strip()
+    return text
 
 
 @app.command()
@@ -88,15 +111,22 @@ def extract(
     keep_media: Annotated[
         Path | None, typer.Option(help="Keep downloaded video and frames in this folder.")
     ] = None,
+    cache: Annotated[
+        bool, typer.Option(help="Reuse earlier results for the same link (stored in SQLite).")
+    ] = True,
     verbose: Annotated[bool, typer.Option("-v", "--verbose")] = False,
 ) -> None:
     """Extract the places recommended in one or more posts."""
-    logging.basicConfig(level=logging.INFO if verbose else logging.WARNING)
+    setup_logging("INFO" if verbose else "WARNING")
     overrides: dict = {"output_language": lang, "backend": backend}
     if cookies_from_browser:
         overrides["cookies_from_browser"] = cookies_from_browser
-    pipeline = Pipeline(get_settings(**overrides))
-    options = Options(transcribe=transcribe, ocr=ocr, geocode=geocode, comments=comments)
+    settings = get_settings(**overrides)
+    store = ResultCache(Database(settings.data_dir / "reel2map.db"))
+    pipeline = Pipeline(settings, cache=store)
+    options = Options(
+        transcribe=transcribe, ocr=ocr, geocode=geocode, comments=comments, use_cache=cache
+    )
 
     results: list[ExtractionResult] = []
     for url in _read_urls(sources):
@@ -132,11 +162,13 @@ def serve(
     host: str = "127.0.0.1",
     port: int = 8000,
     reload: Annotated[bool, typer.Option(help="Auto-reload on code changes.")] = False,
+    json_logs: Annotated[bool, typer.Option(help="One JSON object per log line.")] = False,
 ) -> None:
-    """Run the web app and REST API."""
+    """Run the web app, the REST API and the /metrics endpoint."""
     import uvicorn
 
-    uvicorn.run("reel2map.api.app:app", host=host, port=port, reload=reload)
+    setup_logging(fmt="json" if json_logs else None)
+    uvicorn.run("reel2map.api.app:app", host=host, port=port, reload=reload, log_config=None)
 
 
 @app.command()

@@ -114,7 +114,7 @@ def test_api_job_lifecycle(settings, tmp_path) -> None:
             )
 
     client = TestClient(
-        create_app(pipeline_factory=lambda lang: InstantPipeline(), places_path=tmp_path / "p.json")
+        create_app(pipeline_factory=lambda lang: InstantPipeline(), db_path=":memory:")
     )
     assert client.get("/api/health").json()["status"] == "ok"
     assert "מהריל למפה" in client.get("/").text
@@ -147,8 +147,8 @@ def test_pipeline_fails_fast_without_api_key(settings) -> None:
 
 
 def test_saved_places_crud(tmp_path) -> None:
-    path = tmp_path / "places.json"
-    client = TestClient(create_app(pipeline_factory=lambda lang: None, places_path=path))
+    path = tmp_path / "reel2map.db"
+    client = TestClient(create_app(pipeline_factory=lambda lang: None, db_path=path))
     place = {
         "name": "Roscioli",
         "category": "restaurant",
@@ -174,3 +174,32 @@ def test_saved_places_crud(tmp_path) -> None:
     assert client.delete(f"/api/places/{pid}").status_code == 204
     assert client.get("/api/places").json() == []
     assert client.delete(f"/api/places/{pid}").status_code == 404
+
+
+@needs_ffmpeg
+def test_pipeline_cache_skips_all_work_on_repeat(sample_video, settings) -> None:
+    from reel2map.storage import Database, ResultCache
+
+    calls = []
+    download = _fake_download(sample_video)
+
+    def counting_download(*args, **kwargs):
+        calls.append(args[0])
+        return download(*args, **kwargs)
+
+    pipe = Pipeline(
+        settings,
+        downloader=counting_download,
+        transcriber=lambda a, m: Transcript(),
+        ocr=lambda f: f,
+        extractor=FakeExtractor(),
+        geocoder=FakeGeocoder(),
+        cache=ResultCache(Database(":memory:")),
+    )
+    first = pipe.run("https://www.tiktok.com/@a/video/1?is_from_webapp=1")
+    second = pipe.run("https://www.tiktok.com/@a/video/1")
+    assert not first.cached and second.cached
+    assert [p.name for p in second.places] == [p.name for p in first.places]
+    assert len(calls) == 1
+    third = pipe.run("https://www.tiktok.com/@a/video/1", Options(use_cache=False))
+    assert not third.cached and len(calls) == 2

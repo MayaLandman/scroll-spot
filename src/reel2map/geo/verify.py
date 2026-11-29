@@ -1,0 +1,90 @@
+"""Sanity checks on geocoding results, so wrong pins get flagged instead of trusted.
+
+Geocoding by name is the weakest link in the pipeline: a search for "Da Enzo" can land
+on a different Da Enzo, in another neighbourhood or another city. Three cheap checks:
+
+- name_mismatch: the place found on the map has a clearly different name.
+- far_away:      the pin is far from where the post's other places are (median point).
+- not_found:     nothing was found on the map at all.
+- low_confidence: the model itself was unsure the place is real.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+import statistics
+import unicodedata
+from collections.abc import Sequence
+from difflib import SequenceMatcher
+
+from reel2map.models import ResolvedPlace
+
+GENERIC = set(
+    "the ristorante restaurant trattoria osteria pizzeria pizza bar caffe cafe coffee "  # noqa: SIM905
+    "gelateria pasticceria bakery forno hotel roma rome di da del della la il le de and e".split()
+)
+FAR_KM = 50
+MISMATCH_BELOW = 0.5
+
+
+def _script(text: str) -> str:
+    for ch in text:
+        if ch.isalpha():
+            name = unicodedata.name(ch, "")
+            return name.split()[0] if name else "?"
+    return "?"
+
+
+def _tokens(text: str) -> list[str]:
+    ascii_text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
+    return [t for t in re.findall(r"[a-z0-9]+", ascii_text) if t not in GENERIC]
+
+
+def name_similarity(a: str, b: str) -> float | None:
+    """0..1, or None when the names are in different scripts (e.g. Latin vs Hebrew),
+    where string similarity says nothing."""
+    if _script(a) != _script(b):
+        return None
+    ta, tb = _tokens(a), _tokens(b)
+    if not ta or not tb:
+        return SequenceMatcher(None, a.casefold(), b.casefold()).ratio()
+    ja, jb = " ".join(ta), " ".join(tb)
+    ratio = SequenceMatcher(None, ja, jb).ratio()
+    overlap = len(set(ta) & set(tb)) / min(len(set(ta)), len(set(tb)))
+    contained = ja in jb or jb in ja
+    return round(max(ratio, overlap, 0.9 if contained else 0.0), 2)
+
+
+def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    r = 6371.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = p2 - p1, math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(a))
+
+
+def review(places: Sequence[ResolvedPlace], *, geocoded: bool = True) -> None:
+    """Annotate places in place with match_score / needs_review / review_reason."""
+    located = [p for p in places if p.geo]
+    center = None
+    if len(located) >= 3:
+        center = (
+            statistics.median(p.geo.lat for p in located),  # type: ignore[union-attr]
+            statistics.median(p.geo.lon for p in located),  # type: ignore[union-attr]
+        )
+
+    for place in places:
+        reason = None
+        if place.geo:
+            place.match_score = name_similarity(place.name, place.geo.name)
+            if place.match_score is not None and place.match_score < MISMATCH_BELOW:
+                reason = "name_mismatch"
+            elif center and haversine_km(*center, place.geo.lat, place.geo.lon) > FAR_KM:
+                reason = "far_away"
+        elif geocoded:
+            reason = "not_found"
+        if reason is None and place.confidence < 0.6:
+            reason = "low_confidence"
+        place.needs_review = reason is not None
+        place.review_reason = reason

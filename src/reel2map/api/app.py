@@ -1,37 +1,57 @@
-"""REST API + a small web page.
+"""REST API + the web app.
 
-Extraction takes 20-90 seconds, so it runs as a background job:
-    POST /api/jobs            {"url": "..."}            -> {"id": "...", "status": "queued"}
-    GET  /api/jobs/{id}                                  -> status, current stage, result
+Extraction takes 20-90 seconds, so it runs as a background job on a worker pool. Jobs,
+saved places and a result cache live in SQLite, so nothing is lost on restart.
+
+Jobs
+    POST /api/jobs           {"url": "...", "language": "he"}  -> job (202)
+    POST /api/jobs/batch     {"urls": ["...", "..."]}          -> list of jobs (202)
+    GET  /api/jobs?limit=20                                    -> recent jobs (history)
+    GET  /api/jobs/{id}                                        -> status, stage, result
     GET  /api/jobs/{id}/export?format=csv|kml|geojson|json
 
-Saved places ("my lists" in the web page):
-    GET    /api/places                     all saved places
-    POST   /api/places   {"places": [...]} save places (deduplicated by name + city)
-    PATCH  /api/places/{id} {"in_google": true}
+Saved places ("my lists")
+    GET    /api/places
+    POST   /api/places        {"places": [...]}   (deduplicated by name + city)
+    PATCH  /api/places/{id}   {"in_google": true}
     DELETE /api/places/{id}
+
+Ops
+    GET  /api/health,  GET /metrics (Prometheus),  DELETE /api/cache
 """
 
 from __future__ import annotations
 
-import threading
+import logging
+import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime
-from enum import StrEnum
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.responses import FileResponse, PlainTextResponse, Response
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field, HttpUrl
 
-from reel2map import __version__
-from reel2map.api.store import NewPlace, PlaceStore, SavedPlace
-from reel2map.config import get_settings
+from reel2map import __version__, metrics
+from reel2map.config import Settings, get_settings
 from reel2map.export import export
-from reel2map.models import ExtractionResult
 from reel2map.pipeline import Options, Pipeline
+from reel2map.storage import (
+    Database,
+    Job,
+    JobStatus,
+    JobStore,
+    JobSummary,
+    NewPlace,
+    PlaceStore,
+    ResultCache,
+    SavedPlace,
+)
+
+log = logging.getLogger("reel2map.api")
 
 STATIC = Path(__file__).parent / "static"
 MEDIA_TYPES = {
@@ -40,32 +60,24 @@ MEDIA_TYPES = {
     "geojson": "application/geo+json",
     "json": "application/json",
 }
+MAX_BATCH = 20
 
 
-class JobStatus(StrEnum):
-    QUEUED = "queued"
-    RUNNING = "running"
-    DONE = "done"
-    FAILED = "failed"
-
-
-class JobRequest(BaseModel):
-    url: HttpUrl
+class JobOptions(BaseModel):
     language: str = "he"
     transcribe: bool = True
     ocr: bool = True
     geocode: bool = True
     comments: bool = False
+    use_cache: bool = True
 
 
-class Job(BaseModel):
-    id: str
-    url: str
-    status: JobStatus = JobStatus.QUEUED
-    stage: str | None = None
-    error: str | None = None
-    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
-    result: ExtractionResult | None = None
+class JobRequest(JobOptions):
+    url: HttpUrl
+
+
+class BatchRequest(JobOptions):
+    urls: list[HttpUrl] = Field(min_length=1, max_length=MAX_BATCH)
 
 
 class SavePlaces(BaseModel):
@@ -77,60 +89,80 @@ class PlacePatch(BaseModel):
     category: str | None = None
 
 
-class JobStore:
-    """In-memory store. Swap for Redis/Postgres + a real queue to scale out."""
-
-    def __init__(self) -> None:
-        self._jobs: dict[str, Job] = {}
-        self._lock = threading.Lock()
-
-    def add(self, job: Job) -> None:
-        with self._lock:
-            self._jobs[job.id] = job
-
-    def get(self, job_id: str) -> Job | None:
-        with self._lock:
-            return self._jobs.get(job_id)
-
-    def update(self, job_id: str, **fields) -> None:
-        with self._lock:
-            job = self._jobs[job_id]
-            self._jobs[job_id] = job.model_copy(update=fields)
-
-
 def create_app(
-    pipeline_factory=None, max_workers: int = 2, places_path: Path | None = None
+    pipeline_factory=None,
+    max_workers: int = 2,
+    db_path: Path | str | None = None,
+    settings: Settings | None = None,
 ) -> FastAPI:
+    settings = settings or get_settings()
+    db = Database(db_path or settings.data_dir / "reel2map.db")
+    jobs = JobStore(db)
+    places = PlaceStore(db, legacy_json=settings.data_dir / "places.json" if not db_path else None)
+    cache = ResultCache(db)
+    executor = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="job")
+
+    def default_factory(language: str) -> Pipeline:
+        return Pipeline(get_settings(output_language=language), cache=cache)
+
+    factory = pipeline_factory or default_factory
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        interrupted = jobs.fail_interrupted()
+        if interrupted:
+            log.warning("marked %d interrupted jobs as failed", interrupted)
+        yield
+        executor.shutdown(wait=False, cancel_futures=True)
+
     api = FastAPI(
         title="reel2map",
         version=__version__,
         description="Turn recommendation videos into a map of real places.",
+        lifespan=lifespan,
     )
-    store = JobStore()
-    places = PlaceStore(places_path or get_settings().data_dir / "places.json")
-    executor = ThreadPoolExecutor(max_workers=max_workers)
 
-    def default_factory(language: str) -> Pipeline:
-        return Pipeline(get_settings(output_language=language))
-
-    factory = pipeline_factory or default_factory
-
-    def work(job_id: str, req: JobRequest) -> None:
-        store.update(job_id, status=JobStatus.RUNNING)
+    def work(job_id: str, url: str, opts: JobOptions) -> None:
+        jobs.update(job_id, status=JobStatus.RUNNING)
+        start = time.perf_counter()
+        ctx = {"job_id": job_id, "url": url}
+        log.info("job started", extra=ctx)
         try:
-            result = factory(req.language).run(
-                str(req.url),
+            result = factory(opts.language).run(
+                url,
                 Options(
-                    transcribe=req.transcribe,
-                    ocr=req.ocr,
-                    geocode=req.geocode,
-                    comments=req.comments,
+                    transcribe=opts.transcribe,
+                    ocr=opts.ocr,
+                    geocode=opts.geocode,
+                    comments=opts.comments,
+                    use_cache=opts.use_cache,
                 ),
-                progress=lambda stage: store.update(job_id, stage=stage),
+                progress=lambda stage: jobs.update(job_id, stage=stage),
             )
-            store.update(job_id, status=JobStatus.DONE, stage=None, result=result)
+            jobs.update(job_id, status=JobStatus.DONE, stage=None, result=result)
+            metrics.JOBS.labels("done").inc()
+            log.info(
+                "job done",
+                extra={
+                    **ctx,
+                    "places": len(result.places),
+                    "cached": result.cached,
+                    "seconds": round(time.perf_counter() - start, 1),
+                },
+            )
         except Exception as exc:
-            store.update(job_id, status=JobStatus.FAILED, error=str(exc))
+            jobs.update(job_id, status=JobStatus.FAILED, stage=None, error=str(exc))
+            metrics.JOBS.labels("failed").inc()
+            log.warning("job failed", extra={**ctx, "error": str(exc)})
+        finally:
+            metrics.JOBS_IN_PROGRESS.dec()
+
+    def submit(url: str, opts: JobOptions) -> Job:
+        job = Job(id=uuid.uuid4().hex[:12], url=url)
+        jobs.add(job)
+        metrics.JOBS_IN_PROGRESS.inc()
+        executor.submit(work, job.id, url, opts)
+        return job
 
     @api.get("/", include_in_schema=False)
     def index() -> FileResponse:
@@ -138,25 +170,36 @@ def create_app(
 
     @api.get("/api/health")
     def health() -> dict:
+        db.execute("SELECT 1")
         return {"status": "ok", "version": __version__}
+
+    @api.get("/metrics", include_in_schema=False)
+    def prometheus() -> Response:
+        return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
     @api.post("/api/jobs", status_code=202)
     def create_job(req: JobRequest) -> Job:
-        job = Job(id=uuid.uuid4().hex[:12], url=str(req.url))
-        store.add(job)
-        executor.submit(work, job.id, req)
-        return job
+        return submit(str(req.url), req)
+
+    @api.post("/api/jobs/batch", status_code=202)
+    def create_batch(req: BatchRequest) -> list[Job]:
+        unique = list(dict.fromkeys(str(u) for u in req.urls))
+        return [submit(url, req) for url in unique]
+
+    @api.get("/api/jobs")
+    def list_jobs(limit: int = Query(20, ge=1, le=100)) -> list[JobSummary]:
+        return jobs.recent(limit)
 
     @api.get("/api/jobs/{job_id}")
     def get_job(job_id: str) -> Job:
-        job = store.get(job_id)
+        job = jobs.get(job_id)
         if not job:
             raise HTTPException(404, "job not found")
         return job
 
     @api.get("/api/jobs/{job_id}/export")
     def export_job(job_id: str, format: Literal["csv", "kml", "geojson", "json"] = Query("csv")):
-        job = store.get(job_id)
+        job = jobs.get(job_id)
         if not job:
             raise HTTPException(404, "job not found")
         if not job.result:
@@ -166,6 +209,10 @@ def create_app(
             media_type=MEDIA_TYPES[format],
             headers={"Content-Disposition": f'attachment; filename="places-{job_id}.{format}"'},
         )
+
+    @api.delete("/api/cache")
+    def clear_cache() -> dict:
+        return {"removed": cache.clear()}
 
     @api.get("/api/places")
     def list_places() -> list[SavedPlace]:
@@ -177,8 +224,7 @@ def create_app(
 
     @api.patch("/api/places/{place_id}")
     def patch_place(place_id: str, body: PlacePatch) -> SavedPlace:
-        fields = body.model_dump(exclude_none=True)
-        updated = places.update(place_id, **fields)
+        updated = places.update(place_id, **body.model_dump(exclude_none=True))
         if not updated:
             raise HTTPException(404, "place not found")
         return updated
@@ -191,4 +237,10 @@ def create_app(
     return api
 
 
-app = create_app()
+def __getattr__(name: str):
+    # `uvicorn reel2map.api.app:app` creates the app on first access, so importing this
+    # module (e.g. in tests) does not open the database.
+    if name == "app":
+        globals()["app"] = create_app()
+        return globals()["app"]
+    raise AttributeError(name)

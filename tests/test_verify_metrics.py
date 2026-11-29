@@ -1,0 +1,131 @@
+from __future__ import annotations
+
+import json
+import logging
+
+from fastapi.testclient import TestClient
+
+from reel2map.api.app import create_app
+from reel2map.geo.verify import name_similarity, review
+from reel2map.logs import JsonFormatter
+from reel2map.models import ExtractionResult, GeoMatch, LLMUsage, Platform, Post, ResolvedPlace
+
+
+def _place(name, geo_name=None, lat=41.9, lon=12.48, confidence=0.9):
+    geo = (
+        GeoMatch(provider="google", name=geo_name, lat=lat, lon=lon, maps_url="m")
+        if geo_name
+        else None
+    )
+    return ResolvedPlace(name=name, category="restaurant", confidence=confidence, geo=geo)
+
+
+def test_name_similarity() -> None:
+    assert name_similarity("Da Enzo al 29", "Trattoria Da Enzo al 29") >= 0.9
+    assert name_similarity("Roscioli", "Salumeria Roscioli Ristorante") >= 0.9
+    assert name_similarity("Giolitti", "Bar del Fico") < 0.5
+    assert name_similarity("Pantheon", "הפנתיאון") is None  # different scripts: no verdict
+
+
+def test_review_flags_suspicious_places() -> None:
+    places = [
+        _place("Roscioli", "Salumeria Roscioli"),
+        _place("Giolitti", "Giolitti"),
+        _place("Pizzarium", "Pizzarium Bonci"),
+        _place("Bar del Fico", "Bar del Fico", lat=45.46, lon=9.19),  # Milan, not Rome
+        _place("Armando", "Hotel Cosmopolita"),
+        _place("Mystery bakery"),
+        _place("Maybe a bar", "Maybe a bar", confidence=0.4),
+    ]
+    review(places)
+    flags = {p.name: p.review_reason for p in places}
+    assert flags == {
+        "Roscioli": None,
+        "Giolitti": None,
+        "Pizzarium": None,
+        "Bar del Fico": "far_away",
+        "Armando": "name_mismatch",
+        "Mystery bakery": "not_found",
+        "Maybe a bar": "low_confidence",
+    }
+    assert places[0].match_score >= 0.9 and not places[0].needs_review
+
+
+def test_usage_add() -> None:
+    a = LLMUsage(backend="api", calls=1, input_tokens=100, output_tokens=10)
+    b = LLMUsage(backend="api", calls=1, input_tokens=50, output_tokens=5, cost_usd=0.01)
+    total = a.add(b)
+    assert (total.calls, total.input_tokens, total.output_tokens, total.cost_usd) == (
+        2,
+        150,
+        15,
+        0.01,
+    )
+
+
+def test_json_log_formatter_keeps_extra_fields() -> None:
+    record = logging.makeLogRecord(
+        {"msg": "job done", "levelname": "INFO", "name": "x", "job_id": "abc", "places": 3}
+    )
+    line = json.loads(JsonFormatter().format(record))
+    assert line["msg"] == "job done" and line["job_id"] == "abc" and line["places"] == 3
+
+
+def test_batch_metrics_and_history() -> None:
+    class Instant:
+        def run(self, url, options, progress=None):
+            return ExtractionResult(
+                post=Post(url=url, platform=Platform.TIKTOK, id="1"),
+                places=[ResolvedPlace(name="Roscioli", category="restaurant", confidence=0.9)],
+                usage=LLMUsage(
+                    backend="claude-code",
+                    calls=1,
+                    input_tokens=1200,
+                    output_tokens=300,
+                    cost_usd=0.02,
+                ),
+            )
+
+    app = create_app(pipeline_factory=lambda lang: Instant(), db_path=":memory:")
+    with TestClient(app) as client:
+        urls = [
+            "https://www.tiktok.com/@a/video/1",
+            "https://www.tiktok.com/@a/video/2",
+            "https://www.tiktok.com/@a/video/1",
+        ]
+        jobs = client.post("/api/jobs/batch", json={"urls": urls}).json()
+        assert len(jobs) == 2  # duplicates dropped
+        import time
+
+        for _ in range(100):
+            history = client.get("/api/jobs").json()
+            if all(j["status"] == "done" for j in history):
+                break
+            time.sleep(0.02)
+        assert {j["places"] for j in history} == {1}
+
+        text = client.get("/metrics").text
+        assert 'reel2map_jobs_total{status="done"}' in text
+        assert "reel2map_jobs_in_progress 0.0" in text
+        assert client.post("/api/jobs/batch", json={"urls": []}).status_code == 422
+        assert client.delete("/api/cache").json() == {"removed": 0}
+
+
+def test_record_result_counts_tokens_and_reviews() -> None:
+    from prometheus_client import REGISTRY
+
+    from reel2map import metrics
+
+    def value(name, **labels):
+        return REGISTRY.get_sample_value(name, labels) or 0
+
+    before = value("reel2map_llm_tokens_total", backend="ollama", direction="input")
+    flagged = value("reel2map_places_need_review_total")
+    result = ExtractionResult(
+        post=Post(url="u", platform=Platform.OTHER, id="1"),
+        places=[ResolvedPlace(name="A", category="cafe", needs_review=True)],
+        usage=LLMUsage(backend="ollama", input_tokens=500, output_tokens=20),
+    )
+    metrics.record_result(result)
+    assert value("reel2map_llm_tokens_total", backend="ollama", direction="input") == before + 500
+    assert value("reel2map_places_need_review_total") == flagged + 1

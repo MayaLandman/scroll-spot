@@ -42,6 +42,8 @@ def _queries(place: Place) -> list[str]:
 
 
 class NominatimGeocoder:
+    max_parallel = 1  # the public instance allows one request per second
+
     def __init__(self, settings: Settings, client: httpx.Client | None = None) -> None:
         self.base = settings.nominatim_url.rstrip("/")
         self.client = client or httpx.Client(
@@ -85,6 +87,7 @@ class NominatimGeocoder:
 
 
 class GooglePlacesGeocoder:
+    max_parallel = 4
     URL = "https://places.googleapis.com/v1/places:searchText"
     FIELDS = ",".join(
         [

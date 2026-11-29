@@ -16,7 +16,7 @@ import httpx
 from reel2map.extract.claude_code import parse_json_object
 from reel2map.extract.llm import LANGUAGE_NAMES, Extraction, encode_image
 from reel2map.extract.prompts import REPORT_TOOL, SYSTEM_PROMPT, build_evidence_text
-from reel2map.models import Frame, Place, Post, Transcript
+from reel2map.models import Frame, LLMUsage, Place, Post, Transcript
 
 log = logging.getLogger(__name__)
 
@@ -94,7 +94,16 @@ class OllamaExtractor:
                 f"model {self.model!r} is not installed; run: ollama pull {self.model}"
             )
         resp.raise_for_status()
-        data = parse_json_object(resp.json().get("message", {}).get("content", ""))
+        reply = resp.json()
+        data = parse_json_object(reply.get("message", {}).get("content", ""))
+        usage = LLMUsage(
+            backend="ollama",
+            model=self.model,
+            calls=1,
+            input_tokens=int(reply.get("prompt_eval_count") or 0),
+            output_tokens=int(reply.get("eval_count") or 0),
+            cost_usd=0.0,
+        )
 
         places = []
         for raw in data.get("places", []):
@@ -102,4 +111,4 @@ class OllamaExtractor:
                 places.append(Place.model_validate(raw))
             except ValueError as exc:
                 log.warning("dropping malformed place %r: %s", raw, exc)
-        return Extraction(summary=data.get("summary", ""), places=places)
+        return Extraction(summary=data.get("summary", ""), places=places, usage=usage)

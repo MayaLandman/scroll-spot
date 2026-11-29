@@ -21,7 +21,7 @@ from typing import Any, Protocol
 from PIL import Image
 
 from reel2map.extract.prompts import REPORT_TOOL, SYSTEM_PROMPT, build_evidence_text
-from reel2map.models import Frame, Place, Post, Transcript
+from reel2map.models import Frame, LLMUsage, Place, Post, Transcript
 
 log = logging.getLogger(__name__)
 
@@ -45,6 +45,7 @@ class Extractor(Protocol):
 class Extraction:
     summary: str = ""
     places: list[Place] = field(default_factory=list)
+    usage: LLMUsage | None = None
 
 
 def encode_image(frame: Frame, max_side: int = 768) -> dict[str, Any]:
@@ -129,6 +130,14 @@ class ClaudeExtractor:
             tool_choice={"type": "tool", "name": REPORT_TOOL["name"]},
             messages=[{"role": "user", "content": content}],
         )
+        raw_usage = getattr(response, "usage", None)
+        usage = LLMUsage(
+            backend="api",
+            model=self.model,
+            calls=1,
+            input_tokens=getattr(raw_usage, "input_tokens", 0) or 0,
+            output_tokens=getattr(raw_usage, "output_tokens", 0) or 0,
+        )
         for block in response.content:
             if getattr(block, "type", None) == "tool_use":
                 data = block.input or {}
@@ -138,9 +147,9 @@ class ClaudeExtractor:
                         places.append(Place.model_validate(raw))
                     except ValueError as exc:
                         log.warning("dropping malformed place %r: %s", raw, exc)
-                return Extraction(summary=data.get("summary", ""), places=places)
+                return Extraction(summary=data.get("summary", ""), places=places, usage=usage)
         log.warning("model returned no tool call (stop_reason=%s)", response.stop_reason)
-        return Extraction()
+        return Extraction(usage=usage)
 
     def extract(
         self, post: Post, transcript: Transcript | None, frames: Sequence[Frame]
@@ -164,7 +173,13 @@ class ClaudeExtractor:
         with ThreadPoolExecutor(max_workers=self.max_parallel) as pool:
             results = list(pool.map(run, range(len(groups))))
         summary = next((r.summary for r in results if r.summary), "")
-        return Extraction(summary=summary, places=merge_places([r.places for r in results]))
+        usage = None
+        for r in results:
+            if r.usage:
+                usage = r.usage if usage is None else usage.add(r.usage)
+        return Extraction(
+            summary=summary, places=merge_places([r.places for r in results]), usage=usage
+        )
 
 
 def _image_groups(frames: Sequence[Frame], per_call: int, max_calls: int = 4) -> list[list[Frame]]:

@@ -16,9 +16,11 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
+from reel2map import metrics
 from reel2map.config import Settings
 from reel2map.extract.llm import ClaudeExtractor, Extractor
 from reel2map.geo.geocoder import Geocoder, make_geocoder
+from reel2map.geo.verify import review
 from reel2map.media import ffmpeg
 from reel2map.media.frames import extract_frames, frames_from_images
 from reel2map.models import (
@@ -30,6 +32,7 @@ from reel2map.models import (
     Transcript,
 )
 from reel2map.scraper.download import download_post
+from reel2map.storage import ResultCache, cache_key
 
 log = logging.getLogger(__name__)
 
@@ -43,6 +46,7 @@ class Options:
     geocode: bool = True
     comments: bool = False
     min_confidence: float = 0.35
+    use_cache: bool = True
 
 
 class Pipeline:
@@ -55,6 +59,7 @@ class Pipeline:
         ocr: Callable[[list[Frame]], list[Frame]] | None = None,
         extractor: Extractor | None = None,
         geocoder: Geocoder | None = None,
+        cache: ResultCache | None = None,
     ) -> None:
         self.settings = settings
         self.downloader = downloader
@@ -62,6 +67,7 @@ class Pipeline:
         self._ocr = ocr
         self._extractor = extractor
         self._geocoder = geocoder
+        self.cache = cache
 
     # Lazy defaults: heavy models are only loaded when a stage actually runs.
     @property
@@ -112,9 +118,24 @@ class Pipeline:
             try:
                 yield
             finally:
-                timings.append(
-                    StageTiming(stage=name, seconds=round(time.perf_counter() - start, 2))
-                )
+                seconds = time.perf_counter() - start
+                metrics.STAGE_SECONDS.labels(stage=name).observe(seconds)
+                timings.append(StageTiming(stage=name, seconds=round(seconds, 2)))
+
+        key = cache_key(
+            url,
+            language=self.settings.output_language,
+            transcribe=options.transcribe,
+            ocr=options.ocr,
+            geocode=options.geocode,
+            comments=options.comments,
+        )
+        if self.cache and options.use_cache:
+            hit = self.cache.get(key)
+            if hit is not None:
+                say("cache")
+                metrics.CACHE_HITS.inc()
+                return hit.model_copy(update={"cached": True})
 
         # Fail fast on configuration errors (e.g. a missing API key) before spending a
         # minute on downloading and transcribing.
@@ -138,18 +159,15 @@ class Pipeline:
             ]
             if options.geocode and places:
                 with stage("geocode"):
-                    for place in places:
-                        try:
-                            place.geo = self.geocoder.locate(place)
-                        except Exception as exc:
-                            warnings.append(f"geocoding failed for {place.name}: {exc}")
+                    self._geocode(places, warnings)
+            review(places, geocoded=options.geocode)
 
             # Paths point into a temp dir that is about to be deleted.
             if workdir is None:
                 post = post.model_copy(update={"video_path": None, "image_paths": []})
                 frames = [f.model_copy(update={"path": Path(f.path.name)}) for f in frames]
 
-        return ExtractionResult(
+        result = ExtractionResult(
             post=post,
             transcript=transcript,
             frames=frames,
@@ -157,7 +175,28 @@ class Pipeline:
             places=places,
             timings=timings,
             warnings=warnings,
+            usage=extraction.usage,
         )
+        metrics.record_result(result)
+        if self.cache and not result.warnings:
+            # Partial results (e.g. transcription failed) are not cached, so a retry can do better.
+            self.cache.put(key, url, result)
+        return result
+
+    def _geocode(self, places: list[ResolvedPlace], warnings: list[str]) -> None:
+        """Look places up concurrently when the backend allows it (Google does,
+        the public Nominatim instance asks for one request per second)."""
+        geocoder = self.geocoder
+
+        def locate(place: ResolvedPlace) -> None:
+            try:
+                place.geo = geocoder.locate(place)
+            except Exception as exc:
+                warnings.append(f"geocoding failed for {place.name}: {exc}")
+
+        workers = max(1, getattr(geocoder, "max_parallel", 1))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            list(pool.map(locate, places))
 
     def _analyse_media(self, post, wd, options, stage, warnings):
         """Speech and pictures are independent, so run them side by side."""

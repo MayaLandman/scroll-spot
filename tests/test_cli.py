@@ -15,7 +15,7 @@ runner = CliRunner()
 class FakePipeline:
     calls: ClassVar[list[str]] = []
 
-    def __init__(self, settings):
+    def __init__(self, settings, **kwargs):
         self.settings = settings
 
     def run(self, url, options, workdir=None, progress=None):
@@ -44,6 +44,7 @@ class FakePipeline:
 
 
 def test_extract_reads_url_file_and_skips_failures(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("REEL2MAP_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setattr(cli, "Pipeline", FakePipeline)
     FakePipeline.calls = []
     urls = tmp_path / "urls.txt"
@@ -60,7 +61,8 @@ def test_extract_reads_url_file_and_skips_failures(monkeypatch, tmp_path: Path) 
     assert [r["Name"] for r in rows] == ["Roscioli"]
 
 
-def test_extract_fails_when_nothing_worked(monkeypatch) -> None:
+def test_extract_fails_when_nothing_worked(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("REEL2MAP_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setattr(cli, "Pipeline", FakePipeline)
     result = runner.invoke(cli.app, ["extract", "https://www.tiktok.com/@a/broken/1"])
     assert result.exit_code == 1
