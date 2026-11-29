@@ -8,19 +8,24 @@
 
 "10 places you can't miss in Rome" videos are great for discovering places but hard to act on. The names fly by as text overlays, get mentioned out loud, or show up only in the comments. reel2map scrapes the whole post: it downloads the video, transcribes the speech, reads the on-screen text, and looks at the frames. Then it uses an LLM to work out every place that's recommended and finds each one on the map. You get CSV, KML or GeoJSON files that you can import into Google My Maps or Google Earth.
 
-Example (illustrative output):
+Real output on one of the synthetic test clips (`scripts/make_synthetic_eval.py`), with the `claude-code` backend:
 
 ```console
-$ reel2map extract https://www.tiktok.com/@someone/video/7701458645501988126 -o rome.csv
+$ reel2map extract examples/eval/synthetic/rome_top3.mp4 --backend claude-code --no-geocode -o rome.csv
 
-                        8 must-try spots in central Rome
- #  Place                 Category     City   Conf.  Found on map                Why
- 1  Roscioli Salumeria    restaurant   Rome   0.97   Via dei Giubbonari 21, …    Carbonara and burrata…
- 2  Pizzarium Bonci       pizzeria     Rome   0.95   Via della Meloria 43, …     Pizza by the slice…
- …
-download: 6.2s  transcribe + frames + ocr: 21.4s  extract: 14.9s  geocode: 8.1s
-saved 8 places to rome.csv
+  A short listicle of the top 3 food spots in Rome: a carbonara restaurant, a pizza al taglio shop and a gelateria.
+┏━━━┳━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━┳━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ # ┃ Place           ┃ Category   ┃ City ┃ Conf. ┃ Why                                          ┃
+┡━━━╇━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━╇━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ 1 │ Roscioli        │ restaurant │ Rome │ 0.90  │ Recommended for its carbonara, priced at 16… │
+│ 2 │ Pizzarium Bonci │ pizzeria   │ Rome │ 0.90  │ Recommended for its pizza al taglio (pizza…  │
+│ 3 │ Giolitti        │ gelato     │ Rome │ 0.88  │ Listed as the third top food spot in Rome…   │
+└───┴─────────────────┴────────────┴──────┴───────┴──────────────────────────────────────────────┘
+download: 0.0s  transcribe + frames + ocr: 1.4s  extract: 8.4s  ·  claude-code: 91,228 in / 717 out tokens, $0.079
+saved 3 places to rome.csv
 ```
+
+The clip also shows decoy lines ("carbonara 16 EUR", "pizza al taglio"), which were correctly not reported as places.
 
 ## How it works
 
@@ -35,7 +40,10 @@ flowchart LR
     E --> F
     D -->|frames ranked by<br/>new on-screen text| F
     F -->|places + confidence<br/>+ evidence| G[Geocoding<br/>Google Places or<br/>OpenStreetMap]
-    G --> H[CSV / KML / GeoJSON / JSON<br/>REST API + web map]
+    G --> V[Verification<br/>name similarity,<br/>distance outliers]
+    V --> H[CSV / KML / GeoJSON / JSON<br/>REST API + web app]
+    V -.->|results by URL| S[(SQLite<br/>jobs, lists, cache)]
+    S -.->|cache hit| H
 ```
 
 | Stage | What it does | Why it's built this way |
@@ -45,7 +53,9 @@ flowchart LR
 | **Frames** | ffmpeg picks a frame whenever the scene changes, and at least one every N seconds. Near-duplicates are then removed by comparing small grayscale thumbnails and counting the pixels that changed strongly. | These videos are usually "one place per shot". The goal is one good frame per shot, not hundreds of nearly identical ones. Counting strongly changed pixels, instead of averaging the difference, keeps frames where only the title overlay changed. |
 | **OCR** | RapidOCR (PaddleOCR models running on ONNX Runtime) reads the text overlays on each kept frame. | Runs on CPU and needs no system packages. The OCR text also decides which frames are worth sending to the LLM as images (*novelty ranking*). |
 | **Extraction** | Claude gets all the text evidence plus the selected frames, and must reply by calling a `report_places` tool with a JSON schema. Long videos are split into consecutive slices that are processed in parallel and then merged. | A forced tool call guarantees structured output. Cross-checking speech, OCR and images corrects errors that each source makes on its own. Each place records which sources support it and a confidence score. |
-| **Geocoding** | Google Places API (New) Text Search if a key is set, otherwise OpenStreetMap Nominatim. Queries start specific and get looser (name + street + city, then name + city, then name + country). | Both backends share the same interface. Nominatim works for free with no key, and the client respects its 1 request/second usage policy. |
+| **Geocoding** | Google Places API (New) Text Search if a key is set, otherwise OpenStreetMap Nominatim. Queries start specific and get looser (name + street + city, then name + city, then name + country). | Both backends share the same interface. Google lookups run concurrently; the Nominatim client respects its 1 request/second usage policy. |
+| **Verification** | Every pin gets a name-similarity score against the extracted name (distinctive words only, typo-tolerant), and is flagged when the names differ, the pin is far (>50 km) from the post's other places, nothing was found, or the model was unsure. | Geocoding by name is the weakest link: "Da Enzo" can land on a different Da Enzo. Flagging suspicious pins is cheaper and more honest than trusting them. |
+| **Caching** | Finished results are stored in SQLite by normalized URL (tracking parameters removed) and options, for 30 days. | The same reel gets shared again and again; a repeat costs nothing and returns instantly. Partial results (e.g. a failed transcription) are not cached. |
 
 Optional stages fail gracefully. If Whisper or OCR isn't installed, or transcription fails, the result gets a warning instead of the whole run crashing.
 
@@ -104,6 +114,12 @@ reel2map extract "https://www.instagram.com/reel/abc/" --cookies-from-browser ch
 
 # faster and cheaper: skip speech, keep the media to inspect it
 reel2map extract URL --no-transcribe --keep-media ./debug
+
+# a video you already have (screen recording, saved reel); clip.txt next to it is used as the caption
+reel2map extract ./clip.mp4
+
+# run again even if the link was analysed before
+reel2map extract URL --no-cache
 ```
 
 ### Web app and REST API
@@ -114,8 +130,8 @@ reel2map serve            # http://127.0.0.1:8000, API docs at /docs
 
 The web app (in Hebrew, right-to-left) has two tabs:
 
-- **Analyze a reel:** paste a link and follow the stages live (download, speech and on-screen text, extraction, geocoding). Each place comes back as a card grouped by type, with a short explanation, a Google Maps link, the second in the video where it appears, and a save button.
-- **My lists:** saved places grouped by country, then city, then type (restaurants, pizzerias, cafes…), the way Google Maps saved lists are usually organized. Each list shows the list name and city tag to use in Google Maps, lets you tick off what's already there, and everything can be exported to CSV for Google My Maps. Saved places live in a small JSON file (`REEL2MAP_DATA_DIR`, by default `~/.local/share/reel2map`).
+- **Analyze reels:** paste one or several links (one per line) and follow each one's stages live in a "recent analyses" list that survives reloads. Results open with a map whose numbered pins match the cards. Each place is grouped by type, with a short explanation, a Google Maps link, the second in the video where it appears, and a save button; places that failed verification are marked with the reason. The model, tokens and cost of the analysis are shown at the bottom.
+- **My lists:** saved places grouped by country, then city, then type (restaurants, pizzerias, cafes…), the way Google Maps saved lists are usually organized. Each city has a map, and each list shows the list name and city tag to use in Google Maps, lets you tick off what's already there, and everything can be exported to CSV for Google My Maps.
 
 ```bash
 curl -X POST localhost:8000/api/jobs -H 'Content-Type: application/json' \
@@ -124,13 +140,19 @@ curl -X POST localhost:8000/api/jobs -H 'Content-Type: application/json' \
 
 curl localhost:8000/api/jobs/3f2a9c1b7d4e                      # status, current stage, result
 curl localhost:8000/api/jobs/3f2a9c1b7d4e/export?format=kml    # csv | kml | geojson | json
+
+curl -X POST localhost:8000/api/jobs/batch -H 'Content-Type: application/json' \
+     -d '{"urls": ["https://…/1", "https://…/2"]}'               # up to 20 links
+curl localhost:8000/api/jobs?limit=20                           # history
+curl localhost:8000/metrics                                     # Prometheus
 ```
+
+Jobs, saved places and the result cache are kept in SQLite (`REEL2MAP_DATA_DIR`, by default `~/.local/share/reel2map`), so they survive restarts; jobs that were running when the server stopped are marked as failed.
 
 ### Docker
 
 ```bash
-docker build -t reel2map .
-docker run --rm -p 8000:8000 --env-file .env reel2map
+docker compose up --build        # http://localhost:8000, data in a named volume, JSON logs
 ```
 
 ## Troubleshooting
@@ -141,6 +163,27 @@ docker run --rm -p 8000:8000 --env-file .env reel2map
 | `invalid literal for int()` inside `packaging/version.py` during install | You're on a pre-release Python (e.g. `3.12.0b1`). Recreate the venv with a stable release. |
 | `brew install ffmpeg` tries to compile and fails | Not needed: reel2map falls back to the ffmpeg bundled with `imageio-ffmpeg`. |
 | Instagram: `login required` | Pass `--cookies-from-browser chrome` (or set `REEL2MAP_COOKIES_FROM_BROWSER`). |
+
+## Measuring quality
+
+`reel2map eval` runs the pipeline over labelled posts and reports precision, recall and F1 of the extracted place names, with fuzzy one-to-one matching. Use it before and after changing a prompt, a model or a frame setting, and keep the change only if the numbers improve.
+
+```bash
+python scripts/make_synthetic_eval.py examples/eval/synthetic     # 3 reels, 10 places, with decoys
+reel2map eval examples/eval/synthetic/dataset.jsonl --no-transcribe --report report.json
+```
+
+| Dataset | Backend | Posts | Places | Precision | Recall | F1 |
+|---|---|---|---|---|---|---|
+| Synthetic title-card reels | `claude-code` (Sonnet) | 3 | 10 | 1.00 | 1.00 | 1.00 |
+
+The synthetic set checks the plumbing (frame selection, OCR, decoys) and is easy by design; real posts are harder. See [examples/eval](examples/eval) for the format, to label your own. `--predictions` scores saved outputs offline, and `--min-f1` turns it into a CI quality gate.
+
+## Observability
+
+- `GET /metrics` exposes Prometheus metrics: stage durations (histogram), jobs by outcome, jobs in progress, places extracted and flagged, cache hits, and LLM tokens and cost by backend.
+- `reel2map serve --json-logs` (or `REEL2MAP_LOG_FORMAT=json`) writes one JSON object per line, with job id, URL, duration and place count, ready for ELK, Loki or CloudWatch.
+- Every result records the model, tokens and (when the backend reports it) cost of its extraction; the CLI and the web app show them.
 
 ## Configuration
 
@@ -163,7 +206,9 @@ All settings are environment variables, which can also go in `.env`:
 | `REEL2MAP_COOKIES_FROM_BROWSER` | none | `chrome`, `firefox`, `safari`… (Instagram) |
 | `REEL2MAP_COOKIES_FILE` | none | Netscape cookies.txt, as an alternative |
 | `REEL2MAP_FFMPEG` | auto | Path to a specific ffmpeg binary |
-| `REEL2MAP_DATA_DIR` | `~/.local/share/reel2map` | Where the web app keeps saved places |
+| `REEL2MAP_DATA_DIR` | `~/.local/share/reel2map` | Where the SQLite database lives (jobs, saved places, result cache) |
+| `REEL2MAP_WHISPER_DEVICE` | `auto` | `cpu`, `cuda`, or `mps` on Apple Silicon (falls back to CPU) |
+| `REEL2MAP_LOG_FORMAT` | `text` | `json` for structured logs |
 
 ## Project layout
 
@@ -180,11 +225,17 @@ src/reel2map/
 │   ├── llm.py            Claude API extractor, slicing long videos, merging duplicates
 │   ├── claude_code.py    same extraction through `claude -p` with a Claude plan login
 │   └── ollama.py         free local models through Ollama, with structured outputs
-├── geo/geocoder.py       Google Places / Nominatim behind one interface
-├── pipeline.py           orchestration, parallel media stages, timings, graceful failures
+├── geo/
+│   ├── geocoder.py       Google Places / Nominatim behind one interface
+│   └── verify.py         name similarity, distance outliers, review flags
+├── pipeline.py           orchestration, parallel stages, cache, timings, graceful failures
+├── storage.py            SQLite: jobs, saved places, result cache
+├── evaluate.py           precision / recall / F1 against labelled posts
+├── metrics.py            Prometheus metrics
+├── logs.py               text or JSON logging
 ├── export.py             CSV, KML, GeoJSON, JSON
-├── cli.py                Typer CLI
-└── api/                  FastAPI app, background jobs, saved-places store, Hebrew web app
+├── cli.py                Typer CLI: extract, eval, serve
+└── api/                  FastAPI app, background jobs, Hebrew web app with maps
 ```
 
 ## Development
@@ -201,15 +252,17 @@ The tests don't need network access or API keys. yt-dlp, Claude and the geocoder
 
 - **Respect the platforms' terms.** This tool is meant for personal use on public posts you're allowed to view. Rate-limit large batches, and don't redistribute downloaded media.
 - Instagram often requires a logged-in session. Use cookies from your own browser, and never share them.
-- The job store is in memory. For multi-user deployments, swap in Redis or Postgres and a task queue (for example Celery or RQ).
-- Geocoding by name can pick the wrong branch of a chain. When it matters, check the `address` and `confidence` fields.
+- SQLite and an in-process worker pool suit one user or a small team. For a multi-user deployment, move to Postgres and a task queue (for example Celery or RQ) so workers can scale separately.
+- Geocoding by name can pick the wrong branch of a chain. Verification flags the obvious cases; when it matters, check the `address` and `match_score` fields.
 
 ## Roadmap
 
-- [ ] Sync places straight into Google Maps saved lists
-- [ ] Cache results per post ID
-- [ ] Batch mode with a queue and retries
-- [ ] Evaluation set of labelled posts to measure precision and recall of extraction
+- [x] Cache results per post
+- [x] Batch mode
+- [x] Evaluation harness with precision, recall and F1
+- [ ] A labelled set of real posts, and numbers per backend
+- [ ] Share-sheet entry point (iOS Shortcut that posts a link to the API)
+- [ ] Sync places straight into Google Maps saved lists (no public API today)
 
 ## License
 

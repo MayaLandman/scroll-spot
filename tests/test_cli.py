@@ -71,3 +71,14 @@ def test_extract_fails_when_nothing_worked(monkeypatch, tmp_path: Path) -> None:
 def test_version() -> None:
     result = runner.invoke(cli.app, ["version"])
     assert result.exit_code == 0 and result.output.strip()
+
+
+def test_media_files_are_posts_not_url_lists(tmp_path: Path) -> None:
+    clip = tmp_path / "clip.mp4"
+    clip.write_bytes(b"\xce\x00binary")
+    links = tmp_path / "links.txt"
+    links.write_text("https://www.tiktok.com/@a/video/1\n# skip\n")
+    assert cli._read_urls([str(clip), str(links)]) == [
+        str(clip),
+        "https://www.tiktok.com/@a/video/1",
+    ]

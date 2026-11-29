@@ -20,15 +20,23 @@ class TranscriptionUnavailable(RuntimeError):
 
 
 @lru_cache(maxsize=2)
-def _load_model(name: str):
+def _load_model(name: str, device: str = "auto"):
     try:
         from faster_whisper import WhisperModel
     except ImportError as exc:  # pragma: no cover - depends on extras
         raise TranscriptionUnavailable(
             "faster-whisper is not installed; run: pip install 'reel2map[transcribe]'"
         ) from exc
-    # int8 on CPU is fast enough for 1-3 minute clips and needs no GPU.
-    return WhisperModel(name, device="auto", compute_type="int8")
+    # int8 on CPU is fast enough for 1-3 minute clips and needs no GPU. On Apple Silicon,
+    # REEL2MAP_WHISPER_DEVICE=mps uses the GPU (experimental in CTranslate2), falling back
+    # to the CPU if this build does not support it.
+    try:
+        return WhisperModel(name, device=device, compute_type="auto" if device == "mps" else "int8")
+    except (ValueError, RuntimeError) as exc:
+        if device in ("auto", "cpu"):
+            raise
+        log.warning("Whisper device %r unavailable (%s); using the CPU", device, exc)
+        return WhisperModel(name, device="cpu", compute_type="int8")
 
 
 def load_wav(path: Path):
@@ -48,8 +56,12 @@ def load_wav(path: Path):
     return np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0
 
 
-def transcribe(audio: Path, model_name: str = "small") -> Transcript:
-    model = _load_model(model_name)
+def transcribe(audio: Path, model_name: str = "small", device: str | None = None) -> Transcript:
+    if device is None:
+        from reel2map.config import get_settings
+
+        device = get_settings().whisper_device
+    model = _load_model(model_name, device)
     # VAD skips the music-only parts that make Whisper hallucinate lyrics.
     segments, info = model.transcribe(load_wav(audio), vad_filter=True, beam_size=5)
     result = Transcript(

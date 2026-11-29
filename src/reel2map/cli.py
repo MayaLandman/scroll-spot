@@ -30,7 +30,8 @@ def _read_urls(sources: list[str]) -> list[str]:
     urls: list[str] = []
     for src in sources:
         path = Path(src)
-        if not src.startswith("http") and path.is_file():
+        # A .txt (or extension-less) file is a list of links; videos and images are posts.
+        if "://" not in src and path.is_file() and path.suffix.lower() in {"", ".txt", ".list"}:
             urls += [
                 ln.strip()
                 for ln in path.read_text().splitlines()

@@ -37,6 +37,7 @@ class Settings(BaseSettings):
 
     # --- Media processing ---
     whisper_model: str = "small"
+    whisper_device: str = Field(default="auto", description="auto, cpu, cuda or mps")
     scene_threshold: float = 0.30
     frame_interval: float = Field(default=2.0, description="Max seconds between sampled frames.")
     max_frames: int = Field(default=60, description="Frames kept for OCR after dedupe.")
