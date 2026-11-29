@@ -41,19 +41,26 @@ def _tokens(text: str) -> list[str]:
     return [t for t in re.findall(r"[a-z0-9]+", ascii_text) if t not in GENERIC]
 
 
+def _same_token(a: str, b: str) -> bool:
+    return a == b or (min(len(a), len(b)) >= 4 and SequenceMatcher(None, a, b).ratio() >= 0.85)
+
+
 def name_similarity(a: str, b: str) -> float | None:
     """0..1, or None when the names are in different scripts (e.g. Latin vs Hebrew),
-    where string similarity says nothing."""
+    where string similarity says nothing.
+
+    Compares distinctive words (generic ones like "ristorante" or "bar" are dropped),
+    tolerating small typos per word, so "Roscioli" ~ "Salumeria Roscioli" but
+    "B Place" !~ "Z Place"."""
     if _script(a) != _script(b):
         return None
-    ta, tb = _tokens(a), _tokens(b)
+    ta, tb = set(_tokens(a)), set(_tokens(b))
     if not ta or not tb:
-        return SequenceMatcher(None, a.casefold(), b.casefold()).ratio()
-    ja, jb = " ".join(ta), " ".join(tb)
-    ratio = SequenceMatcher(None, ja, jb).ratio()
-    overlap = len(set(ta) & set(tb)) / min(len(set(ta)), len(set(tb)))
-    contained = ja in jb or jb in ja
-    return round(max(ratio, overlap, 0.9 if contained else 0.0), 2)
+        return round(SequenceMatcher(None, a.casefold(), b.casefold()).ratio(), 2)
+    shared = sum(1 for x in ta if any(_same_token(x, y) for y in tb))
+    overlap = shared / min(len(ta), len(tb))
+    jaccard = shared / (len(ta) + len(tb) - shared)
+    return round(0.85 * overlap + 0.15 * jaccard, 2)
 
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:

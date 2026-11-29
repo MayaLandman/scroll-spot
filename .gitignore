@@ -12,3 +12,5 @@ htmlcov/
 *.mp4
 *.wav
 debug/
+examples/eval/synthetic/
+report.json

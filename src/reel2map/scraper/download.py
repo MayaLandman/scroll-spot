@@ -11,7 +11,7 @@ import logging
 import re
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 import httpx
 
@@ -160,9 +160,52 @@ def _alternate_urls(url: str) -> list[str]:
     return []
 
 
+def local_path(url: str) -> Path | None:
+    """A local video, image or folder of images given as a path or a file:// URL."""
+    if url.startswith("file://"):
+        return Path(unquote(urlparse(url).path))
+    if "://" not in url and Path(url).expanduser().exists():
+        return Path(url).expanduser()
+    return None
+
+
+def local_post(path: Path) -> Post:
+    """Analyse a file you already have (screen recording, saved reel, eval fixture).
+
+    An optional sidecar text file next to it (`clip.mp4` -> `clip.txt`) is used as the
+    caption, so hashtags and location hints still help."""
+    path = path.resolve()
+    if path.is_dir():
+        images = sorted(p for p in path.iterdir() if p.suffix.lower() in IMAGE_EXTS)
+        video = None
+    elif path.suffix.lower() in IMAGE_EXTS:
+        images, video = [path], None
+    elif path.suffix.lower() in VIDEO_EXTS:
+        images, video = [], path
+    else:
+        raise DownloadError(f"unsupported file type: {path.name}")
+    sidecar = path.with_suffix(".txt") if path.is_file() else path / "caption.txt"
+    caption = sidecar.read_text(encoding="utf-8") if sidecar.exists() else ""
+    return Post(
+        url=path.as_uri(),
+        platform=Platform.OTHER,
+        id=path.stem,
+        description=caption,
+        hashtags=parse_hashtags(caption),
+        video_path=video,
+        image_paths=images,
+    )
+
+
 def download_post(
     url: str, workdir: Path, settings: Settings, *, with_comments: bool = False
 ) -> Post:
+    local = local_path(url)
+    if local is not None:
+        if not local.exists():
+            raise DownloadError(f"file not found: {local}")
+        return local_post(local)
+
     import yt_dlp  # imported lazily so the rest of the package imports fast
 
     workdir.mkdir(parents=True, exist_ok=True)

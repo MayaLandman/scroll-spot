@@ -171,6 +171,56 @@ def serve(
     uvicorn.run("reel2map.api.app:app", host=host, port=port, reload=reload, log_config=None)
 
 
+@app.command("eval")
+def eval_cmd(
+    dataset: Annotated[Path, typer.Argument(help="JSONL file of labelled posts.")],
+    report: Annotated[Path | None, typer.Option(help="Write the full report as JSON.")] = None,
+    predictions: Annotated[
+        Path | None, typer.Option(help="Score saved predictions instead of running.")
+    ] = None,
+    threshold: Annotated[float, typer.Option(help="Name similarity needed to match.")] = 0.8,
+    backend: Annotated[str, typer.Option(help="LLM backend to evaluate.")] = "auto",
+    transcribe: Annotated[bool, typer.Option(help="Transcribe speech with Whisper.")] = True,
+    min_f1: Annotated[
+        float | None, typer.Option(help="Exit with an error if F1 is below this (for CI).")
+    ] = None,
+) -> None:
+    """Measure precision and recall of place extraction on labelled posts."""
+    import json
+
+    from reel2map.evaluate import evaluate, predictions_from_file
+
+    setup_logging("WARNING")
+    if predictions:
+        predict = predictions_from_file(predictions)
+    else:
+        pipeline = Pipeline(get_settings(backend=backend))
+        options = Options(transcribe=transcribe, geocode=False, use_cache=False)
+
+        def predict(source: str) -> list[str]:
+            return [p.name for p in pipeline.run(source, options).places]
+
+    def show(item) -> None:
+        mark = "[red]error[/]" if item.error else f"P {item.precision:.2f}  R {item.recall:.2f}"
+        console.print(f"{mark}  {item.source}")
+        for name in item.missed:
+            console.print(f"    [yellow]missed[/] {name}")
+        for name in item.extra:
+            console.print(f"    [magenta]extra[/]  {name}")
+        if item.error:
+            console.print(f"    {item.error}")
+
+    result = evaluate(dataset, predict, threshold=threshold, on_item=show)
+    console.print(
+        f"\n[bold]{len(result.items)} posts · precision {result.precision:.2f} · "
+        f"recall {result.recall:.2f} · F1 {result.f1:.2f}[/]"
+    )
+    if report:
+        report.write_text(json.dumps(result.to_dict(), ensure_ascii=False, indent=2))
+    if min_f1 is not None and result.f1 < min_f1:
+        raise typer.Exit(1)
+
+
 @app.command()
 def version() -> None:
     """Print the version."""
