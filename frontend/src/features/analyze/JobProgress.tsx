@@ -1,7 +1,7 @@
 import type { Job } from "../../api/client";
 import { useI18n } from "../../i18n/context";
 
-const ORDER = ["queued", "download", "transcribe + frames + ocr", "extract", "geocode"];
+const ORDER = ["queued", "download", "transcribe + frames + ocr", "extract", "geocode", "research"];
 
 /** The pipeline really is a sequence, so progress is shown as steps along one bar. */
 export function JobProgress({ job }: { job: Job }) {

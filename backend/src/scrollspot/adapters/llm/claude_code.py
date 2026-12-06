@@ -10,40 +10,28 @@ from __future__ import annotations
 
 import json
 import logging
-import re
 import shutil
 import subprocess
 from collections.abc import Callable, Sequence
-from typing import Any
 
-from scrollspot.adapters.llm.base import LANGUAGE_NAMES, Extraction
+from scrollspot.adapters.llm.base import (
+    LANGUAGE_NAMES,
+    Extraction,
+    LLMReplyError,
+    parse_json_object,
+)
 from scrollspot.adapters.llm.prompts import REPORT_TOOL, SYSTEM_PROMPT, build_evidence_text
 from scrollspot.domain.models import Frame, LLMUsage, Place, Post, Transcript
 
 log = logging.getLogger(__name__)
 
-JSON_BLOCK_RE = re.compile(r"\{.*\}", re.DOTALL)
 
-
-class ClaudeCodeError(RuntimeError):
+class ClaudeCodeError(LLMReplyError):
     pass
 
 
 def claude_cli() -> str | None:
     return shutil.which("claude")
-
-
-def parse_json_object(text: str) -> dict[str, Any]:
-    """Pull the JSON object out of a reply, tolerating ``` fences or a stray sentence."""
-    text = text.strip()
-    fenced = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.DOTALL)
-    candidate = fenced.group(1) if fenced else (JSON_BLOCK_RE.search(text) or [None])[0]
-    if not candidate:
-        raise ClaudeCodeError(f"no JSON object in Claude Code reply: {text[:300]!r}")
-    try:
-        return json.loads(candidate)
-    except json.JSONDecodeError as exc:
-        raise ClaudeCodeError(f"invalid JSON from Claude Code: {exc}") from exc
 
 
 class ClaudeCodeExtractor:

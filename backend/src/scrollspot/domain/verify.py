@@ -84,7 +84,11 @@ def review(places: Sequence[ResolvedPlace], *, geocoded: bool = True) -> None:
 
     for place in places:
         reason = None
-        if place.geo and place.geo.approximate:
+        if place.geo and place.web_source:
+            # Found through web research and pinned by street address: the pin's name is
+            # the street, so there is nothing to compare.
+            reason = None
+        elif place.geo and place.geo.approximate:
             # The pin is the landmark from the video, so its name is not expected to match.
             reason = "approximate"
         elif place.geo:

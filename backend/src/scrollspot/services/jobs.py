@@ -50,6 +50,7 @@ class JobService:
                     ocr=opts.ocr,
                     geocode=opts.geocode,
                     comments=opts.comments,
+                    research=opts.research,
                     use_cache=opts.use_cache,
                 ),
                 progress=lambda stage: self.jobs.set_stage(job.id, stage),

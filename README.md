@@ -89,6 +89,7 @@ flowchart LR
 | **Extraction** | Claude gets all the text evidence plus the selected frames, and must reply by calling a `report_places` tool with a JSON schema. Long videos are split into consecutive slices that are processed in parallel and then merged. | A forced tool call guarantees structured output. Cross-checking speech, OCR and images corrects errors that each source makes on its own. Each place records which sources support it and a confidence score. |
 | **Geocoding** | Google Places API (New) Text Search if a key is set, otherwise OpenStreetMap Nominatim. Queries start specific and get looser (name + street + city, then name + city, then name + country). | Both backends share the same interface. Google lookups run concurrently; the Nominatim client respects its 1 request/second usage policy. |
 | **Verification** | Every pin gets a name-similarity score against the extracted name (distinctive words only, typo-tolerant), and is flagged when the names differ, the pin is far (>50 km) from the post's other places, nothing was found, or the model was unsure. | Geocoding by name is the weakest link: "Da Enzo" can land on a different Da Enzo. Flagging suspicious pins is cheaper and more honest than trusting them. |
+| **Web research** | Places the map lookup can't pin (pop-ups, seasonal markets, small venues, misheard names) are looked up on the web by Claude, with the API's web search tool or Claude Code's WebSearch. It confirms the place matches the video, returns its official spelling and street address, and the address is geocoded. | Map data misses many of the places these videos love, and a name heard in a video can be slightly off ("Palazzo Talia" for "Palazzo Talìa"). Searching like a person would, then pinning by address, fixes both, and the source page is kept so the user can check it. |
 | **Caching** | Finished results are stored in SQLite by normalized URL (tracking parameters removed) and options, for 30 days. | The same reel gets shared again and again; a repeat costs nothing and returns instantly. Partial results (e.g. a failed transcription) are not cached. |
 
 Optional stages fail gracefully. If Whisper or OCR isn't installed, or transcription fails, the result gets a warning instead of the whole run crashing.
@@ -254,6 +255,7 @@ All settings are environment variables, which can also go in `backend/.env`:
 | `SCROLLSPOT_QUEUE` | `thread` | `thread` (jobs inside the API process) or `redis` (separate workers) |
 | `SCROLLSPOT_REDIS_URL` | `redis://localhost:6379/0` | Used with the Redis queue |
 | `SCROLLSPOT_WORKERS` | `2` | Parallel jobs per process with the thread queue |
+| `SCROLLSPOT_RESEARCH_MAX` | `8` | Places per video to look up on the web when the map can't pin them (`0` turns it off) |
 | `SCROLLSPOT_DEMO` | `false` | Sample results for any link (same as `serve --demo`) |
 | `SCROLLSPOT_WHISPER_DEVICE` | `auto` | `cpu`, `cuda`, or `mps` on Apple Silicon (falls back to CPU) |
 | `SCROLLSPOT_LOG_FORMAT` | `text` | `json` for structured logs |

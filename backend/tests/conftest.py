@@ -30,6 +30,7 @@ def settings(tmp_path: Path) -> Settings:
         cache_dir=tmp_path / "cache",
         data_dir=tmp_path / "data",
         web_dist=tmp_path / "no-web",
+        research_max=0,  # tests that need web research enable it with a fake researcher
     )
 
 

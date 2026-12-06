@@ -74,8 +74,9 @@ The frontend is organized by feature (`analyze`, `lists`, `guided`, `share`) on 
 4. **Media analysis.** Transcription and frame selection + OCR run in parallel. Each is optional and fails soft: a failure becomes a warning, not a crashed job.
 5. **Extraction.** Evidence from every source goes to the model, which must answer through a `report_places` tool with a JSON schema. Long videos are split into up to four consecutive slices processed in parallel, and the results are merged by a normalized name key, keeping the most confident version of each place.
 6. **Filtering and geocoding.** Places under the confidence threshold are dropped. The rest are geocoded concurrently (four at a time for Google, one per second for Nominatim, as its policy requires).
-7. **Verification.** Every pin is scored and flagged when the name differs, it is more than 50 km from the median of the other places, nothing was found, or the model was unsure.
-8. **Store.** The job becomes `done` with its result. Only results without warnings are cached, so a retry after a partial failure can do better.
+7. **Web research.** Places still without a pin, or pinned only at a nearby landmark, are looked up on the web by Claude (up to `research_max` per video, three at a time). A confirmed match brings the official name and street address; the address is geocoded and the source page is kept.
+8. **Verification.** Every pin is scored (pins found by web research are trusted by address) and flagged when the name differs, it is more than 50 km from the median of the other places, nothing was found, or the model was unsure.
+9. **Store.** The job becomes `done` with its result. Only results without warnings are cached, so a retry after a partial failure can do better.
 
 The web app polls the job until it is finished and shows each stage as it happens. With the thread queue, jobs that were running when the process stopped are marked `failed` on restart instead of staying stuck; Redis jobs survive restarts.
 

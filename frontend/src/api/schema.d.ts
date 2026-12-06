@@ -175,6 +175,11 @@ export interface components {
              */
             comments?: boolean;
             /**
+             * Research
+             * @default true
+             */
+            research?: boolean;
+            /**
              * Use Cache
              * @default true
              */
@@ -227,7 +232,7 @@ export interface components {
              * Provider
              * @enum {string}
              */
-            provider: "google" | "nominatim";
+            provider: "google" | "nominatim" | "web";
             /** Name */
             name: string;
             /** Address */
@@ -326,6 +331,11 @@ export interface components {
              */
             comments: boolean;
             /**
+             * Research
+             * @default true
+             */
+            research: boolean;
+            /**
              * Use Cache
              * @default true
              */
@@ -358,6 +368,11 @@ export interface components {
              * @default false
              */
             comments?: boolean;
+            /**
+             * Research
+             * @default true
+             */
+            research?: boolean;
             /**
              * Use Cache
              * @default true
@@ -576,6 +591,11 @@ export interface components {
             needs_review: boolean;
             /** Review Reason */
             review_reason: string | null;
+            /**
+             * Web Source
+             * @description Page that confirmed the place when the map lookup alone could not
+             */
+            web_source: string | null;
             /**
              * Maps Url
              * @description The matched place on Google Maps, or a search for it.

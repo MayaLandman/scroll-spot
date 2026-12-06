@@ -13,8 +13,7 @@ from collections.abc import Sequence
 
 import httpx
 
-from scrollspot.adapters.llm.base import LANGUAGE_NAMES, Extraction, encode_image
-from scrollspot.adapters.llm.claude_code import parse_json_object
+from scrollspot.adapters.llm.base import LANGUAGE_NAMES, Extraction, encode_image, parse_json_object
 from scrollspot.adapters.llm.prompts import REPORT_TOOL, SYSTEM_PROMPT, build_evidence_text
 from scrollspot.domain.models import Frame, LLMUsage, Place, Post, Transcript
 

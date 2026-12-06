@@ -15,6 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import quote_plus
 
 from scrollspot.adapters.geocoding import Geocoder, make_geocoder
 from scrollspot.adapters.llm.base import Extractor
@@ -27,12 +28,14 @@ from scrollspot.core.config import Settings
 from scrollspot.domain.models import (
     ExtractionResult,
     Frame,
+    GeoMatch,
+    LLMUsage,
     Post,
     ResolvedPlace,
     StageTiming,
     Transcript,
 )
-from scrollspot.domain.ports import ResultCache
+from scrollspot.domain.ports import PlaceResearcher, ResultCache
 from scrollspot.domain.urls import cache_key
 from scrollspot.domain.verify import review
 
@@ -47,6 +50,7 @@ class Options:
     ocr: bool = True
     geocode: bool = True
     comments: bool = False
+    research: bool = True
     min_confidence: float = 0.35
     use_cache: bool = True
 
@@ -62,6 +66,7 @@ class Pipeline:
         extractor: Extractor | None = None,
         geocoder: Geocoder | None = None,
         cache: ResultCache | None = None,
+        researcher: PlaceResearcher | None = None,
     ) -> None:
         self.settings = settings
         self.downloader = downloader
@@ -69,6 +74,7 @@ class Pipeline:
         self._ocr = ocr
         self._extractor = extractor
         self._geocoder = geocoder
+        self._researcher = researcher
         self.cache = cache
 
     # Lazy defaults: heavy models are only loaded when a stage actually runs.
@@ -93,6 +99,12 @@ class Pipeline:
         if self._extractor is None:
             self._extractor = make_extractor(self.settings)
         return self._extractor
+
+    @property
+    def researcher(self) -> PlaceResearcher | None:
+        if self._researcher is None:
+            self._researcher = make_researcher(self.settings)
+        return self._researcher
 
     @property
     def geocoder(self) -> Geocoder:
@@ -162,6 +174,19 @@ class Pipeline:
             if options.geocode and places:
                 with stage("geocode"):
                     self._geocode(places, warnings)
+                unpinned = [p for p in places if p.geo is None or p.geo.approximate]
+                if options.research and unpinned and self.settings.research_max > 0:
+                    with stage("research"):
+                        usage = self._research(
+                            unpinned[: self.settings.research_max],
+                            post,
+                            extraction.summary,
+                            warnings,
+                        )
+                    if usage:
+                        extraction.usage = (
+                            usage if extraction.usage is None else extraction.usage.add(usage)
+                        )
             review(places, geocoded=options.geocode)
 
             # Paths point into a temp dir that is about to be deleted.
@@ -199,6 +224,52 @@ class Pipeline:
         workers = max(1, getattr(geocoder, "max_parallel", 1))
         with ThreadPoolExecutor(max_workers=workers) as pool:
             list(pool.map(locate, places))
+
+    def _research(
+        self, places: list[ResolvedPlace], post: Post, summary: str, warnings: list[str]
+    ) -> LLMUsage | None:
+        """Look up on the web the places the map could not pin, then pin them by address."""
+        try:
+            researcher = self.researcher
+        except Exception as exc:
+            warnings.append(f"web research unavailable: {exc}")
+            return None
+        if researcher is None:
+            return None
+        geocoder = self.geocoder
+        context = summary or (post.description or "")[:300]
+        usages: list[LLMUsage] = []
+
+        def one(place: ResolvedPlace) -> None:
+            try:
+                finding, usage = researcher.research(place, context)
+                if usage:
+                    usages.append(usage)
+                if finding is None:
+                    return
+                point = geocoder.locate_address(finding.address)
+                if point is None:
+                    return
+                place.name = finding.name
+                place.web_source = finding.source_url
+                place.geo = GeoMatch(
+                    provider="web",
+                    name=finding.name,
+                    address=finding.address,
+                    lat=point[0],
+                    lon=point[1],
+                    maps_url="https://www.google.com/maps/search/?api=1&query="
+                    + quote_plus(f"{finding.name}, {finding.address}"),
+                )
+            except Exception as exc:
+                log.warning("web research failed for %s: %s", place.name, exc)
+
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            list(pool.map(one, places))
+        total: LLMUsage | None = None
+        for u in usages:
+            total = u if total is None else total.add(u)
+        return total
 
     def _analyse_media(self, post, wd, options, stage, warnings):
         """Speech and pictures are independent, so run them side by side."""
@@ -240,27 +311,47 @@ class Pipeline:
             return t.result(), f.result()
 
 
+def resolve_backend(settings: Settings) -> str:
+    """`auto` tries, in order: the Claude API (if a key is set), Claude Code signed in with
+    a Claude plan, then a free local model in Ollama."""
+    from scrollspot.adapters.llm.claude_code import claude_cli
+    from scrollspot.adapters.llm.ollama import ollama_running
+
+    if settings.backend != "auto":
+        return settings.backend
+    if settings.anthropic_api_key:
+        return "api"
+    if claude_cli():
+        return "claude-code"
+    if ollama_running(settings.ollama_url):
+        return "ollama"
+    raise ValueError(
+        "No LLM backend available. Use one of: ANTHROPIC_API_KEY in .env (api), "
+        "Claude Code signed in with a Claude plan (claude-code), or a free local "
+        "model with Ollama (ollama). See the README."
+    )
+
+
+def make_researcher(settings: Settings) -> PlaceResearcher | None:
+    """Web research needs a model with web search: the Claude API or Claude Code."""
+    from scrollspot.adapters.llm.claude_code import claude_cli
+    from scrollspot.adapters.llm.research import ClaudeApiResearcher, ClaudeCodeResearcher
+
+    match resolve_backend(settings):
+        case "api" if settings.anthropic_api_key:
+            return ClaudeApiResearcher(settings.anthropic_api_key, settings.model)
+        case "claude-code" if cli := claude_cli():
+            return ClaudeCodeResearcher(cli, settings.claude_code_model)
+    return None
+
+
 def make_extractor(settings: Settings) -> Extractor:
-    """Pick the LLM backend. `auto` tries, in order: the Claude API (if a key is set),
-    Claude Code signed in with a Claude plan, then a free local model in Ollama."""
-    from scrollspot.adapters.llm.claude_code import ClaudeCodeExtractor, claude_cli
-    from scrollspot.adapters.llm.ollama import OllamaExtractor, ollama_running
+    """Pick the LLM backend (see `resolve_backend`)."""
+    from scrollspot.adapters.llm.claude_code import ClaudeCodeExtractor
+    from scrollspot.adapters.llm.ollama import OllamaExtractor
 
     s = settings
-    backend = s.backend
-    if backend == "auto":
-        if s.anthropic_api_key:
-            backend = "api"
-        elif claude_cli():
-            backend = "claude-code"
-        elif ollama_running(s.ollama_url):
-            backend = "ollama"
-        else:
-            raise ValueError(
-                "No LLM backend available. Use one of: ANTHROPIC_API_KEY in .env (api), "
-                "Claude Code signed in with a Claude plan (claude-code), or a free local "
-                "model with Ollama (ollama). See the README."
-            )
+    backend = resolve_backend(s)
     match backend:
         case "api":
             if not s.anthropic_api_key:

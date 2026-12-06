@@ -122,6 +122,7 @@ export function ResultView({ job }: { job: Job }) {
                 why: place.why,
                 number: i + 1,
                 review: place.needs_review ? (place.review_reason ?? "check") : null,
+                webSource: place.web_source,
               }}
               actions={
                 <>

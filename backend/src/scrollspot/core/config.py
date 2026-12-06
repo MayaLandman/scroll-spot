@@ -61,6 +61,13 @@ class Settings(BaseSettings):
     user_agent: str = "scrollspot/0.3 (https://github.com/MayaLandman/scroll-spot)"
     nominatim_url: str = "https://nominatim.openstreetmap.org"
 
+    # --- Web research ---
+    research_max: int = Field(
+        default=8,
+        description="Places per video to look up on the web when the map lookup cannot pin "
+        "them (0 turns research off).",
+    )
+
     # --- Storage and jobs ---
     cache_dir: Path = Path.home() / ".cache" / "scrollspot"
     data_dir: Path = Field(

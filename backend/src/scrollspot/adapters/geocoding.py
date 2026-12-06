@@ -25,6 +25,7 @@ log = logging.getLogger(__name__)
 
 class Geocoder(Protocol):
     def locate(self, place: Place) -> GeoMatch | None: ...
+    def locate_address(self, address: str) -> tuple[float, float] | None: ...
 
 
 def _landmark_query(place: Place) -> str | None:
@@ -123,6 +124,10 @@ class NominatimGeocoder:
             )
         return None
 
+    def locate_address(self, address: str) -> tuple[float, float] | None:
+        hit = self._search(address)
+        return (float(hit["lat"]), float(hit["lon"])) if hit else None
+
 
 class GooglePlacesGeocoder:
     max_parallel = 4
@@ -183,6 +188,11 @@ class GooglePlacesGeocoder:
                 approximate=True,
             )
         return None
+
+    def locate_address(self, address: str) -> tuple[float, float] | None:
+        hit = self._search(address)
+        loc = (hit or {}).get("location")
+        return (loc["latitude"], loc["longitude"]) if loc else None
 
 
 def make_geocoder(settings: Settings) -> Geocoder:

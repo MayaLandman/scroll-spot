@@ -11,7 +11,7 @@ from typing import Protocol
 
 from scrollspot.domain.jobs import Job, JobStatus, JobSummary
 from scrollspot.domain.library import NewPlace, SavedPlace
-from scrollspot.domain.models import ExtractionResult
+from scrollspot.domain.models import ExtractionResult, Finding, LLMUsage, Place
 
 
 class JobRepository(Protocol):
@@ -49,3 +49,9 @@ class ResultCache(Protocol):
 class JobQueue(Protocol):
     def enqueue(self, job_id: str) -> None: ...
     def close(self) -> None: ...
+
+
+class PlaceResearcher(Protocol):
+    """Searches the web for a place the map lookup could not find."""
+
+    def research(self, place: Place, context: str) -> tuple[Finding | None, LLMUsage | None]: ...

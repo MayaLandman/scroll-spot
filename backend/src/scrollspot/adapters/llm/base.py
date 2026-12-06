@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import base64
 import io
+import json
 import logging
 import re
 import unicodedata
@@ -93,3 +94,23 @@ def image_groups(frames: Sequence[Frame], per_call: int, max_calls: int = 4) -> 
     calls = min(max_calls, -(-len(frames) // per_call))
     size = -(-len(frames) // calls)
     return [list(frames[i : i + size]) for i in range(0, len(frames), size)]
+
+
+JSON_BLOCK_RE = re.compile(r"\{.*\}", re.DOTALL)
+
+
+class LLMReplyError(ValueError):
+    """The model's reply could not be used."""
+
+
+def parse_json_object(text: str) -> dict[str, Any]:
+    """Pull the JSON object out of a reply, tolerating ``` fences or a stray sentence."""
+    text = text.strip()
+    fenced = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.DOTALL)
+    candidate = fenced.group(1) if fenced else (JSON_BLOCK_RE.search(text) or [None])[0]
+    if not candidate:
+        raise LLMReplyError(f"no JSON object in the model's reply: {text[:300]!r}")
+    try:
+        return json.loads(candidate)
+    except json.JSONDecodeError as exc:
+        raise LLMReplyError(f"invalid JSON from the model: {exc}") from exc

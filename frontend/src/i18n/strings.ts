@@ -27,6 +27,7 @@ const he = {
     "transcribe + frames + ocr": "מקשיב לסרטון וקורא את הטקסט שעל המסך",
     extract: "מזהה את המקומות",
     geocode: "מאתר אותם במפה",
+    research: "מחפש ברשת מקומות שלא נמצאו במפה",
   } as Record<string, string>,
   progress: { title: "מחפש מקומות בסרטון", note: "זה לוקח בדרך כלל חצי דקה עד דקה." },
   result: {
@@ -40,6 +41,7 @@ const he = {
     export: "ייצוא",
     openInMaps: "גוגל מפות",
     save: "שמירה",
+    verified: "אומת בחיפוש ברשת",
     saved: "נשמר",
     newSearch: "חיפוש חדש",
     cost: (cents: string) => `עלות הניתוח: ${cents}`,
@@ -132,6 +134,7 @@ const en: Strings = {
     "transcribe + frames + ocr": "Listening and reading the on-screen text",
     extract: "Picking out the places",
     geocode: "Finding them on the map",
+    research: "Searching the web for places the map didn't know",
   },
   progress: {
     title: "Looking for places in the video",
@@ -148,6 +151,7 @@ const en: Strings = {
     export: "Export",
     openInMaps: "Google Maps",
     save: "Save",
+    verified: "Confirmed by a web search",
     saved: "Saved",
     newSearch: "New search",
     cost: (cents) => `Analysis cost: ${cents}`,

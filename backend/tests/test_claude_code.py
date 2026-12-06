@@ -8,6 +8,7 @@ import pytest
 from PIL import Image
 
 from scrollspot.adapters.llm import claude_code
+from scrollspot.adapters.llm.base import LLMReplyError
 from scrollspot.adapters.llm.claude_api import ClaudeExtractor
 from scrollspot.adapters.llm.claude_code import (
     ClaudeCodeError,
@@ -39,7 +40,7 @@ def _runner(reply: str, calls: list, returncode: int = 0):
 def test_parse_json_object_tolerates_fences_and_prose() -> None:
     assert parse_json_object('```json\n{"a": 1}\n```') == {"a": 1}
     assert parse_json_object('Here you go: {"places": []} hope it helps') == {"places": []}
-    with pytest.raises(ClaudeCodeError):
+    with pytest.raises(LLMReplyError):
         parse_json_object("sorry, no places")
 
 

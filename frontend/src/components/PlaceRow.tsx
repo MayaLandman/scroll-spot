@@ -1,5 +1,5 @@
 import { clsx } from "clsx";
-import { AlertTriangle, Check, Info } from "lucide-react";
+import { AlertTriangle, Check, Globe, Info } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { useI18n } from "../i18n/context";
@@ -17,6 +17,7 @@ export interface PlaceRowData {
   number?: number;
   review?: string | null;
   done?: boolean;
+  webSource?: string | null;
 }
 
 /** One place in an inset grouped list: number or icon, name, details, actions. */
@@ -53,6 +54,17 @@ export function PlaceRow({ data, actions }: { data: PlaceRowData; actions?: Reac
         </div>
         {data.why && (
           <p className="mt-0.5 text-[15px] leading-relaxed text-secondary">{data.why}</p>
+        )}
+        {data.webSource && (
+          <a
+            href={data.webSource}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-1.5 inline-flex items-center gap-1.5 text-[13px] text-secondary underline-offset-2 hover:underline"
+          >
+            <Globe className="size-3.5" strokeWidth={2.2} aria-hidden />
+            {t.result.verified}
+          </a>
         )}
         {data.review &&
           (INFO_REASONS.has(data.review) ? (

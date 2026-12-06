@@ -462,6 +462,11 @@
             "title": "Comments",
             "default": false
           },
+          "research": {
+            "type": "boolean",
+            "title": "Research",
+            "default": true
+          },
           "use_cache": {
             "type": "boolean",
             "title": "Use Cache",
@@ -602,7 +607,8 @@
             "type": "string",
             "enum": [
               "google",
-              "nominatim"
+              "nominatim",
+              "web"
             ],
             "title": "Provider"
           },
@@ -824,6 +830,11 @@
             "title": "Comments",
             "default": false
           },
+          "research": {
+            "type": "boolean",
+            "title": "Research",
+            "default": true
+          },
           "use_cache": {
             "type": "boolean",
             "title": "Use Cache",
@@ -837,6 +848,7 @@
           "ocr",
           "geocode",
           "comments",
+          "research",
           "use_cache"
         ],
         "title": "JobOptions",
@@ -868,6 +880,11 @@
             "type": "boolean",
             "title": "Comments",
             "default": false
+          },
+          "research": {
+            "type": "boolean",
+            "title": "Research",
+            "default": true
           },
           "use_cache": {
             "type": "boolean",
@@ -1432,6 +1449,18 @@
             ],
             "title": "Review Reason"
           },
+          "web_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Web Source",
+            "description": "Page that confirmed the place when the map lookup alone could not"
+          },
           "maps_url": {
             "type": "string",
             "title": "Maps Url",
@@ -1456,6 +1485,7 @@
           "match_score",
           "needs_review",
           "review_reason",
+          "web_source",
           "maps_url"
         ],
         "title": "ResolvedPlace"

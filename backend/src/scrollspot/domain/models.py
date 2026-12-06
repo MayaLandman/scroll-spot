@@ -89,7 +89,7 @@ class Place(Schema):
 
 
 class GeoMatch(Schema):
-    provider: Literal["google", "nominatim"]
+    provider: Literal["google", "nominatim", "web"]
     name: str
     address: str | None = None
     lat: float
@@ -111,6 +111,10 @@ class ResolvedPlace(Place):
     )
     needs_review: bool = False
     review_reason: str | None = None
+    web_source: str | None = Field(
+        default=None,
+        description="Page that confirmed the place when the map lookup alone could not",
+    )
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -161,3 +165,11 @@ class ExtractionResult(Schema):
     warnings: list[str] = Field(default_factory=list)
     usage: LLMUsage | None = None
     cached: bool = False
+
+
+class Finding(Schema):
+    """What a short web search found about a place the map lookup could not pin."""
+
+    name: str = Field(description="The place's official name, spelled as the venue spells it")
+    address: str = Field(description="Full street address")
+    source_url: str | None = None

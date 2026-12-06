@@ -31,6 +31,7 @@ class JobOptions(Schema):
     ocr: bool = True
     geocode: bool = True
     comments: bool = False
+    research: bool = True
     use_cache: bool = True
 
 

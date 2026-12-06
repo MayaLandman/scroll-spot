@@ -2,6 +2,17 @@
 
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- Web research for places the map can't pin: Claude searches the web, confirms the place matches the video, and returns its official name and street address, which is then put on the map. The page that confirmed it is shown next to the place.
+- When a place isn't found, its pin falls back to the landmark the video named, marked as approximate.
+
+### Fixed
+- Map tiles didn't render: MapLibre's worker wasn't served after the build.
+- A different place with a similar name could be pinned, and the Google Maps link was built from its address. Clearly different matches are now rejected, links search for what the video said, and the prompt forbids swapping in better-known names.
+- OpenCV is pinned to a release with wheels for macOS 13+.
+
 ## [0.3.0] - 2026-12-06
 
 A new web app, and a backend built to run for many users.
