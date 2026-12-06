@@ -2,30 +2,50 @@
 
 [![CI](https://github.com/MayaLandman/scroll-spot/actions/workflows/ci.yml/badge.svg)](https://github.com/MayaLandman/scroll-spot/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)
+![TypeScript](https://img.shields.io/badge/typescript-React%2019-blue)
 ![Coverage](https://img.shields.io/badge/coverage-%E2%89%A585%25-brightgreen)
-![Types](https://img.shields.io/badge/types-mypy-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-**Turn TikTok, Instagram Reels and YouTube Shorts recommendation videos into a map of real places.**
+**From a TikTok or Instagram recommendation video to a list in Google Maps.**
 
-> Formerly **reel2map**. Old `REEL2MAP_` settings still work, and an existing reel2map database is carried over on first run.
+"10 places you can't miss in Rome" videos are great for discovering places but hard to act on. The names fly by as text overlays, get mentioned out loud, or show up only in the comments. ScrollSpot downloads the video, transcribes the speech, reads the on-screen text and looks at the frames. An LLM works out every place that is recommended, each one is found and verified on the map, and a guided flow puts them into your own Google Maps lists.
 
-"10 places you can't miss in Rome" videos are great for discovering places but hard to act on. The names fly by as text overlays, get mentioned out loud, or show up only in the comments. ScrollSpot scrapes the whole post: it downloads the video, transcribes the speech, reads the on-screen text, and looks at the frames. Then it uses an LLM to work out every place that's recommended and finds each one on the map. You get CSV, KML or GeoJSON files that you can import into Google My Maps or Google Earth.
+<p align="center">
+  <img src="docs/images/home.png" width="23%" alt="Paste a link">
+  <img src="docs/images/result.png" width="23%" alt="Places on a map">
+  <img src="docs/images/guided.png" width="23%" alt="Adding places to Google Maps one by one">
+  <img src="docs/images/lists-dark.png" width="23%" alt="Saved lists by city, dark mode">
+</p>
+
+**Try it in one command**, with sample results and no API keys: `make demo`, then open http://127.0.0.1:8000.
 
 ### Engineering highlights
 
 - **Multimodal extraction pipeline:** speech (Whisper), on-screen text (OCR), selected frames, caption and comments, cross-checked by an LLM that must answer through a typed tool call.
+- **Clean architecture:** domain, services, adapters and API layers with ports and a single composition root, so SQLite becomes Postgres and threads become Redis workers through configuration alone.
+- **Built to scale out:** a stateless API, job workers that scale independently behind a Redis queue, Postgres with Alembic migrations, and an `owner` column on every table ready for accounts.
+- **Type-safe end to end:** mypy on the backend, strict TypeScript on the frontend, and an API client generated from the OpenAPI schema. CI fails if the two drift apart.
 - **Trust, but verify:** every map match gets a similarity score and is flagged when the name, distance or confidence looks wrong ([ADR 0003](docs/decisions/0003-verify-geocoding.md)).
-- **Measured, not guessed:** an evaluation harness reports precision, recall and F1; CI runs real frame selection and OCR on generated clips.
-- **Swappable parts:** three LLM backends and two geocoders behind small interfaces, injected into the pipeline, so the test suite runs in seconds with no network.
-- **Production basics:** REST API with background jobs, SQLite persistence and caching, Prometheus metrics, JSON logs, Docker, typed code (mypy), 85% coverage gate.
+- **Measured, not guessed:** an evaluation harness reports precision, recall and F1; CI runs real frame selection and OCR on generated clips, and the storage tests on real Postgres.
+- **A product, not a script:** an installable PWA in Hebrew and English with dark mode, share-to-app on Android, and a guided way into Google Maps lists, which have no public API ([ADR 0006](docs/decisions/0006-google-maps-lists.md)).
 
 Design notes: [architecture](docs/architecture.md) · [decision records](docs/decisions/) · [changelog](CHANGELOG.md)
+
+### Tech stack
+
+| | |
+|---|---|
+| **Backend** | Python 3.12, FastAPI, Pydantic 2, SQLAlchemy 2 + Alembic, RQ on Redis, uv |
+| **Pipeline** | yt-dlp, ffmpeg, faster-whisper, RapidOCR (ONNX), Claude (API, Claude Code or a local model through Ollama), Google Places or OpenStreetMap |
+| **Frontend** | React 19, TypeScript, Vite, Tailwind CSS 4, TanStack Query, React Router, MapLibre GL, PWA with Workbox |
+| **Quality** | pytest (85% coverage gate), Vitest + Testing Library, ruff, mypy, oxlint, pre-commit, GitHub Actions |
+| **Operations** | Docker multi-stage build, Docker Compose (API, workers, Postgres, Redis), Prometheus metrics, JSON logs |
+
 
 Real output on one of the synthetic test clips (`scripts/make_synthetic_eval.py`), with the `claude-code` backend:
 
 ```console
-$ scrollspot extract examples/eval/synthetic/rome_top3.mp4 --backend claude-code --no-geocode -o rome.csv
+$ uv run scrollspot extract examples/eval/synthetic/rome_top3.mp4 --backend claude-code --no-geocode -o rome.csv
 
   A short listicle of the top 3 food spots in Rome: a carbonara restaurant, a pizza al taglio shop and a gelateria.
 ┏━━━┳━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━┳━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
@@ -75,15 +95,17 @@ Optional stages fail gracefully. If Whisper or OCR isn't installed, or transcrip
 
 ## Quick start
 
-Requirements: Python 3.11+. A system [ffmpeg](https://ffmpeg.org/download.html) is used if it's on your `PATH`; otherwise the static build bundled with `imageio-ffmpeg` is used automatically, so nothing else needs installing.
+Requirements: [uv](https://docs.astral.sh/uv/) and Node 22. A system [ffmpeg](https://ffmpeg.org/download.html) is used if it's on your `PATH`; otherwise the static build bundled with `imageio-ffmpeg` is used automatically.
 
 ```bash
 git clone https://github.com/MayaLandman/scroll-spot.git
 cd scroll-spot
-python -m venv .venv && source .venv/bin/activate
-pip install -e ".[all]"            # core + Whisper + OCR
+make install                       # backend (uv), frontend (npm), git hooks
+make demo                          # the whole app with sample results, no keys
 
-cp .env.example .env               # then add your ANTHROPIC_API_KEY
+cp backend/.env.example backend/.env   # then add your ANTHROPIC_API_KEY for real videos
+make api                           # API on :8000
+make web                           # web app on :5173, with hot reload
 ```
 
 ### Choose the AI backend
@@ -97,7 +119,7 @@ cp .env.example .env               # then add your ANTHROPIC_API_KEY
 The default, `--backend auto`, uses the first one available, in this order: the API (if a key is set), Claude Code, then Ollama. With `claude-code`, scrollspot runs `claude -p` in headless mode. Claude Code reads the frame images with its own Read tool and replies with JSON that follows the same schema as the API backend.
 
 ```bash
-scrollspot extract URL --backend claude-code -o places.csv
+uv run scrollspot extract URL --backend claude-code -o places.csv
 ```
 
 **Free, local model with Ollama.** No key and no cost: everything runs on your machine.
@@ -105,47 +127,51 @@ scrollspot extract URL --backend claude-code -o places.csv
 ```bash
 # install Ollama from https://ollama.com, then:
 ollama pull gemma3:4b               # ~3 GB, the default; fine on 8 GB RAM
-scrollspot extract URL --backend ollama -o places.csv
+uv run scrollspot extract URL --backend ollama -o places.csv
 
 # more accurate if you have 16 GB+ RAM:
 ollama pull qwen2.5vl:7b
-SCROLLSPOT_OLLAMA_MODEL=qwen2.5vl:7b scrollspot extract URL --backend ollama
+SCROLLSPOT_OLLAMA_MODEL=qwen2.5vl:7b uv run scrollspot extract URL --backend ollama
 ```
 
 Small local models are weaker at reading video frames, so this backend sends only a few frames (`SCROLLSPOT_OLLAMA_MAX_IMAGES`, default 6) and relies mostly on the OCR text and the transcript. Ollama's structured outputs constrain the reply to the same JSON schema the other backends use.
 
 ### Command line
 
+Run these from `backend/` (or prefix with `uv run`):
+
 ```bash
 # one post, table in the terminal, results to CSV (import into Google My Maps)
-scrollspot extract "https://www.tiktok.com/@user/video/123" -o places.csv
+uv run scrollspot extract "https://www.tiktok.com/@user/video/123" -o places.csv
 
 # a file with one URL per line, KML for Google Earth, explanations in Hebrew
-scrollspot extract urls.txt -o trip.kml --lang he
+uv run scrollspot extract urls.txt -o trip.kml --lang he
 
 # Instagram usually needs a logged-in session
-scrollspot extract "https://www.instagram.com/reel/abc/" --cookies-from-browser chrome
+uv run scrollspot extract "https://www.instagram.com/reel/abc/" --cookies-from-browser chrome
 
 # faster and cheaper: skip speech, keep the media to inspect it
-scrollspot extract URL --no-transcribe --keep-media ./debug
+uv run scrollspot extract URL --no-transcribe --keep-media ./debug
 
 # a video you already have (screen recording, saved reel); clip.txt next to it is used as the caption
-scrollspot extract ./clip.mp4
+uv run scrollspot extract ./clip.mp4
 
 # run again even if the link was analysed before
-scrollspot extract URL --no-cache
+uv run scrollspot extract URL --no-cache
 ```
 
-### Web app and REST API
+### Web app
 
-```bash
-scrollspot serve            # http://127.0.0.1:8000, API docs at /docs
-```
+The web app is a single-page app in Hebrew and English that installs to the home screen.
 
-The web app (in Hebrew, right-to-left) has two tabs:
+- **Search:** paste one or several links. Each one moves through its stages live, then opens on a map whose numbered pins drop in one by one and match the list below. Places that failed verification are marked with the reason.
+- **Add to Google Maps:** a guided sheet walks through the places one at a time: open the place, save it to a list in Google Maps, come back, next. It is the fastest honest path while Google Maps has no API for saved lists.
+- **My lists:** saved places by city, with category filters, a map per city, and a check mark for what is already in Google Maps.
+- **Share to ScrollSpot:** on Android, installing the app adds it to the share sheet, so sharing a TikTok goes straight to results. On iOS the same works through a Shortcut that opens `/share?url=…`.
 
-- **Analyze reels:** paste one or several links (one per line) and follow each one's stages live in a "recent analyses" list that survives reloads. Results open with a map whose numbered pins match the cards. Each place is grouped by type, with a short explanation, a Google Maps link, the second in the video where it appears, and a save button; places that failed verification are marked with the reason. The model, tokens and cost of the analysis are shown at the bottom.
-- **My lists:** saved places grouped by country, then city, then type (restaurants, pizzerias, cafes…), the way Google Maps saved lists are usually organized. Each city has a map, and each list shows the list name and city tag to use in Google Maps, lets you tick off what's already there, and everything can be exported to CSV for Google My Maps.
+### REST API
+
+Interactive docs are at `/docs`.
 
 ```bash
 curl -X POST localhost:8000/api/jobs -H 'Content-Type: application/json' \
@@ -154,20 +180,20 @@ curl -X POST localhost:8000/api/jobs -H 'Content-Type: application/json' \
 
 curl localhost:8000/api/jobs/3f2a9c1b7d4e                      # status, current stage, result
 curl localhost:8000/api/jobs/3f2a9c1b7d4e/export?format=kml    # csv | kml | geojson | json
-
-curl -X POST localhost:8000/api/jobs/batch -H 'Content-Type: application/json' \
-     -d '{"urls": ["https://…/1", "https://…/2"]}'               # up to 20 links
-curl localhost:8000/api/jobs?limit=20                           # history
+curl -X POST localhost:8000/api/jobs/batch -d '{"urls": [...]}'  # up to 20 links
+curl localhost:8000/api/places                                  # saved lists
 curl localhost:8000/metrics                                     # Prometheus
 ```
 
-Jobs, saved places and the result cache are kept in SQLite (`SCROLLSPOT_DATA_DIR`, by default `~/.local/share/scrollspot`), so they survive restarts; jobs that were running when the server stopped are marked as failed.
-
-### Docker
+### Deployment
 
 ```bash
-docker compose up --build        # http://localhost:8000, data in a named volume, JSON logs
+make up        # docker compose: API, 2 workers, Postgres, Redis  ->  http://localhost:8000
+docker compose up --scale worker=6     # more parallel videos
 ```
+
+One image runs every role: the API by default, a worker with `scrollspot worker`. With no `SCROLLSPOT_DATABASE_URL` and the default thread queue, the same image runs alone on SQLite, which is enough for one person (`docker run -p 8000:8000 --env-file backend/.env scrollspot`). The schema is migrated on startup; `scrollspot migrate` does it by hand.
+
 
 ## Troubleshooting
 
@@ -183,15 +209,16 @@ docker compose up --build        # http://localhost:8000, data in a named volume
 `scrollspot eval` runs the pipeline over labelled posts and reports precision, recall and F1 of the extracted place names, with fuzzy one-to-one matching. Use it before and after changing a prompt, a model or a frame setting, and keep the change only if the numbers improve.
 
 ```bash
-python scripts/make_synthetic_eval.py examples/eval/synthetic     # 3 reels, 10 places, with decoys
-scrollspot eval examples/eval/synthetic/dataset.jsonl --no-transcribe --report report.json
+cd backend
+uv run python scripts/make_synthetic_eval.py examples/eval/synthetic   # 3 reels, 10 places, with decoys
+uv run scrollspot eval examples/eval/synthetic/dataset.jsonl --no-transcribe --report report.json
 ```
 
 | Dataset | Backend | Posts | Places | Precision | Recall | F1 |
 |---|---|---|---|---|---|---|
 | Synthetic title-card reels | `claude-code` (Sonnet) | 3 | 10 | 1.00 | 1.00 | 1.00 |
 
-The synthetic set checks the plumbing (frame selection, OCR, decoys) and is easy by design; real posts are harder. See [examples/eval](examples/eval) for the format, to label your own. `--predictions` scores saved outputs offline, and `--min-f1` turns it into a CI quality gate.
+The synthetic set checks the plumbing (frame selection, OCR, decoys) and is easy by design; real posts are harder. See [backend/examples/eval](backend/examples/eval) for the format, to label your own. `--predictions` scores saved outputs offline, and `--min-f1` turns it into a CI quality gate.
 
 ## Observability
 
@@ -201,7 +228,7 @@ The synthetic set checks the plumbing (frame selection, OCR, decoys) and is easy
 
 ## Configuration
 
-All settings are environment variables, which can also go in `.env`:
+All settings are environment variables, which can also go in `backend/.env`:
 
 | Variable | Default | |
 |---|---|---|
@@ -220,63 +247,72 @@ All settings are environment variables, which can also go in `.env`:
 | `SCROLLSPOT_COOKIES_FROM_BROWSER` | none | `chrome`, `firefox`, `safari`… (Instagram) |
 | `SCROLLSPOT_COOKIES_FILE` | none | Netscape cookies.txt, as an alternative |
 | `SCROLLSPOT_FFMPEG` | auto | Path to a specific ffmpeg binary |
-| `SCROLLSPOT_DATA_DIR` | `~/.local/share/scrollspot` | Where the SQLite database lives (jobs, saved places, result cache) |
+| `SCROLLSPOT_DATA_DIR` | `~/.local/share/scrollspot` | Where the SQLite database lives when no database URL is set |
+| `SCROLLSPOT_DATABASE_URL` | SQLite in the data dir | e.g. `postgresql+psycopg://user:pass@host/db` |
+| `SCROLLSPOT_QUEUE` | `thread` | `thread` (jobs inside the API process) or `redis` (separate workers) |
+| `SCROLLSPOT_REDIS_URL` | `redis://localhost:6379/0` | Used with the Redis queue |
+| `SCROLLSPOT_WORKERS` | `2` | Parallel jobs per process with the thread queue |
+| `SCROLLSPOT_DEMO` | `false` | Sample results for any link (same as `serve --demo`) |
 | `SCROLLSPOT_WHISPER_DEVICE` | `auto` | `cpu`, `cuda`, or `mps` on Apple Silicon (falls back to CPU) |
 | `SCROLLSPOT_LOG_FORMAT` | `text` | `json` for structured logs |
 
 ## Project layout
 
 ```
-src/scrollspot/
-├── scraper/download.py   yt-dlp wrapper: video, carousel images, caption, comments
-├── media/
-│   ├── ffmpeg.py         ffmpeg discovery (system or bundled) and helpers
-│   ├── frames.py         scene detection, near-duplicate removal, even spread
-│   ├── transcribe.py     faster-whisper
-│   └── ocr.py            RapidOCR + novelty-based frame ranking
-├── extract/
-│   ├── prompts.py        system prompt, tool schema, evidence builder
-│   ├── llm.py            Claude API extractor, slicing long videos, merging duplicates
-│   ├── claude_code.py    same extraction through `claude -p` with a Claude plan login
-│   └── ollama.py         free local models through Ollama, with structured outputs
-├── geo/
-│   ├── geocoder.py       Google Places / Nominatim behind one interface
-│   └── verify.py         name similarity, distance outliers, review flags
-├── pipeline.py           orchestration, parallel stages, cache, timings, graceful failures
-├── storage.py            SQLite: jobs, saved places, result cache
-├── evaluate.py           precision / recall / F1 against labelled posts
-├── metrics.py            Prometheus metrics
-├── logs.py               text or JSON logging
-├── export.py             CSV, KML, GeoJSON, JSON
-├── cli.py                Typer CLI: extract, eval, serve
-└── api/                  FastAPI app, background jobs, Hebrew web app with maps
+backend/                     Python service (uv)
+├── src/scrollspot/
+│   ├── domain/              models, ports (interfaces), verification. No I/O, no frameworks
+│   ├── services/            use cases: pipeline, jobs, evaluation, export, demo
+│   ├── adapters/            the outside world, behind the ports
+│   │   ├── scraper/         yt-dlp: video, carousel images, caption, comments
+│   │   ├── media/           ffmpeg, frame selection, Whisper, OCR
+│   │   ├── llm/             Claude API, Claude Code, Ollama
+│   │   ├── geocoding.py     Google Places / Nominatim
+│   │   ├── db/              SQLAlchemy tables, repositories, Alembic migrations
+│   │   └── queue.py         thread pool or Redis (RQ)
+│   ├── api/                 FastAPI app factory, routers, schemas, dependencies
+│   ├── core/                settings, logging, metrics
+│   ├── bootstrap.py         composition root: which adapter backs which port
+│   ├── worker.py            Redis worker entry point
+│   └── cli.py               extract, serve, worker, migrate, eval, openapi
+└── tests/
+frontend/                    React + TypeScript (Vite)
+├── src/
+│   ├── api/                 client generated from the OpenAPI schema, React Query hooks
+│   ├── features/            analyze, lists, guided add, share target
+│   ├── components/          map, sheet, grouped list, place row
+│   ├── i18n/                Hebrew and English
+│   └── lib/                 link parsing, grouping
+docs/                        architecture, decision records, screenshots
+Dockerfile                   web build + Python image, one image for API and workers
+docker-compose.yml           API, workers, Postgres, Redis
 ```
 
 ## Development
 
 ```bash
-make install           # package, every extra, dev tools and pre-commit hooks
-make check             # ruff, mypy, tests with the coverage gate (what CI runs)
-make eval              # accuracy on the synthetic set (needs an LLM backend)
+make check             # ruff, mypy, pytest with the coverage gate, oxlint, tsc, vitest
+make api-types         # regenerate the frontend's API types after changing the API
+make eval              # extraction accuracy on the synthetic set (needs an LLM backend)
 ```
 
-The tests don't need network access or API keys. yt-dlp, Claude and the geocoders are replaced with fakes through dependency injection. The ffmpeg tests build small synthetic videos: one with three distinct shots and an audio track, and a fake "top 3" reel whose title cards must all be found by frame selection and OCR. CI runs lint, type checks and tests on Python 3.11 to 3.13, and builds the Docker image. See [CONTRIBUTING.md](CONTRIBUTING.md).
+The tests don't need network access or API keys: yt-dlp, Claude and the geocoders are replaced with fakes through dependency injection. The media tests run real ffmpeg and OCR on generated clips. CI runs the backend on Python 3.11 to 3.13, the storage tests on Postgres, the frontend checks, an API contract check and the Docker build. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Limitations and responsible use
 
 - **Respect the platforms' terms.** This tool is meant for personal use on public posts you're allowed to view. Rate-limit large batches, and don't redistribute downloaded media.
 - Instagram often requires a logged-in session. Use cookies from your own browser, and never share them.
-- SQLite and an in-process worker pool suit one user or a small team. For a multi-user deployment, move to Postgres and a task queue (for example Celery or RQ) so workers can scale separately.
+- Accounts are not built yet: there is one local user. Every table already has an `owner` column, and the API resolves the user in one dependency, so sign-in plugs in there.
 - Geocoding by name can pick the wrong branch of a chain. Verification flags the obvious cases; when it matters, check the `address` and `match_score` fields.
 
 ## Roadmap
 
-- [x] Cache results per post
-- [x] Batch mode
-- [x] Evaluation harness with precision, recall and F1
+- [x] Cache results per post, batch mode, evaluation harness
+- [x] Layered backend with Postgres, migrations and a Redis job queue
+- [x] Installable web app with a share target and a guided path into Google Maps
+- [ ] Sign in with Google, per-user lists and usage limits
+- [ ] Browser extension that adds places to Google Maps lists from the user's own tab
 - [ ] A labelled set of real posts, and numbers per backend
-- [ ] Share-sheet entry point (iOS Shortcut that posts a link to the API)
-- [ ] Sync places straight into Google Maps saved lists (no public API today)
 
 ## How this was built
 

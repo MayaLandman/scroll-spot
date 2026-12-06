@@ -6,7 +6,9 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import Field, computed_field
+
+from scrollspot.domain.base import Schema
 
 
 class Platform(StrEnum):
@@ -16,7 +18,7 @@ class Platform(StrEnum):
     OTHER = "other"
 
 
-class Post(BaseModel):
+class Post(Schema):
     """Everything scraped from the post itself, before any media analysis."""
 
     url: str
@@ -37,13 +39,13 @@ class Post(BaseModel):
         return self.video_path is None and bool(self.image_paths)
 
 
-class TranscriptSegment(BaseModel):
+class TranscriptSegment(Schema):
     start: float
     end: float
     text: str
 
 
-class Transcript(BaseModel):
+class Transcript(Schema):
     language: str | None = None
     segments: list[TranscriptSegment] = Field(default_factory=list)
 
@@ -55,7 +57,7 @@ class Transcript(BaseModel):
         return "\n".join(f"[{s.start:6.1f}s] {s.text.strip()}" for s in self.segments)
 
 
-class Frame(BaseModel):
+class Frame(Schema):
     path: Path
     timestamp: float | None = None
     ocr_text: str = ""
@@ -66,7 +68,7 @@ Evidence = Literal[
 ]
 
 
-class Place(BaseModel):
+class Place(Schema):
     """A place recommended in the post, as understood by the LLM."""
 
     name: str
@@ -86,7 +88,7 @@ class Place(BaseModel):
     )
 
 
-class GeoMatch(BaseModel):
+class GeoMatch(Schema):
     provider: Literal["google", "nominatim"]
     name: str
     address: str | None = None
@@ -105,8 +107,10 @@ class ResolvedPlace(Place):
     needs_review: bool = False
     review_reason: str | None = None
 
+    @computed_field  # type: ignore[prop-decorator]
     @property
     def maps_url(self) -> str:
+        """The matched place on Google Maps, or a search for it."""
         from urllib.parse import quote_plus
 
         if self.geo:
@@ -115,12 +119,12 @@ class ResolvedPlace(Place):
         return f"https://www.google.com/maps/search/?api=1&query={quote_plus(query)}"
 
 
-class StageTiming(BaseModel):
+class StageTiming(Schema):
     stage: str
     seconds: float
 
 
-class LLMUsage(BaseModel):
+class LLMUsage(Schema):
     backend: str
     model: str | None = None
     calls: int = 0
@@ -142,7 +146,7 @@ class LLMUsage(BaseModel):
         )
 
 
-class ExtractionResult(BaseModel):
+class ExtractionResult(Schema):
     post: Post
     transcript: Transcript | None = None
     frames: list[Frame] = Field(default_factory=list)

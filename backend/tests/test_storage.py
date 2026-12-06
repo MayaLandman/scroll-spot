@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import time
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from sqlalchemy import Engine, inspect, update
+from sqlalchemy import Engine, inspect, text, update
 
 from scrollspot.adapters.db import (
     SqlJobRepository,
@@ -17,7 +19,7 @@ from scrollspot.adapters.db import (
     make_engine,
     migrate,
 )
-from scrollspot.adapters.db.tables import ResultRow
+from scrollspot.adapters.db.tables import Base, ResultRow
 from scrollspot.domain.jobs import Job, JobOptions, JobStatus
 from scrollspot.domain.library import NewPlace
 from scrollspot.domain.models import ExtractionResult, Platform, Post, ResolvedPlace
@@ -35,10 +37,18 @@ def _result(url: str = "https://www.tiktok.com/@a/video/1", n: int = 2) -> Extra
 
 
 @pytest.fixture
-def engine(tmp_path: Path) -> Engine:
-    engine = make_engine(f"sqlite:///{tmp_path / 'db.sqlite'}")
+def engine(tmp_path: Path) -> Iterator[Engine]:
+    """SQLite by default. CI also runs these tests on Postgres by setting
+    SCROLLSPOT_TEST_DATABASE_URL, starting each test from an empty schema."""
+    url = os.environ.get("SCROLLSPOT_TEST_DATABASE_URL")
+    engine = make_engine(url or f"sqlite:///{tmp_path / 'db.sqlite'}")
+    if url:
+        with engine.begin() as conn:
+            Base.metadata.drop_all(conn)
+            conn.execute(text("DROP TABLE IF EXISTS alembic_version"))
     migrate(engine)
-    return engine
+    yield engine
+    engine.dispose()
 
 
 def test_job_lifecycle_and_history(engine: Engine) -> None:
@@ -61,14 +71,11 @@ def test_job_lifecycle_and_history(engine: Engine) -> None:
     assert jobs.get("missing") is None
 
 
-def test_interrupted_jobs_fail_on_restart(tmp_path: Path) -> None:
-    url = f"sqlite:///{tmp_path / 'db.sqlite'}"
-    first = make_engine(url)
-    migrate(first)
-    jobs = SqlJobRepository(first)
+def test_interrupted_jobs_fail_on_restart(engine: Engine) -> None:
+    jobs = SqlJobRepository(engine)
     jobs.add(Job(id="a", url="https://x/1"))
     jobs.add(Job(id="b", url="https://x/2", status=JobStatus.DONE))
-    restarted = SqlJobRepository(make_engine(url))  # a new process opening the same file
+    restarted = SqlJobRepository(make_engine(engine.url.render_as_string(hide_password=False)))
     assert restarted.fail_interrupted() == 1
     assert restarted.get("a").status is JobStatus.FAILED
     assert "restarted" in restarted.get("a").error

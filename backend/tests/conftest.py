@@ -38,12 +38,18 @@ def make_app(settings: Settings, tmp_path: Path):
     """An app on a fresh SQLite file, with an injected pipeline factory."""
     from scrollspot.api.app import create_app
 
+    apps = []
+
     def _make(pipelines=None, *, database_url: str | None = None, **overrides):
         app_settings = settings.model_copy(update=overrides)
         url = database_url or f"sqlite:///{tmp_path / 'app.db'}"
-        return create_app(app_settings, database_url=url, pipelines=pipelines)
+        app = create_app(app_settings, database_url=url, pipelines=pipelines)
+        apps.append(app)
+        return app
 
-    return _make
+    yield _make
+    for app in apps:
+        app.state.container.close()
 
 
 @pytest.fixture

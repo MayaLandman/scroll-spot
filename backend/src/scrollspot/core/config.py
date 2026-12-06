@@ -58,7 +58,7 @@ class Settings(BaseSettings):
     max_comments: int = 30
 
     # --- Geocoding ---
-    user_agent: str = "scrollspot/0.2 (https://github.com/MayaLandman/scroll-spot)"
+    user_agent: str = "scrollspot/0.3 (https://github.com/MayaLandman/scroll-spot)"
     nominatim_url: str = "https://nominatim.openstreetmap.org"
 
     # --- Storage and jobs ---
@@ -80,6 +80,8 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     workers: int = Field(default=2, description="Parallel jobs per process (thread queue).")
     cache_ttl_days: float = 30
+
+    demo: bool = Field(default=False, description="Serve a sample result for every link.")
 
     # --- Web ---
     web_dist: Path | None = Field(

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "scrollspot"
-version = "0.2.0"
+version = "0.3.0"
 description = "Turn TikTok / Instagram / YouTube recommendation videos into a map of real places: download, transcribe, OCR, extract with an LLM, geocode."
 readme = "README.md"
 requires-python = ">=3.11"

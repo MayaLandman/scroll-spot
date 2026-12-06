@@ -7,7 +7,9 @@ import re
 import time
 import unicodedata
 
-from pydantic import BaseModel, Field
+from pydantic import Field
+
+from scrollspot.domain.base import Schema
 
 
 def place_id(name: str, city: str | None) -> str:
@@ -20,7 +22,7 @@ def place_id(name: str, city: str | None) -> str:
     return hashlib.sha1(f"{norm(name)}|{norm(city)}".encode()).hexdigest()[:12]
 
 
-class PlaceFields(BaseModel):
+class PlaceFields(Schema):
     name: str
     category: str = "other"
     city: str | None = None

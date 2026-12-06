@@ -164,11 +164,18 @@ def serve(
     port: int = 8000,
     reload: Annotated[bool, typer.Option(help="Auto-reload on code changes.")] = False,
     json_logs: Annotated[bool, typer.Option(help="One JSON object per log line.")] = False,
+    demo: Annotated[
+        bool, typer.Option(help="Return a sample result for any link. No keys needed.")
+    ] = False,
 ) -> None:
     """Run the web app, the REST API and the /metrics endpoint."""
+    import os
+
     import uvicorn
 
     setup_logging(fmt="json" if json_logs else None)
+    if demo:
+        os.environ["SCROLLSPOT_DEMO"] = "1"
     uvicorn.run("scrollspot.api.app:app", host=host, port=port, reload=reload, log_config=None)
 
 
@@ -199,6 +206,27 @@ def migrate() -> None:
     run_migrations(make_engine(settings.resolved_database_url))
     backend = settings.resolved_database_url.split(":")[0]
     console.print(f"[green]database is up to date[/] ({backend})")
+
+
+@app.command()
+def openapi(
+    output: Annotated[Path | None, typer.Option("-o", help="Write to a file.")] = None,
+) -> None:
+    """Print the OpenAPI schema (the frontend generates its typed client from it)."""
+    import json
+    import tempfile
+
+    from scrollspot.api.app import create_app
+
+    with tempfile.TemporaryDirectory() as tmp:
+        settings = get_settings(data_dir=Path(tmp))
+        app = create_app(settings, database_url=f"sqlite:///{tmp}/schema.db")
+        text = json.dumps(app.openapi(), indent=2, ensure_ascii=False) + "\n"
+        app.state.container.close()
+    if output:
+        output.write_text(text, encoding="utf-8")
+    else:
+        typer.echo(text, nl=False)
 
 
 @app.command("eval")

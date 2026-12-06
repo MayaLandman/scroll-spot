@@ -7,6 +7,10 @@ Short notes on the choices that shape the project: the context, what was decided
 | [0001](0001-llm-tool-calling.md) | Extract places with an LLM forced to answer through a tool call | Accepted |
 | [0002](0002-multi-source-evidence.md) | Combine speech, on-screen text, frames, caption and comments | Accepted |
 | [0003](0003-verify-geocoding.md) | Verify every map match instead of trusting it | Accepted |
-| [0004](0004-sqlite.md) | SQLite with JSON columns for storage | Accepted |
+| [0004](0004-sqlite.md) | SQLite with JSON columns for storage | Superseded by 0007 |
 | [0005](0005-pluggable-llm-backends.md) | Pluggable LLM backends behind one interface | Accepted |
 | [0006](0006-google-maps-lists.md) | Reach Google Maps lists through links and the user's own browser | Accepted |
+| [0007](0007-sqlalchemy-postgres.md) | SQLAlchemy with SQLite for development and Postgres in production | Accepted |
+| [0008](0008-job-queue.md) | A job queue port: threads in-process, or Redis workers | Accepted |
+| [0009](0009-layered-architecture.md) | Domain, services, adapters and API layers with a composition root | Accepted |
+| [0010](0010-frontend-stack.md) | React and TypeScript with a client generated from OpenAPI | Accepted |

@@ -1,6 +1,6 @@
 # 0004. SQLite with JSON columns for storage
 
-**Status:** Accepted, to be revisited before multi-user launch
+**Status:** Superseded by [0007](0007-sqlalchemy-postgres.md)
 
 ## Context
 The service needs to keep jobs, saved places and a result cache. It runs as one process, on a laptop or a small container, and the data models are still changing.

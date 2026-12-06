@@ -1,31 +1,48 @@
-.PHONY: install lint format typecheck test check serve eval docker
+# ScrollSpot: backend (Python, uv) + frontend (React, Vite).  `make help` lists targets.
+.PHONY: help install dev demo api web check lint typecheck test api-types eval up down
 
-install:  ## Install with every extra and the dev tools
-	pip install -e ".[all,dev]"
-	pre-commit install
+help:
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-11s %s\n", $$1, $$2}'
+
+install: ## Install both apps and the git hooks
+	cd backend && uv sync --all-extras
+	cd frontend && npm ci
+	cd backend && uv run pre-commit install --config ../.pre-commit-config.yaml
+
+demo: ## Run the whole app with sample results, no API keys needed
+	cd frontend && npm run build
+	cd backend && SCROLLSPOT_WEB_DIST=../frontend/dist uv run scrollspot serve --demo
+
+api: ## API with auto-reload on :8000
+	cd backend && uv run scrollspot serve --reload
+
+web: ## Web app dev server on :5173 (proxies /api to :8000)
+	cd frontend && npm run dev
+
+check: lint typecheck test ## Everything CI runs, except Docker
 
 lint:
-	ruff check .
-	ruff format --check .
-
-format:
-	ruff check --fix .
-	ruff format .
+	cd backend && uv run ruff check . && uv run ruff format --check .
+	cd frontend && npm run lint
 
 typecheck:
-	mypy
+	cd backend && uv run mypy
+	cd frontend && npm run typecheck
 
 test:
-	pytest --cov
+	cd backend && uv run pytest --cov
+	cd frontend && npm test
 
-check: lint typecheck test  ## Everything CI runs
+api-types: ## Regenerate the frontend's API types from the backend
+	cd backend && uv run scrollspot openapi -o ../frontend/src/api/openapi.json
+	cd frontend && npm run api-types
 
-serve:
-	scrollspot serve --reload
+eval: ## Extraction accuracy on the synthetic set (needs an LLM backend)
+	cd backend && uv run python scripts/make_synthetic_eval.py && \
+	  uv run scrollspot eval examples/eval/synthetic/dataset.jsonl --no-transcribe --report report.json
 
-eval:  ## Accuracy on the synthetic set (needs an LLM backend)
-	python scripts/make_synthetic_eval.py
-	scrollspot eval examples/eval/synthetic/dataset.jsonl --no-transcribe --report report.json
-
-docker:
+up: ## Production stack: API, 2 workers, Postgres, Redis
 	docker compose up --build
+
+down:
+	docker compose down

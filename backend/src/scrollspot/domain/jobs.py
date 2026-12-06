@@ -6,8 +6,9 @@ import uuid
 from datetime import UTC, datetime
 from enum import StrEnum
 
-from pydantic import BaseModel, Field
+from pydantic import Field
 
+from scrollspot.domain.base import Schema
 from scrollspot.domain.models import ExtractionResult
 
 
@@ -22,7 +23,7 @@ class JobStatus(StrEnum):
         return self in (JobStatus.DONE, JobStatus.FAILED)
 
 
-class JobOptions(BaseModel):
+class JobOptions(Schema):
     """What to run for a job. Stored with the job, so any worker can pick it up."""
 
     language: str = "he"
@@ -37,7 +38,7 @@ def new_job_id() -> str:
     return uuid.uuid4().hex[:12]
 
 
-class Job(BaseModel):
+class Job(Schema):
     id: str = Field(default_factory=new_job_id)
     url: str
     owner: str = "local"
@@ -49,7 +50,7 @@ class Job(BaseModel):
     result: ExtractionResult | None = None
 
 
-class JobSummary(BaseModel):
+class JobSummary(Schema):
     """A job without its (large) result, for history lists."""
 
     id: str

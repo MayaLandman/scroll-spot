@@ -2,6 +2,31 @@
 
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-06
+
+A new web app, and a backend built to run for many users.
+
+### Added
+- Web app rebuilt in React 19, TypeScript, Vite and Tailwind CSS 4: Hebrew and English, dark mode, installable as a PWA, map pins with MapLibre.
+- Guided "Add to Google Maps" flow that walks through places one at a time and tracks what is already in Google Maps.
+- Share target: on Android, sharing a video to ScrollSpot starts the search; `/share?url=` serves iOS Shortcuts.
+- Typed API client generated from the OpenAPI schema, with a CI check that the two stay in sync.
+- Postgres support through SQLAlchemy 2 with Alembic migrations; SQLite stays the default.
+- Redis job queue with `scrollspot worker` processes that scale independently of the API.
+- Demo mode (`make demo`, `scrollspot serve --demo`) with sample results and no keys.
+- `scrollspot migrate` and `scrollspot openapi` commands.
+- Docker Compose stack with the API, two workers, Postgres and Redis; multi-stage image that also builds the web app.
+- CI runs the storage tests on Postgres and checks the frontend (types, lint, tests, build).
+
+### Changed
+- Monorepo: `backend/` (Python, managed with uv and a lockfile) and `frontend/`.
+- Backend reorganized into domain, services, adapters and API layers, with ports and a composition root.
+- API split into routers; responses mark always-present fields as required in the schema.
+- Every user-facing table has an `owner` column, ready for accounts.
+
+### Migration
+- The first migration copies saved places and job history from the 0.2 SQLite schema, then drops the old tables.
+
 ## [0.2.0] - 2026-12-06
 
 Renamed from **reel2map** to **ScrollSpot**, the name of the product it is growing into.
@@ -37,5 +62,6 @@ First release as reel2map.
 - CSV, KML, GeoJSON and JSON export; Typer CLI; FastAPI REST API; Hebrew web app with saved lists.
 - Works without a system ffmpeg (bundled static build).
 
+[0.3.0]: https://github.com/MayaLandman/scroll-spot/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/MayaLandman/scroll-spot/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/MayaLandman/scroll-spot/releases/tag/v0.1.0

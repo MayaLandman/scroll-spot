@@ -1,0 +1,86 @@
+import { clsx } from "clsx";
+import * as maplibregl from "maplibre-gl";
+import { useEffect, useRef } from "react";
+
+import type { MapPoint } from "../lib/places";
+
+// Free vector tiles, no key needed. Positron is quiet enough to let the pins lead.
+const STYLE = import.meta.env.VITE_MAP_STYLE ?? "https://tiles.openfreemap.org/styles/positron";
+
+function pinElement(point: MapPoint, index: number): HTMLElement {
+  // MapLibre positions the outer element with a transform, so the drop animation runs on
+  // an inner element instead of fighting it.
+  const outer = document.createElement("div");
+  outer.setAttribute("role", "img");
+  outer.setAttribute("aria-label", point.name);
+  outer.style.cursor = "pointer";
+  const pin = document.createElement("div");
+  pin.className = "pin";
+  pin.style.animationDelay = `${index * 90}ms`;
+  pin.innerHTML = `
+    <svg width="30" height="38" viewBox="0 0 30 38" aria-hidden="true">
+      <path d="M15 37s13-12.2 13-22A13 13 0 0 0 2 15c0 9.8 13 22 13 22z"
+        fill="${point.flagged ? "var(--warning)" : "var(--pin)"}" stroke="white" stroke-width="2"/>
+      <text x="15" y="19.5" text-anchor="middle" font-size="12" font-weight="700"
+        font-family="-apple-system, system-ui, sans-serif" fill="white">${point.label}</text>
+    </svg>`;
+  outer.appendChild(pin);
+  return outer;
+}
+
+/** A rounded map with numbered pins that drop in order. Renders nothing without points. */
+export function MapView({
+  points,
+  className,
+  onSelect,
+}: {
+  points: MapPoint[];
+  className?: string;
+  onSelect?: (id: string) => void;
+}) {
+  const container = useRef<HTMLDivElement>(null);
+  const map = useRef<maplibregl.Map | null>(null);
+
+  useEffect(() => {
+    if (!container.current || points.length === 0) return;
+    const instance = new maplibregl.Map({
+      container: container.current,
+      style: STYLE,
+      attributionControl: { compact: true },
+      cooperativeGestures: true,
+      center: [points[0].lon, points[0].lat],
+      zoom: 12,
+    });
+    map.current = instance;
+    return () => {
+      instance.remove();
+      map.current = null;
+    };
+    // The map is created once per set of points; markers are handled below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [points.length === 0]);
+
+  useEffect(() => {
+    const instance = map.current;
+    if (!instance || points.length === 0) return;
+    const markers = points.map((point, i) => {
+      const el = pinElement(point, i);
+      el.addEventListener("click", () => onSelect?.(point.id));
+      return new maplibregl.Marker({ element: el, anchor: "bottom" })
+        .setLngLat([point.lon, point.lat])
+        .addTo(instance);
+    });
+    const bounds = new maplibregl.LngLatBounds();
+    points.forEach((p) => bounds.extend([p.lon, p.lat]));
+    instance.fitBounds(bounds, { padding: 56, maxZoom: 15, duration: 0 });
+    return () => markers.forEach((m) => m.remove());
+  }, [points, onSelect]);
+
+  if (points.length === 0) return null;
+  return (
+    <div
+      ref={container}
+      className={clsx("h-72 w-full overflow-hidden rounded-2xl bg-fill sm:h-96", className)}
+    />
+  );
+}

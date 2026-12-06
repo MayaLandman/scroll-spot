@@ -1,0 +1,129 @@
+@import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+/* Design tokens. Light is Apple's system palette; dark mirrors it. */
+:root {
+  --canvas: #f5f5f7;
+  --surface: #ffffff;
+  --raised: #ffffff;
+  --ink: #1d1d1f;
+  --secondary: #6e6e73;
+  --tertiary: #aeaeb2;
+  --hairline: #d2d2d7;
+  --fill: #e8e8ed;
+  --action: #0071e3;
+  --action-ink: #ffffff;
+  --pin: #ff3b30;
+  --success: #34c759;
+  --warning: #ff9f0a;
+  --warning-soft: #fff4e0;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #000000;
+    --surface: #1c1c1e;
+    --raised: #2c2c2e;
+    --ink: #f5f5f7;
+    --secondary: #98989d;
+    --tertiary: #636366;
+    --hairline: #38383a;
+    --fill: #2c2c2e;
+    --action: #2997ff;
+    --pin: #ff453a;
+    --success: #30d158;
+    --warning: #ffd60a;
+    --warning-soft: #3a2f0b;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-ink: var(--ink);
+  --color-secondary: var(--secondary);
+  --color-tertiary: var(--tertiary);
+  --color-hairline: var(--hairline);
+  --color-fill: var(--fill);
+  --color-action: var(--action);
+  --color-action-ink: var(--action-ink);
+  --color-pin: var(--pin);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Hebrew", system-ui, "Segoe UI",
+    "Noto Sans Hebrew", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-canvas text-ink font-sans antialiased;
+    font-size: 17px;
+    line-height: 1.47;
+    letter-spacing: -0.022em;
+  }
+  :focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--action) 55%, transparent);
+    outline-offset: 2px;
+    border-radius: 10px;
+  }
+  button {
+    cursor: pointer;
+  }
+}
+
+/* Map pins drop in one after another when results arrive: the one orchestrated motion. */
+@keyframes pin-drop {
+  0% {
+    transform: translateY(-28px) scale(0.6);
+    opacity: 0;
+  }
+  70% {
+    transform: translateY(2px) scale(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+.pin {
+  animation: pin-drop 520ms var(--ease-spring) both;
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+.sheet {
+  animation: sheet-in 420ms var(--ease-spring);
+}
+.backdrop {
+  animation: fade-in 240ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pin,
+  .sheet,
+  .backdrop {
+    animation: none;
+  }
+}
+
+.maplibregl-ctrl-attrib {
+  font-size: 10px;
+}

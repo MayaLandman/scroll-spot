@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+
+import type { SavedPlace } from "../api/client";
+import { categoriesOf, flag, groupByCity } from "./places";
+
+const place = (name: string, city: string | null, category = "cafe", code = "IT"): SavedPlace => ({
+  id: name,
+  name,
+  category,
+  city,
+  city_local: city === "Rome" ? "רומא" : city,
+  country_code: code,
+  country: null,
+  address: null,
+  lat: null,
+  lon: null,
+  maps_url: "https://maps.google.com",
+  sources: [],
+  in_google: false,
+  saved_at: 1,
+  why: "",
+});
+
+describe("groupByCity", () => {
+  it("groups by local city name, biggest city first", () => {
+    const groups = groupByCity(
+      [place("A", "Rome"), place("B", "Milan"), place("C", "Rome"), place("D", null)],
+      "No city",
+    );
+    expect(groups.map((g) => [g.city, g.places.length])).toEqual([
+      ["רומא", 2],
+      ["Milan", 1],
+      ["No city", 1],
+    ]);
+  });
+});
+
+describe("helpers", () => {
+  it("turns a country code into a flag", () => {
+    expect(flag("it")).toBe("🇮🇹");
+    expect(flag(null)).toBe("");
+  });
+
+  it("orders categories by how often they appear", () => {
+    expect(categoriesOf([{ category: "bar" }, { category: "cafe" }, { category: "cafe" }])).toEqual(
+      ["cafe", "bar"],
+    );
+  });
+});

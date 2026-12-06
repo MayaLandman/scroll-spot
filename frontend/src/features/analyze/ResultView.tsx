@@ -1,0 +1,188 @@
+import { Bookmark, BookmarkCheck, Download, ExternalLink, MapPinned } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
+
+import type { Job, ResolvedPlace } from "../../api/client";
+import { usePlaces, useSavePlaces, useUpdatePlace } from "../../api/hooks";
+import { Button, LinkButton } from "../../components/Button";
+import { Group } from "../../components/Group";
+import { MapView } from "../../components/MapView";
+import { PlaceRow } from "../../components/PlaceRow";
+import { useI18n } from "../../i18n/context";
+import { toNewPlace, type MapPoint } from "../../lib/places";
+import { GuidedAdd, type GuidedItem } from "../guided/GuidedAdd";
+
+const key = (name: string, city?: string | null) => `${name}|${city ?? ""}`.toLowerCase();
+
+export function ResultView({ job }: { job: Job }) {
+  const { t } = useI18n();
+  const result = job.result!;
+  const places = result.places;
+  const saved = usePlaces();
+  const save = useSavePlaces();
+  const update = useUpdatePlace();
+  const [guided, setGuided] = useState(false);
+
+  const savedKeys = useMemo(
+    () => new Set((saved.data ?? []).map((p) => key(p.name, p.city))),
+    [saved.data],
+  );
+  const allSaved = places.length > 0 && places.every((p) => savedKeys.has(key(p.name, p.city)));
+  const city = places.find((p) => p.city_local || p.city);
+
+  const points: MapPoint[] = useMemo(
+    () =>
+      places.flatMap((p, i) =>
+        p.geo
+          ? [
+              {
+                id: String(i),
+                label: String(i + 1),
+                name: p.name,
+                lat: p.geo.lat,
+                lon: p.geo.lon,
+                flagged: p.needs_review,
+              },
+            ]
+          : [],
+      ),
+    [places],
+  );
+  const focus = useCallback((id: string) => {
+    document.getElementById(`place-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, []);
+
+  const saveOne = (place: ResolvedPlace) => save.mutateAsync([toNewPlace(place, job.url)]);
+  const guidedItems: GuidedItem[] = places.map((p, i) => ({
+    key: String(i),
+    name: p.name,
+    place: [t.categories[p.category] ?? p.category, p.city_local || p.city]
+      .filter(Boolean)
+      .join(", "),
+    why: p.why,
+    mapsUrl: p.maps_url,
+  }));
+
+  if (places.length === 0) {
+    return <p className="rounded-2xl bg-surface p-5 text-secondary">{t.result.none}</p>;
+  }
+
+  return (
+    <div className="space-y-6">
+      <header className="px-1">
+        <p className="text-[15px] text-secondary">
+          {t.result.count(places.length)}
+          {city ? `, ${city.city_local || city.city}` : ""}
+        </p>
+        {result.summary && (
+          <h2 className="mt-1 text-[28px] font-semibold leading-tight tracking-tight">
+            {result.summary}
+          </h2>
+        )}
+      </header>
+
+      <MapView points={points} onSelect={focus} />
+
+      <div className="grid gap-2 sm:flex">
+        <Button
+          size="lg"
+          icon={<MapPinned className="size-5" aria-hidden />}
+          onClick={() => setGuided(true)}
+        >
+          {t.result.addToGoogle}
+        </Button>
+        <Button
+          size="lg"
+          variant="secondary"
+          disabled={allSaved || save.isPending}
+          icon={
+            allSaved ? (
+              <BookmarkCheck className="size-5" aria-hidden />
+            ) : (
+              <Bookmark className="size-5" aria-hidden />
+            )
+          }
+          onClick={() => save.mutate(places.map((p) => toNewPlace(p, job.url)))}
+        >
+          {allSaved ? t.result.savedAll : t.result.saveAll}
+        </Button>
+      </div>
+
+      <Group>
+        {places.map((place, i) => {
+          const isSaved = savedKeys.has(key(place.name, place.city));
+          return (
+            <PlaceRow
+              key={`${place.name}-${i}`}
+              data={{
+                id: String(i),
+                name: place.name,
+                category: place.category,
+                place: place.city_local || place.city,
+                why: place.why,
+                number: i + 1,
+                review: place.needs_review ? (place.review_reason ?? "check") : null,
+              }}
+              actions={
+                <>
+                  <LinkButton
+                    href={place.maps_url}
+                    icon={<ExternalLink className="size-4" aria-hidden />}
+                  >
+                    {t.result.openInMaps}
+                  </LinkButton>
+                  <Button
+                    variant="plain"
+                    disabled={isSaved}
+                    onClick={() => saveOne(place)}
+                    icon={
+                      isSaved ? (
+                        <BookmarkCheck className="size-4" aria-hidden />
+                      ) : (
+                        <Bookmark className="size-4" aria-hidden />
+                      )
+                    }
+                  >
+                    {isSaved ? t.result.saved : t.result.save}
+                  </Button>
+                </>
+              }
+            />
+          );
+        })}
+      </Group>
+
+      <footer className="flex flex-wrap items-center justify-between gap-3 px-1 text-[13px] text-secondary">
+        <span>
+          {result.cached
+            ? t.result.fromCache
+            : result.usage?.cost_usd
+              ? t.result.cost(`$${result.usage.cost_usd.toFixed(3)}`)
+              : null}
+        </span>
+        <span className="inline-flex items-center gap-3">
+          <Download className="size-3.5" aria-hidden />
+          {t.result.export}
+          {(["kml", "csv", "geojson"] as const).map((format) => (
+            <a
+              key={format}
+              className="font-medium text-action"
+              href={`/api/jobs/${job.id}/export?format=${format}`}
+            >
+              {format.toUpperCase()}
+            </a>
+          ))}
+        </span>
+      </footer>
+
+      <GuidedAdd
+        open={guided}
+        items={guidedItems}
+        onClose={() => setGuided(false)}
+        onAdded={async (item) => {
+          const [stored] = await saveOne(places[Number(item.key)]);
+          if (stored) await update.mutateAsync({ id: stored.id, in_google: true });
+        }}
+      />
+    </div>
+  );
+}

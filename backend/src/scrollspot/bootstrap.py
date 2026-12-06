@@ -64,6 +64,10 @@ def build_container(
     def default_pipelines(language: str) -> Pipeline:
         return Pipeline(settings.model_copy(update={"output_language": language}), cache=cache)
 
+    if pipelines is None and settings.demo:
+        from scrollspot.services.demo import DemoPipeline
+
+        pipelines = DemoPipeline  # type: ignore[assignment]
     service = JobService(jobs, pipelines or default_pipelines)
     container = Container(settings, engine, jobs, places, cache, service)
     if queue:

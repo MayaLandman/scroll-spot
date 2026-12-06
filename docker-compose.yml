@@ -1,20 +1,60 @@
-# docker compose up --build   ->   http://localhost:8000  (metrics at /metrics)
+# The production shape on one machine:  docker compose up --build  ->  http://localhost:8000
+#
+#   api      FastAPI + the web app. Stateless: run as many as you like behind a proxy.
+#   worker   Pulls jobs from Redis and runs the pipeline. Scale with --scale worker=4.
+#   db       Postgres: jobs, saved lists, result cache.
+#   redis    The job queue.
+#
+# For a single container with SQLite and in-process jobs instead:
+#   docker build -t scrollspot . && docker run -p 8000:8000 --env-file .env scrollspot
+
+x-app: &app
+  build: .
+  env_file: .env
+  environment:
+    SCROLLSPOT_DATABASE_URL: postgresql+psycopg://scrollspot:scrollspot@db:5432/scrollspot
+    SCROLLSPOT_QUEUE: redis
+    SCROLLSPOT_REDIS_URL: redis://redis:6379/0
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  restart: unless-stopped
+
 services:
-  scrollspot:
-    build: .
+  api:
+    <<: *app
     ports:
       - "8000:8000"
-    env_file: .env
-    environment:
-      SCROLLSPOT_DATA_DIR: /data
-      SCROLLSPOT_LOG_FORMAT: json
-    volumes:
-      - scrollspot-data:/data   # SQLite: jobs, saved places, result cache
-    restart: unless-stopped
+
+  worker:
+    <<: *app
+    command: ["scrollspot", "worker", "--json-logs"]
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
-      interval: 30s
-      timeout: 5s
+      disable: true
+    deploy:
+      replicas: 2
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: scrollspot
+      POSTGRES_PASSWORD: scrollspot
+      POSTGRES_DB: scrollspot
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U scrollspot"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
 
 volumes:
-  scrollspot-data:
+  db-data:

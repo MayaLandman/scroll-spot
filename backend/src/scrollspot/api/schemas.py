@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import Field, HttpUrl
 
+from scrollspot.domain.base import Schema
 from scrollspot.domain.jobs import JobOptions
 from scrollspot.domain.library import NewPlace
 
@@ -18,21 +19,21 @@ class BatchRequest(JobOptions):
     urls: list[HttpUrl] = Field(min_length=1, max_length=MAX_BATCH)
 
 
-class SavePlaces(BaseModel):
+class SavePlaces(Schema):
     places: list[NewPlace]
 
 
-class PlacePatch(BaseModel):
+class PlacePatch(Schema):
     in_google: bool | None = None
     category: str | None = None
 
 
-class Health(BaseModel):
+class Health(Schema):
     status: str
     version: str
     database: str
     queue: str
 
 
-class Removed(BaseModel):
+class Removed(Schema):
     removed: int

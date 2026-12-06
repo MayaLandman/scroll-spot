@@ -12,7 +12,7 @@ htmlcov/
 *.mp4
 *.wav
 debug/
-examples/eval/synthetic/
+backend/examples/eval/synthetic/
 report.json
 
 # frontend
