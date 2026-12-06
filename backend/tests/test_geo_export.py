@@ -89,6 +89,35 @@ def test_unknown_place_is_pinned_at_the_landmark_the_video_named(settings, monke
     assert geo.locate(no_hint) is None
 
 
+def test_a_different_place_with_a_similar_name_is_not_pinned(settings, monkeypatch) -> None:
+    """Real case: "Palazzo Italia" came back as the Grattacielo Italia tower across town,
+    and the Google Maps link was built from that wrong address."""
+    from scrollspot.domain.models import Place
+
+    cafe = Place(name="Palazzo Italia", category="cafe", city="Rome", country="Italy")
+    wrong = {"lat": "41.83", "lon": "12.47", "name": "Grattacielo Italia", "display_name": "EUR"}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=[wrong])
+
+    geo = NominatimGeocoder(settings, client=httpx.Client(transport=httpx.MockTransport(handler)))
+    monkeypatch.setattr(geo, "_throttle", lambda: None)
+    assert geo.locate(cafe) is None
+
+
+def test_nominatim_link_searches_for_what_the_video_said(settings, place, monkeypatch) -> None:
+    hit = {"lat": "41.888", "lon": "12.47", "name": "Da Enzo", "display_name": "Somewhere else"}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=[hit])
+
+    geo = NominatimGeocoder(settings, client=httpx.Client(transport=httpx.MockTransport(handler)))
+    monkeypatch.setattr(geo, "_throttle", lambda: None)
+    match = geo.locate(place)
+    assert match and "Somewhere" not in match.maps_url
+    assert "Da+Enzo+al+29" in match.maps_url and "Trastevere" in match.maps_url
+
+
 def test_google_places_parses_response(place) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.headers["X-Goog-Api-Key"] == "k"

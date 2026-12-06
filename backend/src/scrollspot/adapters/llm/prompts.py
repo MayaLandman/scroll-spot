@@ -21,8 +21,13 @@ Rules:
 - A place is a specific venue or landmark someone could navigate to: a restaurant, cafe, \
 bar, bakery, gelateria, shop, hotel, market, museum, viewpoint, park, street or square. \
 Not a dish, a brand in general, or a whole city.
-- Use the exact spelling shown on screen or on the storefront when you can see it. OCR \
-and speech recognition make mistakes: cross-check them against each other and the images.
+- Use the exact spelling shown on screen or on the storefront when you can see it, \
+accents included. OCR and speech recognition make mistakes: cross-check them against each \
+other and the images.
+- Never swap a name for a better-known place that looks or sounds similar. Small venues \
+often have unusual names: "Palazzo Talìa" must stay "Palazzo Talìa", not become "Palazzo \
+Italia". When the sources disagree on the spelling, trust on-screen text and signage over \
+speech, and lower the confidence instead of guessing.
 - Background mentions do not count (a chain store visible behind someone, a product).
 - If the post names a branch or a street, put it in address_hint.
 - Infer city and country from the caption, hashtags, location tag, language, signage and \

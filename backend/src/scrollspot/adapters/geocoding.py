@@ -18,6 +18,7 @@ import httpx
 
 from scrollspot.core.config import Settings
 from scrollspot.domain.models import GeoMatch, Place
+from scrollspot.domain.verify import MISMATCH_BELOW, name_similarity
 
 log = logging.getLogger(__name__)
 
@@ -38,6 +39,16 @@ def _landmark_query(place: Place) -> str | None:
 def _search_url(place: Place) -> str:
     query = ", ".join(x for x in (place.name, place.address_hint, place.city) if x)
     return "https://www.google.com/maps/search/?api=1&query=" + quote_plus(query)
+
+
+def _same_place(place: Place, found_name: str | None) -> bool:
+    """A search returns its best guess even for a different place ("Palazzo Italia" for
+    "Palazzo Talìa"). A wrong pin is worse than none, so clearly different names are
+    rejected and the next query is tried."""
+    if not found_name:
+        return True
+    score = name_similarity(place.name, found_name)
+    return score is None or score >= MISMATCH_BELOW
 
 
 def _queries(place: Place) -> list[str]:
@@ -86,17 +97,16 @@ class NominatimGeocoder:
     def locate(self, place: Place) -> GeoMatch | None:
         for query in _queries(place):
             hit = self._search(query)
-            if hit:
+            if hit and _same_place(place, hit.get("name")):
                 return GeoMatch(
                     provider="nominatim",
                     name=hit.get("name") or place.name,
                     address=hit.get("display_name"),
                     lat=float(hit["lat"]),
                     lon=float(hit["lon"]),
-                    maps_url=(
-                        "https://www.google.com/maps/search/?api=1&query="
-                        + quote_plus(f"{place.name}, {hit.get('display_name', '')}")
-                    ),
+                    # Google's own search finds small venues better than OpenStreetMap's
+                    # match, so the link searches for what the video said.
+                    maps_url=_search_url(place),
                     place_id=f"osm:{hit.get('osm_type')}/{hit.get('osm_id')}",
                 )
         landmark = _landmark_query(place)
@@ -146,7 +156,7 @@ class GooglePlacesGeocoder:
     def locate(self, place: Place) -> GeoMatch | None:
         for query in _queries(place):
             hit = self._search(query)
-            if hit:
+            if hit and _same_place(place, (hit.get("displayName") or {}).get("text")):
                 loc = hit.get("location") or {}
                 return GeoMatch(
                     provider="google",
