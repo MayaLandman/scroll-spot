@@ -22,6 +22,7 @@ function pinElement(point: MapPoint, index: number): HTMLElement {
   const pin = document.createElement("div");
   pin.className = "pin";
   pin.style.animationDelay = `${index * 90}ms`;
+  if (point.approximate) pin.style.opacity = "0.55";
   pin.innerHTML = `
     <svg width="30" height="38" viewBox="0 0 30 38" aria-hidden="true">
       <path d="M15 37s13-12.2 13-22A13 13 0 0 0 2 15c0 9.8 13 22 13 22z"

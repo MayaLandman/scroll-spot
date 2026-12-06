@@ -6,6 +6,7 @@ on a different Da Enzo, in another neighbourhood or another city. Three cheap ch
 - name_mismatch: the place found on the map has a clearly different name.
 - far_away:      the pin is far from where the post's other places are (median point).
 - not_found:     nothing was found on the map at all.
+- approximate:   the place was not found, so the pin marks the landmark the video named.
 - low_confidence: the model itself was unsure the place is real.
 """
 
@@ -83,7 +84,10 @@ def review(places: Sequence[ResolvedPlace], *, geocoded: bool = True) -> None:
 
     for place in places:
         reason = None
-        if place.geo:
+        if place.geo and place.geo.approximate:
+            # The pin is the landmark from the video, so its name is not expected to match.
+            reason = "approximate"
+        elif place.geo:
             place.match_score = name_similarity(place.name, place.geo.name)
             if place.match_score is not None and place.match_score < MISMATCH_BELOW:
                 reason = "name_mismatch"

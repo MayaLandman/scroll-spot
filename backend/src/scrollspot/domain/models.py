@@ -97,6 +97,11 @@ class GeoMatch(Schema):
     maps_url: str
     place_id: str | None = None
     rating: float | None = None
+    approximate: bool = Field(
+        default=False,
+        description="The place itself was not found; the pin marks the landmark or street "
+        "the video gave (address_hint) instead.",
+    )
 
 
 class ResolvedPlace(Place):

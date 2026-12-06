@@ -242,6 +242,12 @@ export interface components {
             place_id: string | null;
             /** Rating */
             rating: number | null;
+            /**
+             * Approximate
+             * @description The place itself was not found; the pin marks the landmark or street the video gave (address_hint) instead.
+             * @default false
+             */
+            approximate: boolean;
         };
         /** HTTPValidationError */
         HTTPValidationError: {

@@ -53,6 +53,42 @@ def test_nominatim_falls_back_to_looser_query(settings, place, monkeypatch) -> N
     assert len(seen) == 2
 
 
+def test_unknown_place_is_pinned_at_the_landmark_the_video_named(settings, monkeypatch) -> None:
+    from scrollspot.domain.models import Place, ResolvedPlace
+    from scrollspot.domain.verify import review
+
+    market = Place(
+        name="Piazza Navona Christmas Market",
+        category="market",
+        city="Rome",
+        country="Italy",
+        address_hint="Piazza Navona",
+        confidence=0.9,
+    )
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url.params["q"])
+        if request.url.params["q"] != "Piazza Navona, Rome, Italy":
+            return httpx.Response(200, json=[])
+        hit = {"lat": "41.899", "lon": "12.473", "name": "Piazza Navona", "display_name": "Roma"}
+        return httpx.Response(200, json=[hit])
+
+    geo = NominatimGeocoder(settings, client=httpx.Client(transport=httpx.MockTransport(handler)))
+    monkeypatch.setattr(geo, "_throttle", lambda: None)
+    match = geo.locate(market)
+    assert match and match.approximate and match.name == "Piazza Navona"
+    assert seen[-1] == "Piazza Navona, Rome, Italy"
+    assert "Christmas+Market" in match.maps_url  # the link still searches for the market itself
+
+    resolved = ResolvedPlace(**market.model_dump(), geo=match)
+    review([resolved])
+    assert resolved.review_reason == "approximate"  # not a name mismatch
+
+    no_hint = market.model_copy(update={"address_hint": None})
+    assert geo.locate(no_hint) is None
+
+
 def test_google_places_parses_response(place) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.headers["X-Goog-Api-Key"] == "k"

@@ -654,6 +654,12 @@
               }
             ],
             "title": "Rating"
+          },
+          "approximate": {
+            "type": "boolean",
+            "title": "Approximate",
+            "description": "The place itself was not found; the pin marks the landmark or street the video gave (address_hint) instead.",
+            "default": false
           }
         },
         "type": "object",
@@ -665,7 +671,8 @@
           "lon",
           "maps_url",
           "place_id",
-          "rating"
+          "rating",
+          "approximate"
         ],
         "title": "GeoMatch"
       },

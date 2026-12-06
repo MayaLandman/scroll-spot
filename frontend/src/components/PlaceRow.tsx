@@ -1,9 +1,12 @@
 import { clsx } from "clsx";
-import { AlertTriangle, Check } from "lucide-react";
+import { AlertTriangle, Check, Info } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { useI18n } from "../i18n/context";
 import { CategoryIcon } from "./CategoryIcon";
+
+/** Notes that need no action: the Google Maps link still finds the place. */
+const INFO_REASONS = new Set(["not_found", "approximate"]);
 
 export interface PlaceRowData {
   id: string;
@@ -26,7 +29,7 @@ export function PlaceRow({ data, actions }: { data: PlaceRowData; actions?: Reac
         className={clsx(
           "mt-0.5 grid size-9 shrink-0 place-items-center rounded-full text-[15px] font-semibold",
           data.number !== undefined
-            ? data.review
+            ? data.review && !INFO_REASONS.has(data.review)
               ? "bg-warning text-white"
               : "bg-pin text-white"
             : "bg-fill text-secondary",
@@ -51,12 +54,18 @@ export function PlaceRow({ data, actions }: { data: PlaceRowData; actions?: Reac
         {data.why && (
           <p className="mt-0.5 text-[15px] leading-relaxed text-secondary">{data.why}</p>
         )}
-        {data.review && (
-          <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-warning-soft px-2 py-1 text-[13px] font-medium">
-            <AlertTriangle className="size-3.5 text-warning" strokeWidth={2.4} aria-hidden />
-            {t.review[data.review] ?? t.review.check}
-          </p>
-        )}
+        {data.review &&
+          (INFO_REASONS.has(data.review) ? (
+            <p className="mt-1.5 inline-flex items-center gap-1.5 text-[13px] text-secondary">
+              <Info className="size-3.5" strokeWidth={2.2} aria-hidden />
+              {t.review[data.review]}
+            </p>
+          ) : (
+            <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-warning-soft px-2 py-1 text-[13px] font-medium">
+              <AlertTriangle className="size-3.5 text-warning" strokeWidth={2.4} aria-hidden />
+              {t.review[data.review] ?? t.review.check}
+            </p>
+          ))}
         {actions && <div className="mt-2.5 flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
     </li>

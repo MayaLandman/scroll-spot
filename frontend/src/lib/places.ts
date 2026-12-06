@@ -64,4 +64,5 @@ export interface MapPoint {
   lat: number;
   lon: number;
   flagged?: boolean;
+  approximate?: boolean;
 }

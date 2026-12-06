@@ -26,6 +26,20 @@ class Geocoder(Protocol):
     def locate(self, place: Place) -> GeoMatch | None: ...
 
 
+def _landmark_query(place: Place) -> str | None:
+    """Seasonal markets, pop-ups and small venues are often missing from map data, but the
+    video usually says where they are ("by Piazza Navona"). That landmark is a good enough
+    pin, marked as approximate."""
+    if not place.address_hint:
+        return None
+    return ", ".join(x for x in (place.address_hint, place.city, place.country) if x)
+
+
+def _search_url(place: Place) -> str:
+    query = ", ".join(x for x in (place.name, place.address_hint, place.city) if x)
+    return "https://www.google.com/maps/search/?api=1&query=" + quote_plus(query)
+
+
 def _queries(place: Place) -> list[str]:
     """Most specific first, then progressively looser."""
     parts = [
@@ -59,30 +73,44 @@ class NominatimGeocoder:
                 time.sleep(wait)
             self._last = time.monotonic()
 
+    def _search(self, query: str) -> dict | None:
+        self._throttle()
+        resp = self.client.get(
+            f"{self.base}/search",
+            params={"q": query, "format": "jsonv2", "limit": 1, "addressdetails": 0},
+        )
+        resp.raise_for_status()
+        hits = resp.json()
+        return hits[0] if hits else None
+
     def locate(self, place: Place) -> GeoMatch | None:
         for query in _queries(place):
-            self._throttle()
-            resp = self.client.get(
-                f"{self.base}/search",
-                params={"q": query, "format": "jsonv2", "limit": 1, "addressdetails": 0},
-            )
-            resp.raise_for_status()
-            hits = resp.json()
-            if hits:
-                hit = hits[0]
-                lat, lon = float(hit["lat"]), float(hit["lon"])
+            hit = self._search(query)
+            if hit:
                 return GeoMatch(
                     provider="nominatim",
                     name=hit.get("name") or place.name,
                     address=hit.get("display_name"),
-                    lat=lat,
-                    lon=lon,
+                    lat=float(hit["lat"]),
+                    lon=float(hit["lon"]),
                     maps_url=(
                         "https://www.google.com/maps/search/?api=1&query="
                         + quote_plus(f"{place.name}, {hit.get('display_name', '')}")
                     ),
                     place_id=f"osm:{hit.get('osm_type')}/{hit.get('osm_id')}",
                 )
+        landmark = _landmark_query(place)
+        hit = self._search(landmark) if landmark else None
+        if hit:
+            return GeoMatch(
+                provider="nominatim",
+                name=hit.get("name") or place.address_hint or place.name,
+                address=hit.get("display_name"),
+                lat=float(hit["lat"]),
+                lon=float(hit["lon"]),
+                maps_url=_search_url(place),
+                approximate=True,
+            )
         return None
 
 
@@ -105,17 +133,20 @@ class GooglePlacesGeocoder:
         self.headers = {"X-Goog-Api-Key": api_key, "X-Goog-FieldMask": self.FIELDS}
         self.language = language
 
+    def _search(self, query: str) -> dict | None:
+        resp = self.client.post(
+            self.URL,
+            headers=self.headers,
+            json={"textQuery": query, "languageCode": self.language, "pageSize": 1},
+        )
+        resp.raise_for_status()
+        hits = resp.json().get("places") or []
+        return hits[0] if hits else None
+
     def locate(self, place: Place) -> GeoMatch | None:
         for query in _queries(place):
-            resp = self.client.post(
-                self.URL,
-                headers=self.headers,
-                json={"textQuery": query, "languageCode": self.language, "pageSize": 1},
-            )
-            resp.raise_for_status()
-            hits = resp.json().get("places") or []
-            if hits:
-                hit = hits[0]
+            hit = self._search(query)
+            if hit:
                 loc = hit.get("location") or {}
                 return GeoMatch(
                     provider="google",
@@ -128,6 +159,19 @@ class GooglePlacesGeocoder:
                     place_id=hit.get("id"),
                     rating=hit.get("rating"),
                 )
+        landmark = _landmark_query(place)
+        hit = self._search(landmark) if landmark else None
+        if hit:
+            loc = hit.get("location") or {}
+            return GeoMatch(
+                provider="google",
+                name=(hit.get("displayName") or {}).get("text") or place.address_hint or "",
+                address=hit.get("formattedAddress"),
+                lat=loc.get("latitude", 0.0),
+                lon=loc.get("longitude", 0.0),
+                maps_url=_search_url(place),
+                approximate=True,
+            )
         return None
 
 
