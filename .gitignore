@@ -14,3 +14,9 @@ htmlcov/
 debug/
 examples/eval/synthetic/
 report.json
+
+# frontend
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+backend/src/scrollspot/api/web/

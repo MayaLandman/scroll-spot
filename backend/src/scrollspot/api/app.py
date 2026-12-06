@@ -1,0 +1,109 @@
+"""FastAPI application factory.
+
+Extraction takes 20-90 seconds, so `POST /api/jobs` returns a job at once and the work
+runs on a queue (threads in-process, or Redis workers). The built web app is served at
+`/`; API docs are at `/docs`.
+"""
+
+from __future__ import annotations
+
+import logging
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
+
+from scrollspot import __version__
+from scrollspot.api.routers import jobs, places, system
+from scrollspot.bootstrap import Container, build_container
+from scrollspot.core.config import Settings, get_settings
+from scrollspot.services.jobs import PipelineFactory
+
+log = logging.getLogger("scrollspot.api")
+
+BUNDLED_WEB = Path(__file__).parent / "web"
+
+
+def create_app(
+    settings: Settings | None = None,
+    *,
+    database_url: str | None = None,
+    pipelines: PipelineFactory | None = None,
+    container: Container | None = None,
+) -> FastAPI:
+    settings = settings or get_settings()
+    container = container or build_container(
+        settings, database_url=database_url, pipelines=pipelines
+    )
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        if settings.queue == "thread":
+            # In-process jobs die with the process; Redis jobs survive and are retried.
+            interrupted = container.jobs.fail_interrupted()
+            if interrupted:
+                log.warning("marked %d interrupted jobs as failed", interrupted)
+        yield
+        container.close()
+
+    app = FastAPI(
+        title="ScrollSpot API",
+        version=__version__,
+        description="Turn recommendation videos into a map of real places.",
+        lifespan=lifespan,
+    )
+    app.state.container = container
+    app.add_middleware(GZipMiddleware, minimum_size=1024)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    app.include_router(system.router)
+    app.include_router(jobs.router)
+    app.include_router(places.router)
+    _mount_web(app, settings.web_dist or BUNDLED_WEB)
+    return app
+
+
+def _mount_web(app: FastAPI, dist: Path) -> None:
+    """Serve the single-page app: real files when they exist, index.html for any other
+    path so client-side routes (/lists, /share) work on reload."""
+    index = dist / "index.html"
+    if not index.exists():
+
+        @app.get("/", include_in_schema=False)
+        def no_frontend() -> HTMLResponse:
+            return HTMLResponse(
+                "<h1>ScrollSpot API</h1><p>The web app is not built. Run "
+                "<code>make web</code>, or use the dev server on port 5173. "
+                'API docs: <a href="/docs">/docs</a></p>'
+            )
+
+        return
+
+    if (dist / "assets").exists():
+        app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str) -> FileResponse:
+        if path.startswith("api/"):
+            raise HTTPException(404, "not found")
+        candidate = (dist / path).resolve()
+        if path and candidate.is_file() and dist.resolve() in candidate.parents:
+            return FileResponse(candidate)
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})
+
+
+def __getattr__(name: str):
+    # `uvicorn scrollspot.api.app:app` builds the app on first access, so importing this
+    # module (e.g. in tests) does not touch the database.
+    if name == "app":
+        globals()["app"] = create_app()
+        return globals()["app"]
+    raise AttributeError(name)

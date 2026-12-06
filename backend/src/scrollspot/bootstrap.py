@@ -1,0 +1,98 @@
+"""Composition root: the one place that decides which adapters back which ports.
+
+The API, the CLI and the worker all build their dependencies here, from settings, so
+switching SQLite to Postgres or threads to Redis is a configuration change.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from sqlalchemy import Engine
+
+from scrollspot.adapters.db import (
+    SqlJobRepository,
+    SqlPlaceRepository,
+    SqlResultCache,
+    make_engine,
+    migrate,
+)
+from scrollspot.adapters.queue import RedisQueue, ThreadQueue
+from scrollspot.core.config import LEGACY_DATA_DIR, Settings, get_settings
+from scrollspot.domain.library import NewPlace, SavedPlace
+from scrollspot.domain.ports import JobQueue
+from scrollspot.services.jobs import JobService, PipelineFactory
+from scrollspot.services.pipeline import Pipeline
+
+log = logging.getLogger(__name__)
+
+
+@dataclass
+class Container:
+    settings: Settings
+    engine: Engine
+    jobs: SqlJobRepository
+    places: SqlPlaceRepository
+    cache: SqlResultCache
+    job_service: JobService
+    queue: JobQueue | None = field(default=None)
+
+    def close(self) -> None:
+        if self.queue:
+            self.queue.close()
+        self.engine.dispose()
+
+
+def build_container(
+    settings: Settings | None = None,
+    *,
+    database_url: str | None = None,
+    pipelines: PipelineFactory | None = None,
+    queue: bool = True,
+) -> Container:
+    settings = settings or get_settings()
+    engine = make_engine(database_url or settings.resolved_database_url)
+    migrate(engine)
+    places = SqlPlaceRepository(engine)
+    _import_places_json(settings, places)
+    jobs = SqlJobRepository(engine)
+    cache = SqlResultCache(engine, ttl_days=settings.cache_ttl_days)
+
+    def default_pipelines(language: str) -> Pipeline:
+        return Pipeline(settings.model_copy(update={"output_language": language}), cache=cache)
+
+    service = JobService(jobs, pipelines or default_pipelines)
+    container = Container(settings, engine, jobs, places, cache, service)
+    if queue:
+        container.queue = (
+            RedisQueue(settings.redis_url)
+            if settings.queue == "redis"
+            else ThreadQueue(service.run, workers=settings.workers)
+        )
+        service.queue = container.queue
+    return container
+
+
+def _import_places_json(settings: Settings, places: SqlPlaceRepository) -> None:
+    """Lists saved by the first versions, before any database, lived in places.json."""
+    for folder in (settings.data_dir, LEGACY_DATA_DIR):
+        path = Path(folder) / "places.json"
+        if not path.exists() or places.all():
+            continue
+        raw = json.loads(path.read_text(encoding="utf-8") or "[]")
+        saved = [SavedPlace.model_validate(item) for item in raw]
+        fields = {"id", "sources", "in_google", "saved_at"}
+        places.add(
+            [
+                NewPlace(**p.model_dump(exclude=fields), source=p.sources[0] if p.sources else None)
+                for p in saved
+            ]
+        )
+        for p in saved:
+            if p.in_google:
+                places.update(p.id, in_google=True)
+        path.rename(path.with_suffix(".json.migrated"))
+        log.info("imported %d saved places from %s", len(saved), path)
