@@ -1,6 +1,6 @@
 # ScrollSpot
 
-[![CI](https://github.com/MayaLandman/scrollspot/actions/workflows/ci.yml/badge.svg)](https://github.com/MayaLandman/scrollspot/actions/workflows/ci.yml)
+[![CI](https://github.com/MayaLandman/scroll-spot/actions/workflows/ci.yml/badge.svg)](https://github.com/MayaLandman/scroll-spot/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
@@ -66,8 +66,8 @@ Optional stages fail gracefully. If Whisper or OCR isn't installed, or transcrip
 Requirements: Python 3.11+. A system [ffmpeg](https://ffmpeg.org/download.html) is used if it's on your `PATH`; otherwise the static build bundled with `imageio-ffmpeg` is used automatically, so nothing else needs installing.
 
 ```bash
-git clone https://github.com/MayaLandman/scrollspot.git
-cd scrollspot
+git clone https://github.com/MayaLandman/scroll-spot.git
+cd scroll-spot
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[all]"            # core + Whisper + OCR
 

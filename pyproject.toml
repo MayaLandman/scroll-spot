@@ -45,7 +45,7 @@ dev = ["pytest>=8.0", "pytest-cov>=5.0", "ruff>=0.5"]
 scrollspot = "scrollspot.cli:app"
 
 [project.urls]
-Homepage = "https://github.com/MayaLandman/scrollspot"
+Homepage = "https://github.com/MayaLandman/scroll-spot"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/scrollspot"]
