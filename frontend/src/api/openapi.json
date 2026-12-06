@@ -699,6 +699,11 @@
           "queue": {
             "type": "string",
             "title": "Queue"
+          },
+          "demo": {
+            "type": "boolean",
+            "title": "Demo",
+            "default": false
           }
         },
         "type": "object",
@@ -706,7 +711,8 @@
           "status",
           "version",
           "database",
-          "queue"
+          "queue",
+          "demo"
         ],
         "title": "Health"
       },

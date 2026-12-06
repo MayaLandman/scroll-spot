@@ -33,6 +33,7 @@ class Health(Schema):
     version: str
     database: str
     queue: str
+    demo: bool = False
 
 
 class Removed(Schema):

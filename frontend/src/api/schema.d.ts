@@ -258,6 +258,11 @@ export interface components {
             database: string;
             /** Queue */
             queue: string;
+            /**
+             * Demo
+             * @default false
+             */
+            demo: boolean;
         };
         /** Job */
         Job: {

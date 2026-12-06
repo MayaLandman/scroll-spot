@@ -2,7 +2,7 @@ import { clsx } from "clsx";
 import { Bookmark, Search } from "lucide-react";
 import { NavLink, Outlet } from "react-router";
 
-import { usePlaces } from "../api/hooks";
+import { useHealth, usePlaces } from "../api/hooks";
 import { useI18n } from "../i18n/context";
 import { Logo } from "./Logo";
 
@@ -11,6 +11,7 @@ import { Logo } from "./Logo";
 export function Shell() {
   const { t, toggle } = useI18n();
   const count = usePlaces().data?.length ?? 0;
+  const demo = useHealth().data?.demo ?? false;
   const tabs = [
     { to: "/", label: t.tabs.analyze, icon: Search, end: true },
     { to: "/lists", label: t.tabs.lists, icon: Bookmark, badge: count },
@@ -45,6 +46,14 @@ export function Shell() {
             {t.language}
           </button>
         </div>
+        {demo && (
+          <p
+            role="status"
+            className="bg-warning-soft px-5 py-1.5 text-center text-[13px] font-medium"
+          >
+            {t.demo}
+          </p>
+        )}
       </header>
 
       <main className="mx-auto max-w-3xl px-5">

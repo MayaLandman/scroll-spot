@@ -99,6 +99,7 @@ const he = {
   },
   share: { working: "פותח את הסרטון ששיתפתם", none: "השיתוף לא כלל קישור לסרטון." },
   errors: { generic: "משהו השתבש. בדקו את החיבור ונסו שוב." },
+  demo: "מצב דמו: כל קישור מחזיר את אותן תוצאות לדוגמה. לסרטונים אמיתיים מריצים make start.",
 };
 
 export type Strings = typeof he;
@@ -208,6 +209,7 @@ const en: Strings = {
     none: "The share didn't include a video link.",
   },
   errors: { generic: "Something went wrong. Check your connection and try again." },
+  demo: "Demo mode: every link returns the same sample results. Run make start for real videos.",
 };
 
 export const strings = { he, en };

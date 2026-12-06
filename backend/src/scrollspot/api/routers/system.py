@@ -23,6 +23,7 @@ def health(c: ContainerDep) -> Health:
         version=__version__,
         database=c.engine.dialect.name,
         queue=c.settings.queue,
+        demo=c.settings.demo,
     )
 
 

@@ -27,6 +27,14 @@ export function useJob(id: string | null) {
   });
 }
 
+export function useHealth() {
+  return useQuery({
+    queryKey: ["health"],
+    queryFn: async () => unwrap(await api.GET("/api/health")),
+    staleTime: Infinity,
+  });
+}
+
 export function useRecentJobs(limit = 8) {
   return useQuery({
     queryKey: [...keys.jobs, limit],
