@@ -10,7 +10,7 @@ COPY frontend/ ./
 RUN npm run build
 
 # ---- 2. Python service ----------------------------------------------------------------
-FROM python:3.12-slim AS app
+FROM python:3.15-slim AS app
 COPY --from=ghcr.io/astral-sh/uv:0.11 /uv /usr/local/bin/uv
 
 RUN apt-get update \
