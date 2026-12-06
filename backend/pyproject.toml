@@ -93,3 +93,10 @@ skip_covered = true
 testpaths = ["tests"]
 addopts = "-q"
 markers = ["ffmpeg: needs the ffmpeg binary on PATH"]
+
+[tool.uv]
+# opencv-python (pulled in by RapidOCR) 5.1 only ships wheels for macOS 15+, and building it
+# from source fails on older macOS. Stay on a release with wheels for macOS 13+, and never
+# compile it: a missing wheel should fail fast instead of after a 20-minute build.
+constraint-dependencies = ["opencv-python<5.1"]
+no-build-package = ["opencv-python"]

@@ -199,7 +199,7 @@ One image runs every role: the API by default, a worker with `scrollspot worker`
 
 | Symptom | Fix |
 |---|---|
-| `pip install` fails while **building opencv-python** (e.g. `'algorithm' file not found` on macOS 14) | There's no prebuilt wheel for your OS. Install the newest prebuilt one first: `pip install --only-binary=opencv-python opencv-python`, then install scrollspot again. |
+| Install fails while **building opencv-python** (`'algorithm' file not found`) | Newer OpenCV releases ship builds only for newer macOS versions. The project pins a release with builds for macOS 13+ and never compiles it; run `git pull` and `make install` again. |
 | `invalid literal for int()` inside `packaging/version.py` during install | You're on a pre-release Python (e.g. `3.12.0b1`). Recreate the venv with a stable release. |
 | `brew install ffmpeg` tries to compile and fails | Not needed: scrollspot falls back to the ffmpeg bundled with `imageio-ffmpeg`. |
 | Instagram: `login required` | Pass `--cookies-from-browser chrome` (or set `SCROLLSPOT_COOKIES_FROM_BROWSER`). |
