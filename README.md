@@ -1,17 +1,19 @@
-# reel2map
+# ScrollSpot
 
-[![CI](https://github.com/MayaLandman/reel-2-map/actions/workflows/ci.yml/badge.svg)](https://github.com/MayaLandman/reel-2-map/actions/workflows/ci.yml)
+[![CI](https://github.com/MayaLandman/scrollspot/actions/workflows/ci.yml/badge.svg)](https://github.com/MayaLandman/scrollspot/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 **Turn TikTok, Instagram Reels and YouTube Shorts recommendation videos into a map of real places.**
 
-"10 places you can't miss in Rome" videos are great for discovering places but hard to act on. The names fly by as text overlays, get mentioned out loud, or show up only in the comments. reel2map scrapes the whole post: it downloads the video, transcribes the speech, reads the on-screen text, and looks at the frames. Then it uses an LLM to work out every place that's recommended and finds each one on the map. You get CSV, KML or GeoJSON files that you can import into Google My Maps or Google Earth.
+> Formerly **reel2map**. Old `REEL2MAP_` settings still work, and an existing reel2map database is carried over on first run.
+
+"10 places you can't miss in Rome" videos are great for discovering places but hard to act on. The names fly by as text overlays, get mentioned out loud, or show up only in the comments. ScrollSpot scrapes the whole post: it downloads the video, transcribes the speech, reads the on-screen text, and looks at the frames. Then it uses an LLM to work out every place that's recommended and finds each one on the map. You get CSV, KML or GeoJSON files that you can import into Google My Maps or Google Earth.
 
 Real output on one of the synthetic test clips (`scripts/make_synthetic_eval.py`), with the `claude-code` backend:
 
 ```console
-$ reel2map extract examples/eval/synthetic/rome_top3.mp4 --backend claude-code --no-geocode -o rome.csv
+$ scrollspot extract examples/eval/synthetic/rome_top3.mp4 --backend claude-code --no-geocode -o rome.csv
 
   A short listicle of the top 3 food spots in Rome: a carbonara restaurant, a pizza al taglio shop and a gelateria.
 ┏━━━┳━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━┳━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
@@ -64,8 +66,8 @@ Optional stages fail gracefully. If Whisper or OCR isn't installed, or transcrip
 Requirements: Python 3.11+. A system [ffmpeg](https://ffmpeg.org/download.html) is used if it's on your `PATH`; otherwise the static build bundled with `imageio-ffmpeg` is used automatically, so nothing else needs installing.
 
 ```bash
-git clone https://github.com/MayaLandman/reel-2-map.git
-cd reel-2-map
+git clone https://github.com/MayaLandman/scrollspot.git
+cd scrollspot
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[all]"            # core + Whisper + OCR
 
@@ -80,10 +82,10 @@ cp .env.example .env               # then add your ANTHROPIC_API_KEY
 | `claude-code` | [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) installed and signed in with a Claude plan (run `claude` once) | Counts against your plan's usage limits |
 | `ollama` | [Ollama](https://ollama.com) running locally with a vision model pulled | **Free**, runs on your machine, less accurate |
 
-The default, `--backend auto`, uses the first one available, in this order: the API (if a key is set), Claude Code, then Ollama. With `claude-code`, reel2map runs `claude -p` in headless mode. Claude Code reads the frame images with its own Read tool and replies with JSON that follows the same schema as the API backend.
+The default, `--backend auto`, uses the first one available, in this order: the API (if a key is set), Claude Code, then Ollama. With `claude-code`, scrollspot runs `claude -p` in headless mode. Claude Code reads the frame images with its own Read tool and replies with JSON that follows the same schema as the API backend.
 
 ```bash
-reel2map extract URL --backend claude-code -o places.csv
+scrollspot extract URL --backend claude-code -o places.csv
 ```
 
 **Free, local model with Ollama.** No key and no cost: everything runs on your machine.
@@ -91,41 +93,41 @@ reel2map extract URL --backend claude-code -o places.csv
 ```bash
 # install Ollama from https://ollama.com, then:
 ollama pull gemma3:4b               # ~3 GB, the default; fine on 8 GB RAM
-reel2map extract URL --backend ollama -o places.csv
+scrollspot extract URL --backend ollama -o places.csv
 
 # more accurate if you have 16 GB+ RAM:
 ollama pull qwen2.5vl:7b
-REEL2MAP_OLLAMA_MODEL=qwen2.5vl:7b reel2map extract URL --backend ollama
+SCROLLSPOT_OLLAMA_MODEL=qwen2.5vl:7b scrollspot extract URL --backend ollama
 ```
 
-Small local models are weaker at reading video frames, so this backend sends only a few frames (`REEL2MAP_OLLAMA_MAX_IMAGES`, default 6) and relies mostly on the OCR text and the transcript. Ollama's structured outputs constrain the reply to the same JSON schema the other backends use.
+Small local models are weaker at reading video frames, so this backend sends only a few frames (`SCROLLSPOT_OLLAMA_MAX_IMAGES`, default 6) and relies mostly on the OCR text and the transcript. Ollama's structured outputs constrain the reply to the same JSON schema the other backends use.
 
 ### Command line
 
 ```bash
 # one post, table in the terminal, results to CSV (import into Google My Maps)
-reel2map extract "https://www.tiktok.com/@user/video/123" -o places.csv
+scrollspot extract "https://www.tiktok.com/@user/video/123" -o places.csv
 
 # a file with one URL per line, KML for Google Earth, explanations in Hebrew
-reel2map extract urls.txt -o trip.kml --lang he
+scrollspot extract urls.txt -o trip.kml --lang he
 
 # Instagram usually needs a logged-in session
-reel2map extract "https://www.instagram.com/reel/abc/" --cookies-from-browser chrome
+scrollspot extract "https://www.instagram.com/reel/abc/" --cookies-from-browser chrome
 
 # faster and cheaper: skip speech, keep the media to inspect it
-reel2map extract URL --no-transcribe --keep-media ./debug
+scrollspot extract URL --no-transcribe --keep-media ./debug
 
 # a video you already have (screen recording, saved reel); clip.txt next to it is used as the caption
-reel2map extract ./clip.mp4
+scrollspot extract ./clip.mp4
 
 # run again even if the link was analysed before
-reel2map extract URL --no-cache
+scrollspot extract URL --no-cache
 ```
 
 ### Web app and REST API
 
 ```bash
-reel2map serve            # http://127.0.0.1:8000, API docs at /docs
+scrollspot serve            # http://127.0.0.1:8000, API docs at /docs
 ```
 
 The web app (in Hebrew, right-to-left) has two tabs:
@@ -147,7 +149,7 @@ curl localhost:8000/api/jobs?limit=20                           # history
 curl localhost:8000/metrics                                     # Prometheus
 ```
 
-Jobs, saved places and the result cache are kept in SQLite (`REEL2MAP_DATA_DIR`, by default `~/.local/share/reel2map`), so they survive restarts; jobs that were running when the server stopped are marked as failed.
+Jobs, saved places and the result cache are kept in SQLite (`SCROLLSPOT_DATA_DIR`, by default `~/.local/share/scrollspot`), so they survive restarts; jobs that were running when the server stopped are marked as failed.
 
 ### Docker
 
@@ -159,18 +161,18 @@ docker compose up --build        # http://localhost:8000, data in a named volume
 
 | Symptom | Fix |
 |---|---|
-| `pip install` fails while **building opencv-python** (e.g. `'algorithm' file not found` on macOS 14) | There's no prebuilt wheel for your OS. Install the newest prebuilt one first: `pip install --only-binary=opencv-python opencv-python`, then install reel2map again. |
+| `pip install` fails while **building opencv-python** (e.g. `'algorithm' file not found` on macOS 14) | There's no prebuilt wheel for your OS. Install the newest prebuilt one first: `pip install --only-binary=opencv-python opencv-python`, then install scrollspot again. |
 | `invalid literal for int()` inside `packaging/version.py` during install | You're on a pre-release Python (e.g. `3.12.0b1`). Recreate the venv with a stable release. |
-| `brew install ffmpeg` tries to compile and fails | Not needed: reel2map falls back to the ffmpeg bundled with `imageio-ffmpeg`. |
-| Instagram: `login required` | Pass `--cookies-from-browser chrome` (or set `REEL2MAP_COOKIES_FROM_BROWSER`). |
+| `brew install ffmpeg` tries to compile and fails | Not needed: scrollspot falls back to the ffmpeg bundled with `imageio-ffmpeg`. |
+| Instagram: `login required` | Pass `--cookies-from-browser chrome` (or set `SCROLLSPOT_COOKIES_FROM_BROWSER`). |
 
 ## Measuring quality
 
-`reel2map eval` runs the pipeline over labelled posts and reports precision, recall and F1 of the extracted place names, with fuzzy one-to-one matching. Use it before and after changing a prompt, a model or a frame setting, and keep the change only if the numbers improve.
+`scrollspot eval` runs the pipeline over labelled posts and reports precision, recall and F1 of the extracted place names, with fuzzy one-to-one matching. Use it before and after changing a prompt, a model or a frame setting, and keep the change only if the numbers improve.
 
 ```bash
 python scripts/make_synthetic_eval.py examples/eval/synthetic     # 3 reels, 10 places, with decoys
-reel2map eval examples/eval/synthetic/dataset.jsonl --no-transcribe --report report.json
+scrollspot eval examples/eval/synthetic/dataset.jsonl --no-transcribe --report report.json
 ```
 
 | Dataset | Backend | Posts | Places | Precision | Recall | F1 |
@@ -182,7 +184,7 @@ The synthetic set checks the plumbing (frame selection, OCR, decoys) and is easy
 ## Observability
 
 - `GET /metrics` exposes Prometheus metrics: stage durations (histogram), jobs by outcome, jobs in progress, places extracted and flagged, cache hits, and LLM tokens and cost by backend.
-- `reel2map serve --json-logs` (or `REEL2MAP_LOG_FORMAT=json`) writes one JSON object per line, with job id, URL, duration and place count, ready for ELK, Loki or CloudWatch.
+- `scrollspot serve --json-logs` (or `SCROLLSPOT_LOG_FORMAT=json`) writes one JSON object per line, with job id, URL, duration and place count, ready for ELK, Loki or CloudWatch.
 - Every result records the model, tokens and (when the backend reports it) cost of its extraction; the CLI and the web app show them.
 
 ## Configuration
@@ -192,28 +194,28 @@ All settings are environment variables, which can also go in `.env`:
 | Variable | Default | |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | none | Needed for the `api` backend |
-| `REEL2MAP_BACKEND` | `auto` | `api`, `claude-code`, `ollama` or `auto` |
-| `REEL2MAP_OLLAMA_MODEL` | `gemma3:4b` | Any Ollama vision model |
-| `REEL2MAP_OLLAMA_URL` | `http://localhost:11434` | Ollama server |
+| `SCROLLSPOT_BACKEND` | `auto` | `api`, `claude-code`, `ollama` or `auto` |
+| `SCROLLSPOT_OLLAMA_MODEL` | `gemma3:4b` | Any Ollama vision model |
+| `SCROLLSPOT_OLLAMA_URL` | `http://localhost:11434` | Ollama server |
 | `GOOGLE_MAPS_API_KEY` | none | Optional. Uses Google Places instead of OpenStreetMap |
-| `REEL2MAP_MODEL` | `claude-sonnet-5-5` | LLM used for extraction |
-| `REEL2MAP_OUTPUT_LANGUAGE` | `en` | Language of the "why" text |
-| `REEL2MAP_WHISPER_MODEL` | `small` | `tiny` … `large-v3`: trades speed for accuracy |
-| `REEL2MAP_MAX_IMAGES` | `20` | Frames sent to the LLM per call |
-| `REEL2MAP_MAX_FRAMES` | `60` | Frames kept for OCR after dedupe |
-| `REEL2MAP_FRAME_INTERVAL` | `2.0` | Maximum seconds between sampled frames |
-| `REEL2MAP_SCENE_THRESHOLD` | `0.30` | ffmpeg scene-change sensitivity |
-| `REEL2MAP_COOKIES_FROM_BROWSER` | none | `chrome`, `firefox`, `safari`… (Instagram) |
-| `REEL2MAP_COOKIES_FILE` | none | Netscape cookies.txt, as an alternative |
-| `REEL2MAP_FFMPEG` | auto | Path to a specific ffmpeg binary |
-| `REEL2MAP_DATA_DIR` | `~/.local/share/reel2map` | Where the SQLite database lives (jobs, saved places, result cache) |
-| `REEL2MAP_WHISPER_DEVICE` | `auto` | `cpu`, `cuda`, or `mps` on Apple Silicon (falls back to CPU) |
-| `REEL2MAP_LOG_FORMAT` | `text` | `json` for structured logs |
+| `SCROLLSPOT_MODEL` | `claude-sonnet-5-5` | LLM used for extraction |
+| `SCROLLSPOT_OUTPUT_LANGUAGE` | `en` | Language of the "why" text |
+| `SCROLLSPOT_WHISPER_MODEL` | `small` | `tiny` … `large-v3`: trades speed for accuracy |
+| `SCROLLSPOT_MAX_IMAGES` | `20` | Frames sent to the LLM per call |
+| `SCROLLSPOT_MAX_FRAMES` | `60` | Frames kept for OCR after dedupe |
+| `SCROLLSPOT_FRAME_INTERVAL` | `2.0` | Maximum seconds between sampled frames |
+| `SCROLLSPOT_SCENE_THRESHOLD` | `0.30` | ffmpeg scene-change sensitivity |
+| `SCROLLSPOT_COOKIES_FROM_BROWSER` | none | `chrome`, `firefox`, `safari`… (Instagram) |
+| `SCROLLSPOT_COOKIES_FILE` | none | Netscape cookies.txt, as an alternative |
+| `SCROLLSPOT_FFMPEG` | auto | Path to a specific ffmpeg binary |
+| `SCROLLSPOT_DATA_DIR` | `~/.local/share/scrollspot` | Where the SQLite database lives (jobs, saved places, result cache) |
+| `SCROLLSPOT_WHISPER_DEVICE` | `auto` | `cpu`, `cuda`, or `mps` on Apple Silicon (falls back to CPU) |
+| `SCROLLSPOT_LOG_FORMAT` | `text` | `json` for structured logs |
 
 ## Project layout
 
 ```
-src/reel2map/
+src/scrollspot/
 ├── scraper/download.py   yt-dlp wrapper: video, carousel images, caption, comments
 ├── media/
 │   ├── ffmpeg.py         ffmpeg discovery (system or bundled) and helpers

@@ -5,10 +5,10 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from reel2map.api.app import create_app
-from reel2map.extract.llm import Extraction
-from reel2map.models import GeoMatch, Place, Transcript, TranscriptSegment
-from reel2map.pipeline import Options, Pipeline
+from scrollspot.api.app import create_app
+from scrollspot.extract.llm import Extraction
+from scrollspot.models import GeoMatch, Place, Transcript, TranscriptSegment
+from scrollspot.pipeline import Options, Pipeline
 from tests.conftest import needs_ffmpeg
 
 
@@ -47,7 +47,7 @@ class FakeGeocoder:
 
 def _fake_download(video: Path):
     def downloader(url, workdir, settings, with_comments=False):
-        from reel2map.models import Platform, Post
+        from scrollspot.models import Platform, Post
 
         return Post(
             url=url, platform=Platform.TIKTOK, id="1", description="#rome", video_path=video
@@ -103,7 +103,7 @@ def test_pipeline_degrades_when_transcription_fails(sample_video, settings) -> N
 def test_api_job_lifecycle(settings, tmp_path) -> None:
     class InstantPipeline:
         def run(self, url, options, progress=None):
-            from reel2map.models import ExtractionResult, Platform, Post, ResolvedPlace
+            from scrollspot.models import ExtractionResult, Platform, Post, ResolvedPlace
 
             progress and progress("extract")
             return ExtractionResult(
@@ -117,7 +117,7 @@ def test_api_job_lifecycle(settings, tmp_path) -> None:
         create_app(pipeline_factory=lambda lang: InstantPipeline(), db_path=":memory:")
     )
     assert client.get("/api/health").json()["status"] == "ok"
-    assert "מהריל למפה" in client.get("/").text
+    assert "ScrollSpot" in client.get("/").text
 
     job = client.post("/api/jobs", json={"url": "https://www.tiktok.com/@a/video/1"}).json()
     for _ in range(50):
@@ -147,7 +147,7 @@ def test_pipeline_fails_fast_without_api_key(settings) -> None:
 
 
 def test_saved_places_crud(tmp_path) -> None:
-    path = tmp_path / "reel2map.db"
+    path = tmp_path / "scrollspot.db"
     client = TestClient(create_app(pipeline_factory=lambda lang: None, db_path=path))
     place = {
         "name": "Roscioli",
@@ -178,7 +178,7 @@ def test_saved_places_crud(tmp_path) -> None:
 
 @needs_ffmpeg
 def test_pipeline_cache_skips_all_work_on_repeat(sample_video, settings) -> None:
-    from reel2map.storage import Database, ResultCache
+    from scrollspot.storage import Database, ResultCache
 
     calls = []
     download = _fake_download(sample_video)

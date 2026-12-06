@@ -5,10 +5,10 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from reel2map.media import ffmpeg
-from reel2map.media.frames import changed_fraction, dedupe, extract_frames, signature, spread
-from reel2map.media.ocr import novelty_order
-from reel2map.models import Frame
+from scrollspot.media import ffmpeg
+from scrollspot.media.frames import changed_fraction, dedupe, extract_frames, signature, spread
+from scrollspot.media.ocr import novelty_order
+from scrollspot.models import Frame
 from tests.conftest import needs_ffmpeg
 
 
@@ -87,7 +87,7 @@ def test_listicle_frames_and_ocr(tmp_path: Path) -> None:
     pytest.importorskip("rapidocr_onnxruntime")
     import subprocess
 
-    from reel2map.media.ocr import ocr_frames
+    from scrollspot.media.ocr import ocr_frames
 
     cards = [("ROSCIOLI", 0, 3), ("PIZZARIUM", 3, 6), ("GIOLITTI", 6, 9)]
     vf = ",".join(
@@ -126,7 +126,7 @@ def test_listicle_frames_and_ocr(tmp_path: Path) -> None:
 @needs_ffmpeg
 def test_load_wav_reads_ffmpeg_output(sample_video: Path, tmp_path: Path) -> None:
     pytest.importorskip("numpy")
-    from reel2map.media.transcribe import load_wav
+    from scrollspot.media.transcribe import load_wav
 
     samples = load_wav(ffmpeg.extract_audio(sample_video, tmp_path / "a.wav"))
     assert 7.5 * 16000 < len(samples) < 8.5 * 16000

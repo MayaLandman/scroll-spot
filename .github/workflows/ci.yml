@@ -34,4 +34,4 @@ jobs:
       - name: Install package
         run: pip install -e ".[dev,ocr]"
       - name: Run tests
-        run: pytest --cov=reel2map --cov-report=term-missing
+        run: pytest --cov=scrollspot --cov-report=term-missing

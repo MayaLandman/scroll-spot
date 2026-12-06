@@ -4,8 +4,8 @@ import json
 import time
 from pathlib import Path
 
-from reel2map.models import ExtractionResult, Platform, Post, ResolvedPlace
-from reel2map.storage import (
+from scrollspot.models import ExtractionResult, Platform, Post, ResolvedPlace
+from scrollspot.storage import (
     Database,
     Job,
     JobStatus,

@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from reel2map.models import Platform
-from reel2map.scraper import download
-from reel2map.scraper.download import DownloadError, detect_platform, parse_hashtags
+from scrollspot.models import Platform
+from scrollspot.scraper import download
+from scrollspot.scraper.download import DownloadError, detect_platform, parse_hashtags
 
 
 @pytest.mark.parametrize(

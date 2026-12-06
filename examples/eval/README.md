@@ -1,13 +1,13 @@
 # Evaluation sets
 
-`reel2map eval` runs the pipeline over labelled posts and reports precision, recall and
+`scrollspot eval` runs the pipeline over labelled posts and reports precision, recall and
 F1 of the extracted place names (fuzzy, one-to-one matching).
 
 ## Synthetic set (offline, reproducible)
 
 ```bash
 python scripts/make_synthetic_eval.py examples/eval/synthetic
-reel2map eval examples/eval/synthetic/dataset.jsonl --no-transcribe --report report.json
+scrollspot eval examples/eval/synthetic/dataset.jsonl --no-transcribe --report report.json
 ```
 
 Clips are "top N" title-card reels generated with ffmpeg, with decoy lines (prices,

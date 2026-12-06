@@ -1,0 +1,117 @@
+"""Runtime configuration, read from environment variables or a local `.env` file.
+
+The project used to be called reel2map. Settings written with the old `REEL2MAP_` prefix
+still work, and an existing reel2map database is copied over on first run.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import shutil
+from pathlib import Path
+
+from dotenv import dotenv_values
+from pydantic import AliasChoices, Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="SCROLLSPOT_", env_file=".env", extra="ignore")
+
+    # --- API keys (read without the prefix too, so standard env names work) ---
+    anthropic_api_key: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("ANTHROPIC_API_KEY", "SCROLLSPOT_ANTHROPIC_API_KEY"),
+    )
+    google_maps_api_key: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("GOOGLE_MAPS_API_KEY", "SCROLLSPOT_GOOGLE_MAPS_API_KEY"),
+    )
+
+    # --- LLM ---
+    backend: str = Field(
+        default="auto",
+        description="api (needs ANTHROPIC_API_KEY), claude-code (local `claude` CLI signed in "
+        "with a Claude plan), ollama (free local model), or auto: the first one available.",
+    )
+    model: str = "claude-sonnet-5-5"
+    claude_code_model: str = "sonnet"
+    ollama_model: str = "gemma3:4b"
+    ollama_url: str = "http://localhost:11434"
+    ollama_max_images: int = 6
+    max_images: int = Field(default=20, description="Frames sent to the LLM as images.")
+    output_language: str = Field(default="en", description="Language for the 'why' field.")
+
+    # --- Media processing ---
+    whisper_model: str = "small"
+    whisper_device: str = Field(default="auto", description="auto, cpu, cuda or mps")
+    scene_threshold: float = 0.30
+    frame_interval: float = Field(default=2.0, description="Max seconds between sampled frames.")
+    max_frames: int = Field(default=60, description="Frames kept for OCR after dedupe.")
+    max_video_seconds: int = 900
+
+    # --- Downloading ---
+    cookies_file: Path | None = None
+    cookies_from_browser: str | None = None
+    max_comments: int = 30
+
+    # --- Geocoding ---
+    user_agent: str = "scrollspot/0.1 (https://github.com/MayaLandman/scrollspot)"
+    nominatim_url: str = "https://nominatim.openstreetmap.org"
+
+    # --- Misc ---
+    cache_dir: Path = Path.home() / ".cache" / "scrollspot"
+    data_dir: Path = Field(
+        default=Path.home() / ".local" / "share" / "scrollspot",
+        description="Where the web app keeps saved places.",
+    )
+
+
+PREFIX = "SCROLLSPOT_"
+LEGACY_PREFIX = "REEL2MAP_"
+LEGACY_DATA_DIR = Path.home() / ".local" / "share" / "reel2map"
+DB_NAME = "scrollspot.db"
+LEGACY_DB_NAME = "reel2map.db"
+
+log = logging.getLogger(__name__)
+
+
+def apply_legacy_env(env_file: Path | str = ".env") -> list[str]:
+    """Copy REEL2MAP_* settings (environment or .env) to SCROLLSPOT_* unless already set."""
+    found = {k: v for k, v in os.environ.items() if k.startswith(LEGACY_PREFIX)}
+    if Path(env_file).is_file():
+        for k, v in dotenv_values(env_file).items():
+            if k.startswith(LEGACY_PREFIX) and v is not None:
+                found.setdefault(k, v)
+    copied = []
+    for key, value in found.items():
+        new = PREFIX + key.removeprefix(LEGACY_PREFIX)
+        if new not in os.environ:
+            os.environ[new] = value
+            copied.append(new)
+    return copied
+
+
+def database_path(settings: Settings) -> Path:
+    """The SQLite file under data_dir, carrying over a reel2map database the first time."""
+    path = settings.data_dir / DB_NAME
+    if path.exists():
+        return path
+    for old in (settings.data_dir / LEGACY_DB_NAME, LEGACY_DATA_DIR / LEGACY_DB_NAME):
+        if old.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            for suffix in ("", "-wal", "-shm"):
+                src = old.with_name(old.name + suffix)
+                if src.exists():
+                    shutil.copy2(src, path.with_name(path.name + suffix))
+            log.info("copied saved places from %s to %s", old, path)
+            break
+    return path
+
+
+def get_settings(**overrides: object) -> Settings:
+    copied = apply_legacy_env()
+    if copied:
+        log.warning("old REEL2MAP_ settings found; rename them to %s", ", ".join(sorted(copied)))
+    return Settings(**overrides)  # type: ignore[arg-type]

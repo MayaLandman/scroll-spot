@@ -5,10 +5,10 @@ import logging
 
 from fastapi.testclient import TestClient
 
-from reel2map.api.app import create_app
-from reel2map.geo.verify import name_similarity, review
-from reel2map.logs import JsonFormatter
-from reel2map.models import ExtractionResult, GeoMatch, LLMUsage, Platform, Post, ResolvedPlace
+from scrollspot.api.app import create_app
+from scrollspot.geo.verify import name_similarity, review
+from scrollspot.logs import JsonFormatter
+from scrollspot.models import ExtractionResult, GeoMatch, LLMUsage, Platform, Post, ResolvedPlace
 
 
 def _place(name, geo_name=None, lat=41.9, lon=12.48, confidence=0.9):
@@ -105,8 +105,8 @@ def test_batch_metrics_and_history() -> None:
         assert {j["places"] for j in history} == {1}
 
         text = client.get("/metrics").text
-        assert 'reel2map_jobs_total{status="done"}' in text
-        assert "reel2map_jobs_in_progress 0.0" in text
+        assert 'scrollspot_jobs_total{status="done"}' in text
+        assert "scrollspot_jobs_in_progress 0.0" in text
         assert client.post("/api/jobs/batch", json={"urls": []}).status_code == 422
         assert client.delete("/api/cache").json() == {"removed": 0}
 
@@ -114,18 +114,18 @@ def test_batch_metrics_and_history() -> None:
 def test_record_result_counts_tokens_and_reviews() -> None:
     from prometheus_client import REGISTRY
 
-    from reel2map import metrics
+    from scrollspot import metrics
 
     def value(name, **labels):
         return REGISTRY.get_sample_value(name, labels) or 0
 
-    before = value("reel2map_llm_tokens_total", backend="ollama", direction="input")
-    flagged = value("reel2map_places_need_review_total")
+    before = value("scrollspot_llm_tokens_total", backend="ollama", direction="input")
+    flagged = value("scrollspot_places_need_review_total")
     result = ExtractionResult(
         post=Post(url="u", platform=Platform.OTHER, id="1"),
         places=[ResolvedPlace(name="A", category="cafe", needs_review=True)],
         usage=LLMUsage(backend="ollama", input_tokens=500, output_tokens=20),
     )
     metrics.record_result(result)
-    assert value("reel2map_llm_tokens_total", backend="ollama", direction="input") == before + 500
-    assert value("reel2map_places_need_review_total") == flagged + 1
+    assert value("scrollspot_llm_tokens_total", backend="ollama", direction="input") == before + 500
+    assert value("scrollspot_places_need_review_total") == flagged + 1

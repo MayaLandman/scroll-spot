@@ -6,7 +6,7 @@ sidecar .txt files. Useful to test frame selection, OCR and extraction end to en
 without downloading anything:
 
     python scripts/make_synthetic_eval.py examples/eval/synthetic
-    reel2map eval examples/eval/synthetic/dataset.jsonl --no-transcribe
+    scrollspot eval examples/eval/synthetic/dataset.jsonl --no-transcribe
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 from string import capwords
 
-from reel2map.media.ffmpeg import ffmpeg_exe
+from scrollspot.media.ffmpeg import ffmpeg_exe
 
 POSTS = [
     (

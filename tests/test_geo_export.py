@@ -6,9 +6,9 @@ import json
 
 import httpx
 
-from reel2map.export import export
-from reel2map.geo.geocoder import GooglePlacesGeocoder, NominatimGeocoder, _queries, make_geocoder
-from reel2map.models import ExtractionResult, GeoMatch, ResolvedPlace
+from scrollspot.export import export
+from scrollspot.geo.geocoder import GooglePlacesGeocoder, NominatimGeocoder, _queries, make_geocoder
+from scrollspot.models import ExtractionResult, GeoMatch, ResolvedPlace
 
 
 def test_queries_go_from_specific_to_loose(place) -> None:

@@ -5,9 +5,9 @@ from types import SimpleNamespace
 
 from PIL import Image
 
-from reel2map.extract.llm import ClaudeExtractor, _image_groups, merge_places
-from reel2map.extract.prompts import build_evidence_text
-from reel2map.models import Frame, Place, Transcript, TranscriptSegment
+from scrollspot.extract.llm import ClaudeExtractor, _image_groups, merge_places
+from scrollspot.extract.prompts import build_evidence_text
+from scrollspot.models import Frame, Place, Transcript, TranscriptSegment
 
 
 class FakeMessages:

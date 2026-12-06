@@ -1,15 +1,15 @@
 # docker compose up --build   ->   http://localhost:8000  (metrics at /metrics)
 services:
-  reel2map:
+  scrollspot:
     build: .
     ports:
       - "8000:8000"
     env_file: .env
     environment:
-      REEL2MAP_DATA_DIR: /data
-      REEL2MAP_LOG_FORMAT: json
+      SCROLLSPOT_DATA_DIR: /data
+      SCROLLSPOT_LOG_FORMAT: json
     volumes:
-      - reel2map-data:/data   # SQLite: jobs, saved places, result cache
+      - scrollspot-data:/data   # SQLite: jobs, saved places, result cache
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
@@ -17,4 +17,4 @@ services:
       timeout: 5s
 
 volumes:
-  reel2map-data:
+  scrollspot-data:

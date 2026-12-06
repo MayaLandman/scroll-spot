@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from reel2map.config import Settings
-from reel2map.media import ffmpeg
-from reel2map.models import Place, Platform, Post
+from scrollspot.config import Settings
+from scrollspot.media import ffmpeg
+from scrollspot.models import Place, Platform, Post
 
 needs_ffmpeg = pytest.mark.skipif(not ffmpeg.available(), reason="ffmpeg not installed")
 

@@ -6,9 +6,9 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from reel2map import cli
-from reel2map.evaluate import evaluate, load_dataset, match
-from reel2map.scraper.download import DownloadError, local_path, local_post
+from scrollspot import cli
+from scrollspot.evaluate import evaluate, load_dataset, match
+from scrollspot.scraper.download import DownloadError, local_path, local_post
 
 
 def test_match_is_fuzzy_and_one_to_one() -> None:

@@ -17,7 +17,7 @@ RUN python -c "from faster_whisper import WhisperModel; WhisperModel('small', co
 
 RUN useradd --create-home app && mkdir /data && chown app /data
 USER app
-ENV REEL2MAP_DATA_DIR=/data
+ENV SCROLLSPOT_DATA_DIR=/data
 VOLUME /data
 EXPOSE 8000
-CMD ["uvicorn", "reel2map.api.app:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "scrollspot.api.app:app", "--host", "0.0.0.0", "--port", "8000"]

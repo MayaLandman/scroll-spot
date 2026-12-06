@@ -7,11 +7,11 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from reel2map.extract import claude_code
-from reel2map.extract.claude_code import ClaudeCodeError, ClaudeCodeExtractor, parse_json_object
-from reel2map.extract.llm import ClaudeExtractor
-from reel2map.models import Frame
-from reel2map.pipeline import make_extractor
+from scrollspot.extract import claude_code
+from scrollspot.extract.claude_code import ClaudeCodeError, ClaudeCodeExtractor, parse_json_object
+from scrollspot.extract.llm import ClaudeExtractor
+from scrollspot.models import Frame
+from scrollspot.pipeline import make_extractor
 
 
 def _frames(tmp_path: Path, n: int = 3) -> list[Frame]:

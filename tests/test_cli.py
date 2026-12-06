@@ -6,8 +6,8 @@ from typing import ClassVar
 
 from typer.testing import CliRunner
 
-from reel2map import cli
-from reel2map.models import ExtractionResult, GeoMatch, Platform, Post, ResolvedPlace
+from scrollspot import cli
+from scrollspot.models import ExtractionResult, GeoMatch, Platform, Post, ResolvedPlace
 
 runner = CliRunner()
 
@@ -44,7 +44,7 @@ class FakePipeline:
 
 
 def test_extract_reads_url_file_and_skips_failures(monkeypatch, tmp_path: Path) -> None:
-    monkeypatch.setenv("REEL2MAP_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("SCROLLSPOT_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setattr(cli, "Pipeline", FakePipeline)
     FakePipeline.calls = []
     urls = tmp_path / "urls.txt"
@@ -62,7 +62,7 @@ def test_extract_reads_url_file_and_skips_failures(monkeypatch, tmp_path: Path) 
 
 
 def test_extract_fails_when_nothing_worked(monkeypatch, tmp_path: Path) -> None:
-    monkeypatch.setenv("REEL2MAP_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("SCROLLSPOT_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setattr(cli, "Pipeline", FakePipeline)
     result = runner.invoke(cli.app, ["extract", "https://www.tiktok.com/@a/broken/1"])
     assert result.exit_code == 1

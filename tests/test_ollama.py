@@ -7,10 +7,10 @@ import httpx
 import pytest
 from PIL import Image
 
-from reel2map.extract import claude_code, ollama
-from reel2map.extract.ollama import OllamaError, OllamaExtractor
-from reel2map.models import Frame
-from reel2map.pipeline import make_extractor
+from scrollspot.extract import claude_code, ollama
+from scrollspot.extract.ollama import OllamaError, OllamaExtractor
+from scrollspot.models import Frame
+from scrollspot.pipeline import make_extractor
 
 
 def _frames(tmp_path: Path, n: int = 10) -> list[Frame]:
