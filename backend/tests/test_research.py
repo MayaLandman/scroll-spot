@@ -35,7 +35,7 @@ ANSWER = {
 def test_prompt_carries_the_video_context() -> None:
     prompt = build_prompt(TALIA, "Christmas in Rome")
     assert "Palazzo Italia" in prompt and "meringues" in prompt and "Christmas in Rome" in prompt
-    assert "Never return a different, better-known place" in prompt
+    assert "Never swap in a different" in prompt and "venue" in prompt
 
 
 def test_parse_finding() -> None:
@@ -155,3 +155,68 @@ def test_research_can_be_turned_off(settings) -> None:
         "https://www.tiktok.com/@a/video/1", Options(transcribe=False, ocr=False, research=False)
     )
     assert researcher.asked == [] and result.places[0].review_reason == "not_found"
+
+
+class Geo:
+    """Map data that knows some addresses and venues but no event names."""
+
+    def __init__(self, known: dict[str, tuple[float, float]]) -> None:
+        self.known = known
+        self.asked: list[str] = []
+
+    def locate(self, place):
+        return None
+
+    def locate_address(self, address):
+        self.asked.append(address)
+        return self.known.get(address)
+
+
+def _place(**kw):
+    from scrollspot.domain.models import ResolvedPlace
+
+    return ResolvedPlace(
+        **{"name": "Giftland Market", "category": "market", "city": "Rome", "country": "Italy"} | kw
+    )
+
+
+def test_an_event_is_pinned_at_its_venue() -> None:
+    finding = Finding(
+        name="Giftland",
+        venue="L'Opificio Italiacamp",
+        address="Via Luigi Pierantoni 2, 00146 Roma, Italy",
+    )
+    geo = Geo({"L'Opificio Italiacamp, Rome, Italy": (41.866, 12.471)})
+    point = Pipeline._pin(finding, _place(), geo, anchor=(41.9, 12.48))
+    assert point == (41.866, 12.471)
+    assert geo.asked[0] == "Via Luigi Pierantoni 2, 00146 Roma, Italy"  # address tried first
+
+
+def test_coordinates_from_the_page_are_used_when_map_data_has_nothing() -> None:
+    finding = Finding(name="Balagan", address="", lat=41.95, lon=12.6)
+    assert Pipeline._pin(finding, _place(), Geo({}), anchor=(41.9, 12.48)) == (41.95, 12.6)
+
+
+def test_a_pin_in_the_wrong_city_is_refused() -> None:
+    finding = Finding(name="Balagan", address="Tel Aviv", lat=32.08, lon=34.78)
+    geo = Geo({"Tel Aviv": (32.08, 34.78)})
+    assert Pipeline._pin(finding, _place(), geo, anchor=(41.9, 12.48)) is None
+
+
+def test_research_reads_venue_and_coordinates() -> None:
+    finding = parse_finding(
+        json.dumps(
+            {
+                "found": True,
+                "name": "Giftland",
+                "venue": "L'Opificio Italiacamp",
+                "address": "Via Luigi Pierantoni 2, Roma",
+                "lat": "41.866",
+                "lon": 12.471,
+                "source_url": "https://www.turismoroma.it/",
+            }
+        )
+    )
+    assert finding and finding.venue == "L'Opificio Italiacamp"
+    assert (finding.lat, finding.lon) == (41.866, 12.471)
+    assert parse_finding('{"found": true, "name": "X", "lat": 0, "lon": 0}') is None

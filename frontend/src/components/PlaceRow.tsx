@@ -67,6 +67,7 @@ export function PlaceRow({ data, actions }: { data: PlaceRowData; actions?: Reac
           </a>
         )}
         {data.review &&
+          t.review[data.review] !== "" &&
           (INFO_REASONS.has(data.review) ? (
             <p className="mt-1.5 inline-flex items-center gap-1.5 text-[13px] text-secondary">
               <Info className="size-3.5" strokeWidth={2.2} aria-hidden />

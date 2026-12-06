@@ -8,6 +8,7 @@ warning on the result instead of a crash.
 from __future__ import annotations
 
 import logging
+import statistics
 import tempfile
 import time
 from collections.abc import Callable, Iterator
@@ -27,6 +28,7 @@ from scrollspot.core import metrics
 from scrollspot.core.config import Settings
 from scrollspot.domain.models import (
     ExtractionResult,
+    Finding,
     Frame,
     GeoMatch,
     LLMUsage,
@@ -37,7 +39,7 @@ from scrollspot.domain.models import (
 )
 from scrollspot.domain.ports import PlaceResearcher, ResultCache
 from scrollspot.domain.urls import cache_key
-from scrollspot.domain.verify import review
+from scrollspot.domain.verify import FAR_KM, haversine_km, review
 
 log = logging.getLogger(__name__)
 
@@ -179,6 +181,7 @@ class Pipeline:
                     with stage("research"):
                         usage = self._research(
                             unpinned[: self.settings.research_max],
+                            places,
                             post,
                             extraction.summary,
                             warnings,
@@ -226,7 +229,12 @@ class Pipeline:
             list(pool.map(locate, places))
 
     def _research(
-        self, places: list[ResolvedPlace], post: Post, summary: str, warnings: list[str]
+        self,
+        places: list[ResolvedPlace],
+        all_places: list[ResolvedPlace],
+        post: Post,
+        summary: str,
+        warnings: list[str],
     ) -> LLMUsage | None:
         """Look up on the web the places the map could not pin, then pin them by address."""
         try:
@@ -238,6 +246,12 @@ class Pipeline:
             return None
         geocoder = self.geocoder
         context = summary or (post.description or "")[:300]
+        pinned = [p.geo for p in all_places if p.geo and not p.geo.approximate]
+        anchor = (
+            (statistics.median(g.lat for g in pinned), statistics.median(g.lon for g in pinned))
+            if pinned
+            else None
+        )
         usages: list[LLMUsage] = []
 
         def one(place: ResolvedPlace) -> None:
@@ -247,19 +261,23 @@ class Pipeline:
                     usages.append(usage)
                 if finding is None:
                     return
-                point = geocoder.locate_address(finding.address)
+                point = self._pin(finding, place, geocoder, anchor)
                 if point is None:
+                    log.info("could not pin %s from %s", place.name, finding.address)
                     return
+                label = f"{finding.name} ({finding.venue})" if finding.venue else finding.name
+                where = ", ".join(x for x in (finding.venue, finding.address) if x)
                 place.name = finding.name
+                place.venue = finding.venue
                 place.web_source = finding.source_url
                 place.geo = GeoMatch(
                     provider="web",
-                    name=finding.name,
-                    address=finding.address,
+                    name=label,
+                    address=where or None,
                     lat=point[0],
                     lon=point[1],
                     maps_url="https://www.google.com/maps/search/?api=1&query="
-                    + quote_plus(f"{finding.name}, {finding.address}"),
+                    + quote_plus(f"{finding.venue or finding.name}, {finding.address}"),
                 )
             except Exception as exc:
                 log.warning("web research failed for %s: %s", place.name, exc)
@@ -270,6 +288,32 @@ class Pipeline:
         for u in usages:
             total = u if total is None else total.add(u)
         return total
+
+    @staticmethod
+    def _pin(
+        finding: Finding,
+        place: ResolvedPlace,
+        geocoder: Geocoder,
+        anchor: tuple[float, float] | None,
+    ) -> tuple[float, float] | None:
+        """Address first (most precise in map data), then the venue by name, then the
+        coordinates the research read off a page, as long as they are in the right area."""
+        city = ", ".join(x for x in (place.city, place.country) if x)
+        queries = [finding.address]
+        if finding.venue:
+            queries.append(f"{finding.venue}, {city}")
+        street = finding.address.split(",")[0].strip() if finding.address else ""
+        if street:
+            queries.append(f"{street}, {city}")
+        for query in dict.fromkeys(q for q in queries if q):
+            point = geocoder.locate_address(query)
+            if point and (anchor is None or haversine_km(*anchor, *point) <= FAR_KM):
+                return point
+        if finding.lat is not None and finding.lon is not None:
+            point = (finding.lat, finding.lon)
+            if anchor is None or haversine_km(*anchor, *point) <= FAR_KM:
+                return point
+        return None
 
     def _analyse_media(self, post, wd, options, stage, warnings):
         """Speech and pictures are independent, so run them side by side."""

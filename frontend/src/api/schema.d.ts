@@ -597,6 +597,11 @@ export interface components {
              */
             web_source: string | null;
             /**
+             * Venue
+             * @description Where an event or pop-up takes place, found by research
+             */
+            venue: string | null;
+            /**
              * Maps Url
              * @description The matched place on Google Maps, or a search for it.
              */

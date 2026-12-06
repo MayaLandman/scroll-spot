@@ -115,6 +115,9 @@ class ResolvedPlace(Place):
         default=None,
         description="Page that confirmed the place when the map lookup alone could not",
     )
+    venue: str | None = Field(
+        default=None, description="Where an event or pop-up takes place, found by research"
+    )
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -171,5 +174,10 @@ class Finding(Schema):
     """What a short web search found about a place the map lookup could not pin."""
 
     name: str = Field(description="The place's official name, spelled as the venue spells it")
-    address: str = Field(description="Full street address")
+    venue: str | None = Field(
+        default=None, description="Where to pin it when different, e.g. an event's venue"
+    )
+    address: str = Field(default="", description="Full street address")
+    lat: float | None = None
+    lon: float | None = None
     source_url: str | None = None

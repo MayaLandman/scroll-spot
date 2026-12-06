@@ -50,8 +50,8 @@ const he = {
   review: {
     name_mismatch: "השם במפה שונה ממה שנאמר בסרטון",
     far_away: "רחוק משאר המקומות בסרטון",
-    not_found: "אין לו נעץ על המפה, הקישור לגוגל מפות מחפש אותו",
-    approximate: "הנעץ משוער, לפי המקום שהוזכר בסרטון",
+    not_found: "",
+    approximate: "מוצג ליד המקום שהוזכר בסרטון",
     low_confidence: "לא בטוח שזה מקום שהומלץ",
     check: "כדאי לבדוק",
   } as Record<string, string>,
@@ -160,8 +160,8 @@ const en: Strings = {
   review: {
     name_mismatch: "The name on the map differs from the video",
     far_away: "Far from the other places in the video",
-    not_found: "No pin on the map; the Google Maps link searches for it",
-    approximate: "Approximate pin, at the spot the video mentioned",
+    not_found: "",
+    approximate: "Shown next to the spot the video mentioned",
     low_confidence: "Not sure this was a recommendation",
     check: "Worth checking",
   },

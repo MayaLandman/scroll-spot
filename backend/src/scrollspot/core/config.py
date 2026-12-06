@@ -63,7 +63,7 @@ class Settings(BaseSettings):
 
     # --- Web research ---
     research_max: int = Field(
-        default=8,
+        default=12,
         description="Places per video to look up on the web when the map lookup cannot pin "
         "them (0 turns research off).",
     )

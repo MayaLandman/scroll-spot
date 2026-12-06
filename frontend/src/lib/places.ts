@@ -48,7 +48,7 @@ export function toNewPlace(place: ResolvedPlace, source: string) {
     country: place.country ?? null,
     country_code: place.country_code ?? null,
     city_local: place.city_local ?? null,
-    address: place.geo?.address ?? place.address_hint ?? null,
+    address: place.geo?.address ?? place.venue ?? place.address_hint ?? null,
     why: place.why ?? "",
     maps_url: place.maps_url,
     lat: place.geo?.lat ?? null,

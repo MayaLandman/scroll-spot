@@ -118,7 +118,7 @@ export function ResultView({ job }: { job: Job }) {
                 id: String(i),
                 name: place.name,
                 category: place.category,
-                place: place.city_local || place.city,
+                place: place.venue || place.city_local || place.city,
                 why: place.why,
                 number: i + 1,
                 review: place.needs_review ? (place.review_reason ?? "check") : null,
