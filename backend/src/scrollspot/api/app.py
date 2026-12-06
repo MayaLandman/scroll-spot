@@ -26,6 +26,8 @@ from scrollspot.services.jobs import PipelineFactory
 log = logging.getLogger("scrollspot.api")
 
 BUNDLED_WEB = Path(__file__).parent / "web"
+# Running from a clone: serve frontend/dist after `npm run build`, no extra setting needed.
+REPO_WEB = Path(__file__).resolve().parents[4] / "frontend" / "dist"
 
 
 def create_app(
@@ -67,7 +69,7 @@ def create_app(
     app.include_router(system.router)
     app.include_router(jobs.router)
     app.include_router(places.router)
-    _mount_web(app, settings.web_dist or BUNDLED_WEB)
+    _mount_web(app, settings.web_dist or (BUNDLED_WEB if BUNDLED_WEB.exists() else REPO_WEB))
     return app
 
 

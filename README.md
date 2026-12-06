@@ -104,8 +104,10 @@ make install                       # backend (uv), frontend (npm), git hooks
 make demo                          # the whole app with sample results, no keys
 
 cp backend/.env.example backend/.env   # then add your ANTHROPIC_API_KEY for real videos
-make api                           # API on :8000
-make web                           # web app on :5173, with hot reload
+make start                         # the app for real videos on :8000
+
+make api                           # development: API with auto-reload on :8000
+make web                           # and the web app with hot reload on :5173
 ```
 
 ### Choose the AI backend

@@ -1,5 +1,5 @@
 # ScrollSpot: backend (Python, uv) + frontend (React, Vite).  `make help` lists targets.
-.PHONY: help install dev demo api web check lint typecheck test api-types eval up down
+.PHONY: help install dev start demo api web check lint typecheck test api-types eval up down
 
 help:
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-11s %s\n", $$1, $$2}'
@@ -9,9 +9,13 @@ install: ## Install both apps and the git hooks
 	cd frontend && npm ci
 	cd backend && uv run pre-commit install --config ../.pre-commit-config.yaml
 
+start: ## Run the whole app for real videos on :8000 (uses backend/.env)
+	cd frontend && npm run build
+	cd backend && uv run scrollspot serve
+
 demo: ## Run the whole app with sample results, no API keys needed
 	cd frontend && npm run build
-	cd backend && SCROLLSPOT_WEB_DIST=../frontend/dist uv run scrollspot serve --demo
+	cd backend && uv run scrollspot serve --demo
 
 api: ## API with auto-reload on :8000
 	cd backend && uv run scrollspot serve --reload

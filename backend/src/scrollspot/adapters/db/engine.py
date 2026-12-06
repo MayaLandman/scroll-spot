@@ -42,6 +42,7 @@ def make_engine(url: str) -> Engine:
 
 def migrate(engine: Engine) -> None:
     """Bring the schema up to date (`alembic upgrade head`) on the given engine."""
+    logging.getLogger("alembic").setLevel(logging.WARNING)  # quiet unless something is wrong
     cfg = Config()
     cfg.set_main_option("script_location", str(MIGRATIONS))
     with engine.begin() as conn:
