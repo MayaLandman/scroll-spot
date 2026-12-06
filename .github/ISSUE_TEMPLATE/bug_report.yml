@@ -1,0 +1,25 @@
+name: Bug report
+description: A video that gave wrong or missing places, or a crash
+labels: [bug]
+body:
+  - type: input
+    id: url
+    attributes:
+      label: Video link
+      description: The TikTok / Instagram / YouTube link, if it is public
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Command output or error
+      render: shell
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `scrollspot version`

@@ -42,19 +42,31 @@ POSTS = [
 COLORS = ["0x334455", "0x553344", "0x335544", "0x444433"]
 
 
+WIDTH = 720
+
+
+def fit(text: str, size: int, margin: int = 60) -> int:
+    """Largest font size up to `size` that keeps the line inside the frame.
+
+    Capital letters in the default font are about 0.62 of the font size wide.
+    """
+    return min(size, int((WIDTH - margin) / (0.62 * len(text))))
+
+
 def make_clip(out: Path, names: list[str], decoys: list[str]) -> None:
     shot = 3
     filters = []
     for i, name in enumerate(names):
         a, b = i * shot, (i + 1) * shot - 0.01
+        title = f"{i + 1}. {name.replace(chr(39), '')}"
         filters.append(
-            f"drawtext=text='{i + 1}. {name.replace(chr(39), '')}':fontsize=56:fontcolor=white:"
+            f"drawtext=text='{title}':fontsize={fit(title, 56)}:fontcolor=white:"
             f"x=(w-tw)/2:y=560:enable='between(t,{a},{b})'"
         )
         if i < len(decoys):
             filters.append(
-                f"drawtext=text='{decoys[i]}':fontsize=40:fontcolor=yellow:x=(w-tw)/2:y=700:"
-                f"enable='between(t,{a},{b})'"
+                f"drawtext=text='{decoys[i]}':fontsize={fit(decoys[i], 40)}:fontcolor=yellow:"
+                f"x=(w-tw)/2:y=700:enable='between(t,{a},{b})'"
             )
     duration = shot * len(names)
     color = COLORS[len(names) % len(COLORS)]
@@ -67,7 +79,7 @@ def make_clip(out: Path, names: list[str], decoys: list[str]) -> None:
             "-f",
             "lavfi",
             "-i",
-            f"color=c={color}:s=720x1280:d={duration}",
+            f"color=c={color}:s={WIDTH}x1280:d={duration}",
             "-vf",
             ",".join(filters),
             "-c:v",

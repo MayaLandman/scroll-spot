@@ -205,8 +205,8 @@ class JobStore:
             raise ValueError(f"cannot update {unknown}")
         values = []
         for key, value in fields.items():
-            if key == "result" and value is not None:
-                value = value.model_dump_json()  # type: ignore[union-attr]
+            if key == "result" and isinstance(value, BaseModel):
+                value = value.model_dump_json()
             values.append(value)
         sets = ", ".join(f"{k} = ?" for k in fields)
         self.db.execute(

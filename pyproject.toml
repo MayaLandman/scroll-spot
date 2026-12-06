@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "scrollspot"
-version = "0.1.0"
+version = "0.2.0"
 description = "Turn TikTok / Instagram / YouTube recommendation videos into a map of real places: download, transcribe, OCR, extract with an LLM, geocode."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -39,7 +39,7 @@ dependencies = [
 transcribe = ["faster-whisper>=1.0"]
 ocr = ["rapidocr-onnxruntime>=1.2"]
 all = ["scrollspot[transcribe,ocr]"]
-dev = ["pytest>=8.0", "pytest-cov>=5.0", "ruff>=0.5"]
+dev = ["pytest>=8.0", "pytest-cov>=5.0", "ruff>=0.5", "mypy>=1.10", "pre-commit>=3.7"]
 
 [project.scripts]
 scrollspot = "scrollspot.cli:app"
@@ -58,6 +58,22 @@ src = ["src", "tests"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
 ignore = ["RUF001", "RUF002", "RUF003", "B008"]
+
+[tool.mypy]
+files = ["src/scrollspot"]
+ignore_missing_imports = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+
+[tool.coverage.run]
+source = ["scrollspot"]
+omit = ["src/scrollspot/__main__.py"]
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+skip_covered = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

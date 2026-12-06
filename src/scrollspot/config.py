@@ -57,7 +57,7 @@ class Settings(BaseSettings):
     max_comments: int = 30
 
     # --- Geocoding ---
-    user_agent: str = "scrollspot/0.1 (https://github.com/MayaLandman/scroll-spot)"
+    user_agent: str = "scrollspot/0.2 (https://github.com/MayaLandman/scroll-spot)"
     nominatim_url: str = "https://nominatim.openstreetmap.org"
 
     # --- Misc ---

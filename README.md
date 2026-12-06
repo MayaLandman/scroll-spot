@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/MayaLandman/scroll-spot/actions/workflows/ci.yml/badge.svg)](https://github.com/MayaLandman/scroll-spot/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)
+![Coverage](https://img.shields.io/badge/coverage-%E2%89%A585%25-brightgreen)
+![Types](https://img.shields.io/badge/types-mypy-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 **Turn TikTok, Instagram Reels and YouTube Shorts recommendation videos into a map of real places.**
@@ -9,6 +11,16 @@
 > Formerly **reel2map**. Old `REEL2MAP_` settings still work, and an existing reel2map database is carried over on first run.
 
 "10 places you can't miss in Rome" videos are great for discovering places but hard to act on. The names fly by as text overlays, get mentioned out loud, or show up only in the comments. ScrollSpot scrapes the whole post: it downloads the video, transcribes the speech, reads the on-screen text, and looks at the frames. Then it uses an LLM to work out every place that's recommended and finds each one on the map. You get CSV, KML or GeoJSON files that you can import into Google My Maps or Google Earth.
+
+### Engineering highlights
+
+- **Multimodal extraction pipeline:** speech (Whisper), on-screen text (OCR), selected frames, caption and comments, cross-checked by an LLM that must answer through a typed tool call.
+- **Trust, but verify:** every map match gets a similarity score and is flagged when the name, distance or confidence looks wrong ([ADR 0003](docs/decisions/0003-verify-geocoding.md)).
+- **Measured, not guessed:** an evaluation harness reports precision, recall and F1; CI runs real frame selection and OCR on generated clips.
+- **Swappable parts:** three LLM backends and two geocoders behind small interfaces, injected into the pipeline, so the test suite runs in seconds with no network.
+- **Production basics:** REST API with background jobs, SQLite persistence and caching, Prometheus metrics, JSON logs, Docker, typed code (mypy), 85% coverage gate.
+
+Design notes: [architecture](docs/architecture.md) · [decision records](docs/decisions/) · [changelog](CHANGELOG.md)
 
 Real output on one of the synthetic test clips (`scripts/make_synthetic_eval.py`), with the `claude-code` backend:
 
@@ -243,12 +255,12 @@ src/scrollspot/
 ## Development
 
 ```bash
-pip install -e ".[dev]"
-pytest                 # unit + integration tests (ffmpeg tests run on a generated clip)
-ruff check . && ruff format --check .
+make install           # package, every extra, dev tools and pre-commit hooks
+make check             # ruff, mypy, tests with the coverage gate (what CI runs)
+make eval              # accuracy on the synthetic set (needs an LLM backend)
 ```
 
-The tests don't need network access or API keys. yt-dlp, Claude and the geocoders are replaced with fakes through dependency injection. The ffmpeg tests build small synthetic videos: one with three distinct shots and an audio track, and a fake "top 3" reel whose title cards must all be found by frame selection and OCR. CI runs lint and tests on Python 3.11 to 3.13.
+The tests don't need network access or API keys. yt-dlp, Claude and the geocoders are replaced with fakes through dependency injection. The ffmpeg tests build small synthetic videos: one with three distinct shots and an audio track, and a fake "top 3" reel whose title cards must all be found by frame selection and OCR. CI runs lint, type checks and tests on Python 3.11 to 3.13, and builds the Docker image. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Limitations and responsible use
 
@@ -265,6 +277,10 @@ The tests don't need network access or API keys. yt-dlp, Claude and the geocoder
 - [ ] A labelled set of real posts, and numbers per backend
 - [ ] Share-sheet entry point (iOS Shortcut that posts a link to the API)
 - [ ] Sync places straight into Google Maps saved lists (no public API today)
+
+## How this was built
+
+I designed the product and its architecture and drove the development with Claude Code as an AI pair programmer: I set the requirements and the quality bar, reviewed and tested every change on real videos, and made the trade-off decisions recorded in [`docs/decisions/`](docs/decisions/). Commits written together carry a `Co-Authored-By` line.
 
 ## License
 

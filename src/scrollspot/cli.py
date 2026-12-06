@@ -12,6 +12,7 @@ from typing import Annotated
 
 import typer
 from rich.console import Console
+from rich.status import Status
 from rich.table import Table
 
 from scrollspot import __version__
@@ -133,13 +134,12 @@ def extract(
     for url in _read_urls(sources):
         workdir = keep_media / url.rstrip("/").split("/")[-1] if keep_media else None
         with console.status(f"[bold]{url}") as status:
+
+            def report(stage: str, u: str = url, st: Status = status) -> None:
+                st.update(f"[bold]{u}[/] · {stage}")
+
             try:
-                result = pipeline.run(
-                    url,
-                    options,
-                    workdir=workdir,
-                    progress=lambda s, u=url: status.update(f"[bold]{u}[/] · {s}"),
-                )
+                result = pipeline.run(url, options, workdir=workdir, progress=report)
             except Exception as exc:
                 console.print(f"[red]failed:[/] {url}: {exc}")
                 continue

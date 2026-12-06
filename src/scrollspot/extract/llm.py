@@ -49,8 +49,8 @@ class Extraction:
 
 
 def encode_image(frame: Frame, max_side: int = 768) -> dict[str, Any]:
-    with Image.open(frame.path) as img:
-        img = img.convert("RGB")
+    with Image.open(frame.path) as src:
+        img = src.convert("RGB")
         img.thumbnail((max_side, max_side))
         buf = io.BytesIO()
         img.save(buf, format="JPEG", quality=80)
@@ -110,7 +110,7 @@ class ClaudeExtractor:
             if not api_key:
                 raise ValueError("ANTHROPIC_API_KEY is not set")
             client = anthropic.Anthropic(api_key=api_key)
-        self.client = client
+        self.client: Any = client
         self.model = model
         self.max_images = max_images
         self.language = LANGUAGE_NAMES.get(language, language)
