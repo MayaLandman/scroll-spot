@@ -18,6 +18,7 @@ export interface PlaceRowData {
   review?: string | null;
   done?: boolean;
   webSource?: string | null;
+  hideCategory?: boolean;
 }
 
 /** One place in an inset grouped list: number or icon, name, details, actions. */
@@ -49,7 +50,7 @@ export function PlaceRow({ data, actions }: { data: PlaceRowData; actions?: Reac
         <div className="flex flex-wrap items-baseline gap-x-2">
           <h3 className="text-[17px] font-semibold leading-snug">{data.name}</h3>
           <span className="text-[15px] text-secondary">
-            {[category, data.place].filter(Boolean).join(", ")}
+            {[data.hideCategory ? null : category, data.place].filter(Boolean).join(", ")}
           </span>
         </div>
         {data.why && (

@@ -66,3 +66,22 @@ export interface MapPoint {
   flagged?: boolean;
   approximate?: boolean;
 }
+
+/** The note to paste into a saved place in Google Maps: why it was recommended, then
+ * the video on its own line (so the link reads left to right inside Hebrew text). */
+export function placeNote(why: string | null | undefined, source: string | null | undefined) {
+  return [why?.trim(), source ? `🎬 ${source}` : null].filter(Boolean).join("\n");
+}
+
+export interface CategoryGroup<T> {
+  category: string;
+  places: T[];
+}
+
+/** Places split by category, the biggest group first. */
+export function groupByCategory<T extends { category: string }>(places: T[]): CategoryGroup<T>[] {
+  return categoriesOf(places).map((category) => ({
+    category,
+    places: places.filter((p) => p.category === category),
+  }));
+}

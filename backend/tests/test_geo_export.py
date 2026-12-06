@@ -184,3 +184,42 @@ def test_geojson_and_kml_skip_unlocated(post, place) -> None:
 def test_json_roundtrip(post, place) -> None:
     data = json.loads(export([_result(post, place)], "json"))
     assert ExtractionResult.model_validate(data[0]).places[0].geo.lat == 41.888
+
+
+def test_link_is_narrowed_by_the_street_address(settings, monkeypatch) -> None:
+    from scrollspot.domain.models import Place
+
+    church = Place(
+        name="Trinità dei Monti",
+        category="attraction",
+        city="Rome",
+        address_hint="top of the steps",
+    )
+    hit = {
+        "lat": "41.906",
+        "lon": "12.483",
+        "name": "Trinità dei Monti",
+        "address": {
+            "road": "Piazza della Trinità dei Monti",
+            "house_number": "3",
+            "postcode": "00187",
+            "city": "Roma",
+        },
+    }
+    geo = NominatimGeocoder(
+        settings,
+        client=httpx.Client(
+            transport=httpx.MockTransport(lambda r: httpx.Response(200, json=[hit]))
+        ),
+    )
+    monkeypatch.setattr(geo, "_throttle", lambda: None)
+    match = geo.locate(church)
+    assert match and "Piazza+della+Trinit%C3%A0+dei+Monti+3%2C+00187+Roma" in match.maps_url
+    assert "top+of+the+steps" not in match.maps_url
+
+
+def test_google_place_id_gives_a_link_to_exactly_one_place() -> None:
+    from scrollspot.adapters.geocoding import place_url
+
+    url = place_url("ChIJabc123", "Trinità dei Monti")
+    assert url.endswith("&query_place_id=ChIJabc123") and "query=Trinit%C3%A0+dei+Monti" in url

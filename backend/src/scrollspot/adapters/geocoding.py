@@ -37,9 +37,35 @@ def _landmark_query(place: Place) -> str | None:
     return ", ".join(x for x in (place.address_hint, place.city, place.country) if x)
 
 
-def _search_url(place: Place) -> str:
-    query = ", ".join(x for x in (place.name, place.address_hint, place.city) if x)
+def _search_url(place: Place, street_address: str | None = None) -> str:
+    """A Google Maps search for the place. Without a Google place id this is the best we
+    can do; a precise street address usually narrows it to the one place."""
+    where = street_address or place.address_hint
+    query = ", ".join(x for x in (place.name, where, None if street_address else place.city) if x)
     return "https://www.google.com/maps/search/?api=1&query=" + quote_plus(query)
+
+
+def _street_address(hit: dict) -> str | None:
+    """'Piazza della Trinità dei Monti 3, 00187 Roma' from Nominatim's address details."""
+    a = hit.get("address") or {}
+    street = " ".join(
+        x
+        for x in (a.get("road") or a.get("pedestrian") or a.get("square"), a.get("house_number"))
+        if x
+    )
+    city = a.get("city") or a.get("town") or a.get("village")
+    line = ", ".join(x for x in (street, " ".join(x for x in (a.get("postcode"), city) if x)) if x)
+    return line or None
+
+
+def place_url(place_id: str, name: str) -> str:
+    """Opens exactly this place in Google Maps, ready to save to a list."""
+    return (
+        "https://www.google.com/maps/search/?api=1&query="
+        + quote_plus(name)
+        + "&query_place_id="
+        + place_id
+    )
 
 
 def _same_place(place: Place, found_name: str | None) -> bool:
@@ -89,7 +115,7 @@ class NominatimGeocoder:
         self._throttle()
         resp = self.client.get(
             f"{self.base}/search",
-            params={"q": query, "format": "jsonv2", "limit": 1, "addressdetails": 0},
+            params={"q": query, "format": "jsonv2", "limit": 1, "addressdetails": 1},
         )
         resp.raise_for_status()
         hits = resp.json()
@@ -105,9 +131,9 @@ class NominatimGeocoder:
                     address=hit.get("display_name"),
                     lat=float(hit["lat"]),
                     lon=float(hit["lon"]),
-                    # Google's own search finds small venues better than OpenStreetMap's
-                    # match, so the link searches for what the video said.
-                    maps_url=_search_url(place),
+                    # The link searches for what the video said, narrowed by the street
+                    # address OpenStreetMap confirmed for the same name.
+                    maps_url=_search_url(place, _street_address(hit)),
                     place_id=f"osm:{hit.get('osm_type')}/{hit.get('osm_id')}",
                 )
         landmark = _landmark_query(place)
@@ -139,7 +165,7 @@ class GooglePlacesGeocoder:
             "places.formattedAddress",
             "places.location",
             "places.googleMapsUri",
-            "places.rating",
+            # No rating: it would move every request to the pricier Enterprise tier.
         ]
     )
 
@@ -169,8 +195,9 @@ class GooglePlacesGeocoder:
                     address=hit.get("formattedAddress"),
                     lat=loc.get("latitude", 0.0),
                     lon=loc.get("longitude", 0.0),
+                    # Both open exactly this place in Google Maps, one tap from "Save".
                     maps_url=hit.get("googleMapsUri")
-                    or f"https://www.google.com/maps/place/?q=place_id:{hit['id']}",
+                    or (place_url(hit["id"], place.name) if hit.get("id") else _search_url(place)),
                     place_id=hit.get("id"),
                     rating=hit.get("rating"),
                 )

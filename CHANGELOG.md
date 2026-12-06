@@ -9,6 +9,10 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - When a place isn't found, its pin falls back to the landmark the video named, marked as approximate.
 - Research handles events and pop-ups by pinning the venue where they take place, searches name variations, and pins by address, then venue, then coordinates read from a page, refusing anything outside the video's area. Research outcomes are logged.
 
+- Lists are split into categories with icons inside each city.
+- Every place has a short note (why it was recommended, and the video link) to copy into the place's note in Google Maps, from the list, the results or the guided flow.
+- With a Google Places key, every link opens exactly one place, including places found by web research. Without one, links are narrowed by the street address.
+
 ### Fixed
 - Map tiles didn't render: MapLibre's worker wasn't served after the build.
 - A different place with a similar name could be pinned, and the Google Maps link was built from its address. Clearly different matches are now rejected, links search for what the video said, and the prompt forbids swapping in better-known names.

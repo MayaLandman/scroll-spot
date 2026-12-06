@@ -261,15 +261,28 @@ class Pipeline:
                     usages.append(usage)
                 if finding is None:
                     return
+                place.name = finding.name
+                place.venue = finding.venue
+                place.web_source = finding.source_url
+                # Look the confirmed name up again: with Google this brings the exact place
+                # link and its pin. Otherwise pin by address, venue or page coordinates.
+                named = place.model_copy(
+                    update={"name": finding.venue or finding.name, "address_hint": finding.address}
+                )
+                match = geocoder.locate(named)
+                if (
+                    match
+                    and not match.approximate
+                    and (anchor is None or haversine_km(*anchor, match.lat, match.lon) <= FAR_KM)
+                ):
+                    place.geo = match.model_copy(update={"provider": "web"})
+                    return
                 point = self._pin(finding, place, geocoder, anchor)
                 if point is None:
                     log.info("could not pin %s from %s", place.name, finding.address)
                     return
                 label = f"{finding.name} ({finding.venue})" if finding.venue else finding.name
                 where = ", ".join(x for x in (finding.venue, finding.address) if x)
-                place.name = finding.name
-                place.venue = finding.venue
-                place.web_source = finding.source_url
                 place.geo = GeoMatch(
                     provider="web",
                     name=label,

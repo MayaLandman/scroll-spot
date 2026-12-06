@@ -47,3 +47,26 @@ describe("helpers", () => {
     );
   });
 });
+
+describe("notes and categories", () => {
+  it("writes a note to paste into Google Maps", async () => {
+    const { placeNote } = await import("./places");
+    expect(placeNote("Carbonara to share.", "https://vt.tiktok.com/ZS1/")).toBe(
+      "Carbonara to share.\n🎬 https://vt.tiktok.com/ZS1/",
+    );
+    expect(placeNote("", null)).toBe("");
+  });
+
+  it("splits places by category, biggest first", async () => {
+    const { groupByCategory } = await import("./places");
+    const groups = groupByCategory([
+      { category: "bar" },
+      { category: "cafe" },
+      { category: "cafe" },
+    ]);
+    expect(groups.map((g) => [g.category, g.places.length])).toEqual([
+      ["cafe", 2],
+      ["bar", 1],
+    ]);
+  });
+});

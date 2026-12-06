@@ -6,11 +6,20 @@ import { Link } from "react-router";
 import type { SavedPlace } from "../../api/client";
 import { useDeletePlace, usePlaces, useUpdatePlace } from "../../api/hooks";
 import { Button, LinkButton } from "../../components/Button";
+import { CategoryIcon } from "../../components/CategoryIcon";
+import { CopyNote } from "../../components/CopyNote";
 import { Group } from "../../components/Group";
 import { MapView } from "../../components/MapView";
 import { PlaceRow } from "../../components/PlaceRow";
 import { useI18n } from "../../i18n/context";
-import { categoriesOf, flag, groupByCity, type CityGroup } from "../../lib/places";
+import {
+  categoriesOf,
+  flag,
+  groupByCategory,
+  groupByCity,
+  placeNote,
+  type CityGroup,
+} from "../../lib/places";
 import { GuidedAdd } from "../guided/GuidedAdd";
 
 export function ListsPage() {
@@ -75,11 +84,11 @@ export function ListsPage() {
 function CitySection({ group }: { group: CityGroup }) {
   const { t } = useI18n();
   const update = useUpdatePlace();
-  const remove = useDeletePlace();
   const [showMap, setShowMap] = useState(false);
   const [guided, setGuided] = useState(false);
   const done = group.places.filter((p) => p.in_google).length;
   const pending = group.places.filter((p) => !p.in_google);
+  const categories = groupByCategory(group.places);
 
   const points = group.places.flatMap((p, i) =>
     p.lat != null && p.lon != null
@@ -88,65 +97,17 @@ function CitySection({ group }: { group: CityGroup }) {
   );
 
   return (
-    <div className="space-y-3">
-      <Group
-        title={
-          <span className="flex items-center gap-2">
-            {flag(group.countryCode) && <span aria-hidden>{flag(group.countryCode)}</span>}
-            {group.city}
-          </span>
-        }
-        aside={
-          <span className="text-[13px] text-secondary">
-            {t.lists.inGoogle(done, group.places.length)}
-          </span>
-        }
-      >
-        {group.places.map((place: SavedPlace) => (
-          <PlaceRow
-            key={place.id}
-            data={{
-              id: place.id,
-              name: place.name,
-              category: place.category,
-              why: place.why,
-              done: place.in_google,
-            }}
-            actions={
-              <>
-                <LinkButton
-                  href={place.maps_url}
-                  icon={<ExternalLink className="size-4" aria-hidden />}
-                >
-                  {t.result.openInMaps}
-                </LinkButton>
-                <button
-                  type="button"
-                  aria-pressed={place.in_google}
-                  aria-label={t.lists.markDone}
-                  title={t.lists.markDone}
-                  onClick={() => update.mutate({ id: place.id, in_google: !place.in_google })}
-                  className={clsx(
-                    "grid size-9 place-items-center rounded-full transition-colors",
-                    place.in_google ? "bg-success text-white" : "bg-fill text-secondary",
-                  )}
-                >
-                  <Check className="size-4" strokeWidth={3} aria-hidden />
-                </button>
-                <button
-                  type="button"
-                  aria-label={t.lists.remove}
-                  title={t.lists.remove}
-                  onClick={() => remove.mutate(place.id)}
-                  className="grid size-9 place-items-center rounded-full text-tertiary hover:text-pin"
-                >
-                  <Trash2 className="size-4" aria-hidden />
-                </button>
-              </>
-            }
-          />
-        ))}
-      </Group>
+    <section className="space-y-4">
+      <div className="flex items-end justify-between gap-4 px-1">
+        <h2 className="flex items-center gap-2 text-[28px] font-bold tracking-tight">
+          {flag(group.countryCode) && <span aria-hidden>{flag(group.countryCode)}</span>}
+          {group.city}
+        </h2>
+        <span className="pb-1 text-[13px] text-secondary">
+          {t.lists.inGoogle(done, group.places.length)}
+        </span>
+      </div>
+
       <div className="flex flex-wrap gap-2 px-1">
         {pending.length > 0 && (
           <Button
@@ -167,6 +128,26 @@ function CitySection({ group }: { group: CityGroup }) {
         )}
       </div>
       {showMap && <MapView points={points} />}
+
+      {categories.map(({ category, places }) => (
+        <Group
+          key={category}
+          title={
+            <span className="flex items-center gap-2.5 text-[17px] font-semibold">
+              <span className="grid size-7 place-items-center rounded-lg bg-action text-action-ink">
+                <CategoryIcon category={category} className="size-4" />
+              </span>
+              {t.categoriesPlural[category] ?? t.categories[category] ?? category}
+              <span className="font-normal text-secondary">{places.length}</span>
+            </span>
+          }
+        >
+          {places.map((place) => (
+            <SavedRow key={place.id} place={place} />
+          ))}
+        </Group>
+      ))}
+
       <GuidedAdd
         open={guided}
         onClose={() => setGuided(false)}
@@ -176,9 +157,58 @@ function CitySection({ group }: { group: CityGroup }) {
           place: t.categories[p.category] ?? p.category,
           why: p.why,
           mapsUrl: p.maps_url,
+          note: placeNote(p.why, p.sources[0]),
         }))}
         onAdded={(item) => update.mutateAsync({ id: item.key, in_google: true })}
       />
-    </div>
+    </section>
+  );
+}
+
+function SavedRow({ place }: { place: SavedPlace }) {
+  const { t } = useI18n();
+  const update = useUpdatePlace();
+  const remove = useDeletePlace();
+  return (
+    <PlaceRow
+      data={{
+        id: place.id,
+        name: place.name,
+        category: place.category,
+        why: place.why,
+        done: place.in_google,
+        hideCategory: true,
+      }}
+      actions={
+        <>
+          <LinkButton href={place.maps_url} icon={<ExternalLink className="size-4" aria-hidden />}>
+            {t.result.openInMaps}
+          </LinkButton>
+          <CopyNote note={placeNote(place.why, place.sources[0])} />
+          <button
+            type="button"
+            aria-pressed={place.in_google}
+            aria-label={t.lists.markDone}
+            title={t.lists.markDone}
+            onClick={() => update.mutate({ id: place.id, in_google: !place.in_google })}
+            className={clsx(
+              "grid size-9 place-items-center rounded-full transition-colors",
+              place.in_google ? "bg-success text-white" : "bg-fill text-secondary",
+            )}
+          >
+            <Check className="size-4" strokeWidth={3} aria-hidden />
+          </button>
+          <button
+            type="button"
+            aria-label={t.lists.remove}
+            title={t.lists.remove}
+            onClick={() => remove.mutate(place.id)}
+            className="grid size-9 place-items-center rounded-full text-tertiary hover:text-pin"
+          >
+            <Trash2 className="size-4" aria-hidden />
+          </button>
+        </>
+      }
+    />
   );
 }

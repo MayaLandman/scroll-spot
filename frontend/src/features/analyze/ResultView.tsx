@@ -4,11 +4,12 @@ import { useCallback, useMemo, useState } from "react";
 import type { Job, ResolvedPlace } from "../../api/client";
 import { usePlaces, useSavePlaces, useUpdatePlace } from "../../api/hooks";
 import { Button, LinkButton } from "../../components/Button";
+import { CopyNote } from "../../components/CopyNote";
 import { Group } from "../../components/Group";
 import { MapView } from "../../components/MapView";
 import { PlaceRow } from "../../components/PlaceRow";
 import { useI18n } from "../../i18n/context";
-import { toNewPlace, type MapPoint } from "../../lib/places";
+import { placeNote, toNewPlace, type MapPoint } from "../../lib/places";
 import { GuidedAdd, type GuidedItem } from "../guided/GuidedAdd";
 
 const key = (name: string, city?: string | null) => `${name}|${city ?? ""}`.toLowerCase();
@@ -61,6 +62,7 @@ export function ResultView({ job }: { job: Job }) {
       .join(", "),
     why: p.why,
     mapsUrl: p.maps_url,
+    note: placeNote(p.why, job.url),
   }));
 
   if (places.length === 0) {
@@ -132,6 +134,7 @@ export function ResultView({ job }: { job: Job }) {
                   >
                     {t.result.openInMaps}
                   </LinkButton>
+                  <CopyNote note={placeNote(place.why, job.url)} />
                   <Button
                     variant="plain"
                     disabled={isSaved}
