@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { useI18n } from "../i18n/context";
 import { categoryColor } from "../lib/categories";
 import { CategoryIcon } from "./CategoryIcon";
+import { VideoSource } from "./VideoSource";
 
 /** Notes that need no action: the Google Maps link still finds the place. */
 const INFO_REASONS = new Set(["not_found", "approximate"]);
@@ -20,6 +21,8 @@ export interface PlaceRowData {
   done?: boolean;
   webSource?: string | null;
   hideCategory?: boolean;
+  /** Links of the videos that recommended it. */
+  videos?: string[];
 }
 
 /** One place in an inset grouped list: number or icon, name, details, actions. */
@@ -56,7 +59,7 @@ export function PlaceRow({ data, actions }: { data: PlaceRowData; actions?: Reac
         ) : data.number !== undefined ? (
           data.number
         ) : (
-          <CategoryIcon category={data.category} className="size-4.5" />
+          <CategoryIcon category={data.category} size={22} />
         )}
       </div>
       <div className="min-w-0 flex-1">
@@ -69,11 +72,12 @@ export function PlaceRow({ data, actions }: { data: PlaceRowData; actions?: Reac
             className="mt-1 inline-flex items-center gap-1.5 text-[13px] font-semibold"
             style={{ color: categoryColor(data.category) }}
           >
-            <CategoryIcon category={data.category} className="size-3.5" />
+            <CategoryIcon category={data.category} size={14} />
             {category}
           </p>
         )}
         {data.why && <p className="mt-1 text-[15px] leading-relaxed text-secondary">{data.why}</p>}
+        {data.videos && <VideoSource urls={data.videos} />}
         {data.webSource && (
           <a
             href={data.webSource}

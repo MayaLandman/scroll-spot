@@ -2,10 +2,11 @@ import { clsx } from "clsx";
 import { Bookmark, Search } from "lucide-react";
 import { NavLink, Outlet } from "react-router";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 import { useHealth, useMe, usePlaces } from "../api/hooks";
 import { AccountSheet, Avatar } from "../features/account/AccountSheet";
+import { OpenAccountContext } from "../features/account/openAccount";
 import { useI18n } from "../i18n/context";
 import { Logo } from "./Logo";
 
@@ -17,6 +18,7 @@ export function Shell() {
   const demo = useHealth().data?.demo ?? false;
   const me = useMe().data;
   const [account, setAccount] = useState(false);
+  const openAccount = useCallback(() => setAccount(true), []);
   const tabs = [
     { to: "/", label: t.tabs.analyze, icon: Search, end: true },
     { to: "/lists", label: t.tabs.lists, icon: Bookmark, badge: count },
@@ -61,7 +63,7 @@ export function Shell() {
             >
               {t.language}
             </button>
-            {me?.sign_in_enabled &&
+            {me &&
               (me.user ? (
                 <button
                   type="button"
@@ -93,7 +95,9 @@ export function Shell() {
       </header>
 
       <main className="mx-auto max-w-6xl px-5">
-        <Outlet />
+        <OpenAccountContext.Provider value={openAccount}>
+          <Outlet />
+        </OpenAccountContext.Provider>
       </main>
       <AccountSheet open={account} onClose={() => setAccount(false)} />
 

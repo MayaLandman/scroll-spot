@@ -7,8 +7,9 @@ import type { SavedPlace } from "../../api/client";
 import { useDeletePlace, useMe, usePlaces, useUpdatePlace } from "../../api/hooks";
 import { Button, LinkButton } from "../../components/Button";
 import { CategoryBadge } from "../../components/CategoryIcon";
+import { Fold } from "../../components/Fold";
+import { categoryEmoji } from "../../lib/categories";
 import { CopyNote } from "../../components/CopyNote";
-import { Group } from "../../components/Group";
 import { MapView } from "../../components/MapView";
 import { PlaceRow } from "../../components/PlaceRow";
 import { useI18n } from "../../i18n/context";
@@ -58,7 +59,7 @@ export function ListsPage() {
           <p className="text-secondary">{t.lists.count(all.length)}</p>
         </div>
         {categories.length > 1 && (
-          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group">
+          <div className="-mx-1 -my-1 flex gap-2 overflow-x-auto px-1 py-1.5" role="group">
             {[null, ...categories].map((c) => (
               <button
                 key={c ?? "all"}
@@ -72,7 +73,7 @@ export function ListsPage() {
                     : "bg-surface text-ink ring-1 ring-hairline",
                 )}
               >
-                {c ? (t.categories[c] ?? c) : t.lists.all}
+                {c ? `${categoryEmoji(c)} ${t.categories[c] ?? c}` : t.lists.all}
               </button>
             ))}
           </div>
@@ -106,17 +107,19 @@ function CitySection({ group }: { group: CityGroup }) {
   );
 
   return (
-    <section className="space-y-4">
-      <div className="flex items-end justify-between gap-4 px-1">
-        <h2 className="flex items-center gap-2 text-[30px] font-semibold">
-          {flag(group.countryCode) && <span aria-hidden>{flag(group.countryCode)}</span>}
-          {group.city}
-        </h2>
-        <span className="pb-1 text-[13px] text-secondary">
-          {t.lists.inGoogle(done, group.places.length)}
-        </span>
-      </div>
-
+    <Fold
+      summary={
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+          <h2 className="flex items-center gap-2 text-[30px] font-semibold">
+            {flag(group.countryCode) && <span aria-hidden>{flag(group.countryCode)}</span>}
+            {group.city}
+          </h2>
+          <span className="text-[13px] text-secondary">
+            {t.lists.inGoogle(done, group.places.length)}
+          </span>
+        </div>
+      }
+    >
       <div className="flex flex-wrap gap-2 px-1">
         {pending.length > 0 && (
           <Button
@@ -139,20 +142,23 @@ function CitySection({ group }: { group: CityGroup }) {
       {showMap && <MapView points={points} />}
 
       {categories.map(({ category, places }) => (
-        <Group
+        <Fold
           key={category}
-          title={
-            <span className="flex items-center gap-2.5 text-[19px] font-semibold">
+          className="rounded-3xl bg-soft px-3 py-1"
+          summary={
+            <h3 className="flex items-center gap-2.5 text-[19px] font-semibold">
               <CategoryBadge category={category} size="sm" />
               {t.categoriesPlural[category] ?? t.categories[category] ?? category}
               <span className="font-normal text-secondary">{places.length}</span>
-            </span>
+            </h3>
           }
         >
-          {places.map((place) => (
-            <SavedRow key={place.id} place={place} />
-          ))}
-        </Group>
+          <ul className="space-y-3 pb-3">
+            {places.map((place) => (
+              <SavedRow key={place.id} place={place} />
+            ))}
+          </ul>
+        </Fold>
       ))}
 
       <GuidedAdd
@@ -168,7 +174,7 @@ function CitySection({ group }: { group: CityGroup }) {
         }))}
         onAdded={(item) => update.mutateAsync({ id: item.key, in_google: true })}
       />
-    </section>
+    </Fold>
   );
 }
 
@@ -185,6 +191,7 @@ function SavedRow({ place }: { place: SavedPlace }) {
         why: place.why,
         done: place.in_google,
         hideCategory: true,
+        videos: place.sources,
       }}
       actions={
         <>

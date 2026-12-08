@@ -142,3 +142,8 @@
 .maplibregl-ctrl-attrib {
   font-size: 10px;
 }
+
+/* Fold: only the chevron of the section that is open turns, not those nested inside it. */
+details.fold[open] > summary .fold-chevron {
+  transform: rotate(180deg);
+}

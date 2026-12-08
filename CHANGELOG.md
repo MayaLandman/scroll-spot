@@ -5,6 +5,15 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Changed
+- New home page copy: "מסרטון לGoogle Maps", a shorter, warmer line under it, and "מצאו את המקומות".
+- The app icon shows a For You style video feed: the place pin on a full-screen video, like/comment/share on the side, a caption, and a finger swiping up. The stray lines around the pin are gone.
+- Categories use emoji (🍽️ ☕ 🍕 🌅…) on tiles, labels and the filter chips.
+- Lists fold: each city is a collapsible list, and each category inside it folds too.
+- Every recommendation says which video it came from ("מתוך:" and the link).
+- Sign-in is always offered: in the header, and as a card on the home page. Without a Google client ID the sheet explains how to turn it on.
+- The progress screen lists every step and ticks them off.
+- Recent searches show the last 3, with how long ago.
+- `make start`, `make demo` and `make web` install new frontend packages after a pull.
 - New look: an original design inspired by modern travel planners. White space, one hibiscus accent, Fredoka for headings and Assistant for text, card-style places with a colour per category, and a side-by-side map and list on wide screens.
 - New illustrated app icon: a phone in iOS-style line art with a map pin and a finger scrolling it.
 - Saved places show a green "saved" state instead of a faded button.

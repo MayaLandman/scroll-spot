@@ -21,3 +21,27 @@ export const CATEGORY_COLORS: Record<string, string> = {
 export function categoryColor(category: string): string {
   return CATEGORY_COLORS[category] ?? CATEGORY_COLORS.other;
 }
+
+/** One emoji per kind of place: the same ones people pick for their Google Maps lists. */
+export const CATEGORY_EMOJI: Record<string, string> = {
+  restaurant: "🍽️",
+  cafe: "☕",
+  bar: "🍸",
+  bakery: "🥐",
+  pastry: "🍰",
+  gelato: "🍦",
+  pizzeria: "🍕",
+  attraction: "📸",
+  museum: "🏛️",
+  shop: "🛍️",
+  market: "🧺",
+  hotel: "🏨",
+  viewpoint: "🌅",
+  beach: "🏖️",
+  park: "🌳",
+  other: "📍",
+};
+
+export function categoryEmoji(category: string): string {
+  return CATEGORY_EMOJI[category] ?? CATEGORY_EMOJI.other;
+}

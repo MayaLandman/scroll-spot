@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { extractLinks, platformOf } from "./links";
+import { extractLinks, platformOf, shortLink } from "./links";
 
 describe("extractLinks", () => {
   it("finds links in share text and drops trailing punctuation", () => {
@@ -30,4 +30,12 @@ describe("platformOf", () => {
     ["https://youtu.be/x", "youtube"],
     ["not a url", "other"],
   ])("%s is %s", (url, platform) => expect(platformOf(url)).toBe(platform));
+});
+
+describe("shortLink", () => {
+  it("keeps the host and path of a video link", () => {
+    expect(shortLink("https://vt.tiktok.com/ZSrome7/")).toBe("vt.tiktok.com/ZSrome7");
+    expect(shortLink("https://www.instagram.com/reel/abc/?igsh=1")).toBe("instagram.com/reel/abc");
+    expect(shortLink("not a link")).toBe("not a link");
+  });
 });

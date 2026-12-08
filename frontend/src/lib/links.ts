@@ -19,3 +19,13 @@ export function platformOf(url: string): "tiktok" | "instagram" | "youtube" | "o
   if (/(youtube\.com|youtu\.be)$/.test(host)) return "youtube";
   return "other";
 }
+
+/** "vt.tiktok.com/ZSrome7" from a full link: short enough to read, still the real address. */
+export function shortLink(url: string): string {
+  try {
+    const u = new URL(url);
+    return (u.host.replace(/^www\./, "") + u.pathname).replace(/\/$/, "");
+  } catch {
+    return url;
+  }
+}

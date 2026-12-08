@@ -41,7 +41,7 @@ export function LinkForm({
 
   return (
     <form onSubmit={submit} noValidate className="space-y-3">
-      <div className="flex items-start gap-3 rounded-[22px] bg-surface px-5 py-4 shadow-[0_2px_4px_rgb(27_26_46/0.04),0_16px_40px_-12px_rgb(27_26_46/0.18)] ring-1 ring-hairline focus-within:ring-2 focus-within:ring-accent/50">
+      <div className="flex items-start gap-3 rounded-3xl bg-surface px-5 py-4 shadow-[var(--shadow-card)] ring-1 ring-hairline focus-within:ring-2 focus-within:ring-accent/50">
         <Link2 className="mt-1 size-5 shrink-0 text-tertiary" aria-hidden />
         <label htmlFor="links" className="sr-only">
           {t.hero.placeholder}
@@ -83,7 +83,7 @@ export function LinkForm({
         >
           {error ?? t.hero.hint}
         </p>
-        <Button type="submit" size="lg" disabled={busy}>
+        <Button type="submit" size="lg" disabled={busy} className="w-full sm:w-auto">
           {links.length > 1 ? t.hero.several(links.length) : t.hero.submit}
         </Button>
       </div>

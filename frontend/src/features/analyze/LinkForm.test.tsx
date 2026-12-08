@@ -12,21 +12,21 @@ function setup() {
       <LinkForm onSubmit={onSubmit} />
     </I18nProvider>,
   );
-  return { onSubmit, user: userEvent.setup(), field: screen.getByLabelText("Video link") };
+  return { onSubmit, user: userEvent.setup(), field: screen.getByLabelText("Paste a video link") };
 }
 
 describe("LinkForm", () => {
   it("submits the links found in pasted share text", async () => {
     const { onSubmit, user, field } = setup();
     await user.type(field, "Look https://vt.tiktok.com/ZS1/");
-    await user.click(screen.getByRole("button", { name: "Find places" }));
+    await user.click(screen.getByRole("button", { name: "Find the places" }));
     expect(onSubmit).toHaveBeenCalledWith(["https://vt.tiktok.com/ZS1/"]);
   });
 
   it("explains what to do when there is no link", async () => {
     const { onSubmit, user, field } = setup();
     await user.type(field, "rome food");
-    await user.click(screen.getByRole("button", { name: "Find places" }));
+    await user.click(screen.getByRole("button", { name: "Find the places" }));
     expect(onSubmit).not.toHaveBeenCalled();
     expect(screen.getByText(/No link found/)).toBeInTheDocument();
   });
@@ -34,6 +34,6 @@ describe("LinkForm", () => {
   it("offers a batch search for several links", async () => {
     const { user, field } = setup();
     await user.type(field, "https://youtu.be/a{Shift>}{Enter}{/Shift}https://youtu.be/b");
-    expect(screen.getByRole("button", { name: "Search 2 videos" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Find the places in 2 videos" })).toBeInTheDocument();
   });
 });

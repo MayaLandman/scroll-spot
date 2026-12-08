@@ -114,6 +114,17 @@ export function SignInPanel({ onSignedIn, message }: { onSignedIn: () => void; m
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clientId, lang]);
 
+  if (!clientId) {
+    return (
+      <div className="space-y-3 text-center">
+        <p className="text-[17px]">{message ?? t.account.why}</p>
+        <p className="rounded-2xl bg-warning-soft px-4 py-3 text-[15px]">
+          {t.account.notConfigured}
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4 text-center">
       <p className="text-[17px]">{message ?? t.account.why}</p>

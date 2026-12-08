@@ -1,10 +1,10 @@
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, UserRound } from "lucide-react";
 import { useSearchParams } from "react-router";
 
-import { useAnalyze, useJob, useRecentJobs } from "../../api/hooks";
-import { HeroArt } from "../../app/Logo";
+import { useAnalyze, useJob, useMe, useRecentJobs } from "../../api/hooks";
 import { Button } from "../../components/Button";
 import { useI18n } from "../../i18n/context";
+import { useOpenAccount } from "../account/openAccount";
 import { JobProgress } from "./JobProgress";
 import { LinkForm } from "./LinkForm";
 import { RecentJobs } from "./RecentJobs";
@@ -17,6 +17,8 @@ export function AnalyzePage() {
   const job = useJob(jobId);
   const recent = useRecentJobs();
   const analyze = useAnalyze();
+  const me = useMe().data;
+  const openAccount = useOpenAccount();
 
   const open = (id: string | null) => {
     setParams(id ? { job: id } : {});
@@ -31,7 +33,11 @@ export function AnalyzePage() {
     <div className="space-y-12 pb-10">
       {!jobId && (
         <section className="mx-auto flex max-w-2xl flex-col items-center gap-7 pt-8 text-center sm:pt-14">
-          <HeroArt className="h-36 text-ink sm:h-44" />
+          <img
+            src="/icon.svg"
+            alt=""
+            className="size-[132px] rounded-[32px] sm:size-[168px] sm:rounded-[40px]"
+          />
           <div className="space-y-4">
             <h1 className="text-[40px] font-semibold leading-[1.08] text-balance sm:text-[60px]">
               {t.hero.title}
@@ -44,6 +50,19 @@ export function AnalyzePage() {
             <LinkForm onSubmit={start} busy={analyze.isPending} />
           </div>
           {analyze.isError && <p className="text-[15px] text-accent">{t.errors.generic}</p>}
+          {me && !me.user && (
+            <div className="flex w-full flex-col items-center gap-3 rounded-3xl bg-accent-soft px-5 py-5 sm:flex-row sm:justify-between sm:text-start">
+              <p className="text-[15px] font-medium">{t.account.homePrompt}</p>
+              <Button
+                variant="secondary"
+                className="shrink-0"
+                icon={<UserRound className="size-4" aria-hidden />}
+                onClick={openAccount}
+              >
+                {t.account.signIn}
+              </Button>
+            </div>
+          )}
         </section>
       )}
 
@@ -70,7 +89,10 @@ export function AnalyzePage() {
         </section>
       )}
 
-      <RecentJobs jobs={(recent.data ?? []).filter((j) => j.id !== jobId)} onOpen={open} />
+      <RecentJobs
+        jobs={(recent.data ?? []).filter((j) => j.id !== jobId).slice(0, 3)}
+        onOpen={open}
+      />
     </div>
   );
 }

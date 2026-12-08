@@ -5,17 +5,17 @@ const he = {
   tabs: { analyze: "חיפוש", lists: "הרשימות שלי" },
   language: "English",
   hero: {
-    title: "מסרטון לרשימה בגוגל מפות",
-    body: "הדביקו קישור לסרטון המלצות מטיקטוק, אינסטגרם או יוטיוב. נמצא כל מקום שמוזכר בו, בדיבור, בכתוביות או בתגובות, ונסדר אותו בשבילכם.",
-    placeholder: "קישור לסרטון",
+    title: "מסרטון לGoogle Maps",
+    body: "ההמלצות שגללתם עליהן, מסודרות על המפה. בלי צילומי מסך ובלי להקליד שמות.",
+    placeholder: "הדביקו קישור לסרטון",
     paste: "הדבקה",
-    submit: "חיפוש מקומות",
-    several: (n: number) => `חיפוש ב-${n} סרטונים`,
-    hint: "אפשר להדביק כמה קישורים, כל אחד בשורה.",
+    submit: "מצאו את המקומות",
+    several: (n: number) => `מצאו את המקומות ב-${n} סרטונים`,
+    hint: "טיקטוק, אינסטגרם או יוטיוב. גם כמה קישורים יחד.",
     noLink: "לא מצאתי כאן קישור. העתיקו את הקישור מכפתור השיתוף של הסרטון.",
   },
   recent: {
-    title: "חיפושים אחרונים",
+    title: "הסרטונים האחרונים שלכם",
     places: (n: number) => (n === 1 ? "מקום אחד" : `${n} מקומות`),
     failed: "לא הצליח",
     running: "בעבודה",
@@ -90,6 +90,7 @@ const he = {
     park: "פארקים",
     other: "עוד מקומות",
   } as Record<string, string>,
+  place: { from: "מתוך:" },
   lists: {
     title: "הרשימות שלי",
     count: (n: number) => (n === 1 ? "מקום שמור אחד" : `${n} מקומות שמורים`),
@@ -134,6 +135,9 @@ const he = {
     failed: "ההתחברות לא הצליחה. נסו שוב.",
     unavailable: "לא הצלחתי לטעון את ההתחברות של גוגל. בדקו את החיבור לאינטרנט.",
     guestPrompt: "הרשימות שמורות כרגע רק בדפדפן הזה. התחברו כדי לשמור אותן בכל מכשיר.",
+    homePrompt: "הרשימות שלכם, בכל מכשיר. התחברו והן יחכו לכם.",
+    notConfigured:
+      "ההתחברות עוד לא הופעלה בשרת הזה. כדי להפעיל אותה, מוסיפים את SCROLLSPOT_GOOGLE_CLIENT_ID לקובץ backend/.env ומפעילים מחדש.",
   },
   demo: "מצב דמו: כל קישור מחזיר את אותן תוצאות לדוגמה. לסרטונים אמיתיים מריצים make start.",
 };
@@ -145,17 +149,17 @@ const en: Strings = {
   tabs: { analyze: "Search", lists: "My lists" },
   language: "עברית",
   hero: {
-    title: "From video to Google Maps list",
-    body: "Paste a recommendation video from TikTok, Instagram or YouTube. Every place it mentions, spoken, on screen or in the comments, gets found and organized for you.",
-    placeholder: "Video link",
+    title: "From video to Google Maps",
+    body: "The places you scrolled past, laid out on the map. No screenshots, no typing names.",
+    placeholder: "Paste a video link",
     paste: "Paste",
-    submit: "Find places",
-    several: (n) => `Search ${n} videos`,
-    hint: "Paste several links, one per line.",
+    submit: "Find the places",
+    several: (n) => `Find the places in ${n} videos`,
+    hint: "TikTok, Instagram or YouTube. Several links work too.",
     noLink: "No link found here. Copy it from the video's share button.",
   },
   recent: {
-    title: "Recent searches",
+    title: "Your latest videos",
     places: (n) => (n === 1 ? "1 place" : `${n} places`),
     failed: "Failed",
     running: "Working",
@@ -233,6 +237,7 @@ const en: Strings = {
     park: "Parks",
     other: "More places",
   },
+  place: { from: "From:" },
   lists: {
     title: "My lists",
     count: (n) => (n === 1 ? "1 saved place" : `${n} saved places`),
@@ -281,6 +286,9 @@ const en: Strings = {
     unavailable: "Couldn't load Google sign-in. Check your internet connection.",
     guestPrompt:
       "Your lists are only in this browser for now. Sign in to keep them on every device.",
+    homePrompt: "Your lists, on every device. Sign in and they’ll be waiting.",
+    notConfigured:
+      "Sign-in isn't turned on for this server yet. Add SCROLLSPOT_GOOGLE_CLIENT_ID to backend/.env and restart.",
   },
   demo: "Demo mode: every link returns the same sample results. Run make start for real videos.",
 };
