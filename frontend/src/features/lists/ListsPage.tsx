@@ -102,7 +102,16 @@ function CitySection({ group }: { group: CityGroup }) {
 
   const points = group.places.flatMap((p, i) =>
     p.lat != null && p.lon != null
-      ? [{ id: p.id, label: String(i + 1), name: p.name, lat: p.lat, lon: p.lon }]
+      ? [
+          {
+            id: p.id,
+            label: String(i + 1),
+            name: p.name,
+            lat: p.lat,
+            lon: p.lon,
+            category: p.category,
+          },
+        ]
       : [],
   );
 

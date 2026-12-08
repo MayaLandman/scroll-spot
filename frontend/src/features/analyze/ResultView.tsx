@@ -41,6 +41,7 @@ export function ResultView({ job }: { job: Job }) {
                 name: p.name,
                 lat: p.geo.lat,
                 lon: p.geo.lon,
+                category: p.category,
                 flagged: p.needs_review && p.review_reason !== "approximate",
                 approximate: p.geo.approximate,
               },

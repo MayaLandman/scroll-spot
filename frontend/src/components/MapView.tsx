@@ -3,6 +3,7 @@ import * as maplibregl from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { useEffect, useRef } from "react";
 
+import { categoryEmoji } from "../lib/categories";
 import type { MapPoint } from "../lib/places";
 
 // MapLibre looks for its worker next to its own script, which the bundle moves; point it
@@ -20,16 +21,20 @@ function pinElement(point: MapPoint, index: number): HTMLElement {
   outer.setAttribute("aria-label", point.name);
   outer.style.cursor = "pointer";
   const pin = document.createElement("div");
-  pin.className = "pin";
+  pin.className = point.flagged ? "pin pin-flagged" : "pin";
   pin.style.animationDelay = `${index * 90}ms`;
   if (point.approximate) pin.style.opacity = "0.55";
-  pin.innerHTML = `
-    <svg width="30" height="38" viewBox="0 0 30 38" aria-hidden="true">
-      <path d="M15 37s13-12.2 13-22A13 13 0 0 0 2 15c0 9.8 13 22 13 22z"
-        fill="${point.flagged ? "var(--warning)" : "var(--accent)"}" stroke="white" stroke-width="2"/>
-      <text x="15" y="19.5" text-anchor="middle" font-size="12" font-weight="700"
-        font-family="-apple-system, system-ui, sans-serif" fill="white">${point.label}</text>
-    </svg>`;
+  // A white bubble with the category's emoji, a tail pointing at the spot, and the
+  // place's number (the same as on its card) in a small badge.
+  const bubble = document.createElement("span");
+  bubble.className = "pin-bubble";
+  bubble.textContent = categoryEmoji(point.category ?? "other");
+  const badge = document.createElement("span");
+  badge.className = "pin-badge";
+  badge.textContent = point.label;
+  const tail = document.createElement("span");
+  tail.className = "pin-tail";
+  pin.append(bubble, tail, badge);
   outer.appendChild(pin);
   return outer;
 }

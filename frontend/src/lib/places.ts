@@ -63,6 +63,8 @@ export interface MapPoint {
   name: string;
   lat: number;
   lon: number;
+  /** Its category, shown on the pin as an emoji. */
+  category?: string | null;
   flagged?: boolean;
   approximate?: boolean;
 }

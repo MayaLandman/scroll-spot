@@ -5,6 +5,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Changed
+- Map pins show the place's category emoji in a white bubble, with its number in a small badge (amber when the place needs a check).
 - A new account starts with only what its owner ran: the searches and saves from the same browser before signing in. It no longer inherits the server's earlier no-account history (demo runs, tests).
 - `scrollspot reset-account EMAIL` gives an account a fresh start; its history goes back to the no-account history, nothing is deleted.
 - New home page copy: "מסרטון לGoogle Maps", a shorter, warmer line under it, and "מצאו את המקומות".
