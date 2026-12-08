@@ -34,19 +34,27 @@ class AccountService:
 
     def sign_in(self, token: str, previous_owner: str | None) -> SignIn:
         """Verify the token, create or refresh the user, and move what they did as a guest
-        into the account. The very first account on an install also inherits the data of
-        the single local user it had before sign-in existed."""
+        in this browser into the account. Nothing else comes with it: a new account starts
+        with only the searches its owner ran, never the install's no-account history."""
         identity = self.verifier.verify(token)
         user, created = self.users.upsert(identity)
         moved_jobs = moved_places = 0
-        sources = [previous_owner] if previous_owner and is_guest(previous_owner) else []
-        if created and self.users.count() == 1:
-            sources.append(LOCAL_OWNER)
-        for source in sources:
-            moved_jobs += self.jobs.transfer(source, user.id)
-            moved_places += self.places.transfer(source, user.id)
+        if previous_owner and is_guest(previous_owner):
+            moved_jobs = self.jobs.transfer(previous_owner, user.id)
+            moved_places = self.places.transfer(previous_owner, user.id)
         log.info(
             "signed in",
             extra={"user": user.id, "new": created, "jobs": moved_jobs, "places": moved_places},
         )
         return SignIn(user, created, moved_jobs, moved_places)
+
+    def reset(self, email: str) -> tuple[User, int, int] | None:
+        """Give an account a fresh start: its searches and saved places go back to the
+        install's no-account history (nothing is deleted). None if no such account."""
+        user = self.users.by_email(email)
+        if user is None:
+            return None
+        jobs = self.jobs.transfer(user.id, LOCAL_OWNER)
+        places = self.places.transfer(user.id, LOCAL_OWNER)
+        log.info("account reset", extra={"user": user.id, "jobs": jobs, "places": places})
+        return user, jobs, places

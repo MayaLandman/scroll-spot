@@ -208,6 +208,35 @@ def migrate() -> None:
     console.print(f"[green]database is up to date[/] ({backend})")
 
 
+@app.command("reset-account")
+def reset_account(
+    email: Annotated[str, typer.Argument(help="The Google email the account signed in with.")],
+) -> None:
+    """Give an account a fresh start: its history and lists go back to the no-account
+    history on this server, so the next visit shows only what it runs from now on."""
+    from scrollspot.bootstrap import build_container
+    from scrollspot.services.accounts import AccountService
+
+    container = build_container(queue=False)
+    try:
+        service = container.accounts or AccountService(
+            container.users,
+            container.jobs,
+            container.places,
+            verifier=None,  # type: ignore[arg-type]
+        )
+        done = service.reset(email)
+    finally:
+        container.close()
+    if done is None:
+        console.print(f"[red]no account signed in as {email}[/]")
+        raise typer.Exit(1)
+    user, jobs, places = done
+    console.print(
+        f"[green]{user.email}[/] starts fresh: {jobs} searches and {places} saved places moved out"
+    )
+
+
 @app.command()
 def openapi(
     output: Annotated[Path | None, typer.Option("-o", help="Write to a file.")] = None,

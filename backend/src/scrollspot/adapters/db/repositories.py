@@ -241,6 +241,15 @@ class SqlUserRepository(_Repo):
             row = s.get(UserRow, user_id)
             return self._model(row) if row else None
 
+    def by_email(self, email: str) -> User | None:
+        with self.session() as s:
+            row = (
+                s.execute(select(UserRow).where(func.lower(UserRow.email) == email.strip().lower()))
+                .scalars()
+                .first()
+            )
+            return self._model(row) if row else None
+
     def count(self) -> int:
         with self.session() as s:
             return s.execute(select(func.count()).select_from(UserRow)).scalar_one()
