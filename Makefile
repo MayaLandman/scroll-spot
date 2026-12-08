@@ -9,18 +9,23 @@ install: ## Install both apps and the git hooks
 	cd frontend && npm ci
 	cd backend && uv run pre-commit install --config ../.pre-commit-config.yaml
 
-start: ## Run the whole app for real videos on :8000 (uses backend/.env)
+# npm writes node_modules/.package-lock.json on every install, so this reinstalls only after the
+# lockfile changes (a `git pull` that adds a package), and `make start` never builds with stale deps.
+frontend/node_modules/.package-lock.json: frontend/package-lock.json
+	cd frontend && npm ci
+
+start: frontend/node_modules/.package-lock.json ## Run the whole app for real videos on :8000 (uses backend/.env)
 	cd frontend && npm run build
 	cd backend && uv run scrollspot serve
 
-demo: ## Run the whole app with sample results, no API keys needed
+demo: frontend/node_modules/.package-lock.json ## Run the whole app with sample results, no API keys needed
 	cd frontend && npm run build
 	cd backend && uv run scrollspot serve --demo
 
 api: ## API with auto-reload on :8000
 	cd backend && uv run scrollspot serve --reload
 
-web: ## Web app dev server on :5173 (proxies /api to :8000)
+web: frontend/node_modules/.package-lock.json ## Web app dev server on :5173 (proxies /api to :8000)
 	cd frontend && npm run dev
 
 check: lint typecheck test ## Everything CI runs, except Docker
