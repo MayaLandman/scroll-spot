@@ -4,34 +4,43 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 type Variant = "primary" | "secondary" | "plain";
 
 const styles: Record<Variant, string> = {
-  primary: "bg-action text-action-ink hover:brightness-110 active:brightness-95",
-  secondary: "bg-fill text-action hover:brightness-[0.97] active:brightness-95",
-  plain: "text-action hover:opacity-80",
+  primary:
+    "bg-accent text-accent-ink font-semibold shadow-[0_6px_16px_-6px_var(--accent)] hover:brightness-105 active:brightness-95",
+  secondary: "bg-surface text-ink font-semibold ring-1 ring-hairline hover:bg-soft active:bg-fill",
+  plain: "text-accent font-semibold hover:opacity-80",
 };
 
 interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
   icon?: ReactNode;
   size?: "md" | "lg";
+  /** Finished state: disabled, but shown as a quiet green confirmation rather than faded. */
+  done?: boolean;
 }
 
 export function Button({
   variant = "primary",
   icon,
   size = "md",
+  done = false,
   className,
   children,
+  disabled,
   ...rest
 }: Props) {
   return (
     <button
       type="button"
       {...rest}
+      disabled={disabled || done}
       className={clsx(
-        "inline-flex items-center justify-center gap-2 rounded-full font-medium transition-[filter,opacity] disabled:opacity-40 disabled:pointer-events-none",
-        size === "lg" ? "h-12 px-6 text-[17px]" : "h-9 px-4 text-[15px]",
+        "inline-flex items-center justify-center gap-2 rounded-full transition-[filter,opacity,background-color] disabled:opacity-40 disabled:pointer-events-none",
+        size === "lg" ? "h-12 px-6 text-[17px]" : "h-10 px-4 text-[15px]",
         variant === "plain" && "px-1",
-        styles[variant],
+        done
+          ? "text-success font-semibold disabled:opacity-100 " +
+              (variant === "plain" ? "" : "bg-transparent ring-1 ring-success/30")
+          : styles[variant],
         className,
       )}
     >
@@ -60,7 +69,7 @@ export function LinkButton({
       target="_blank"
       rel="noreferrer"
       className={clsx(
-        "inline-flex h-9 items-center justify-center gap-2 rounded-full px-4 text-[15px] font-medium",
+        "inline-flex h-10 items-center justify-center gap-2 rounded-full px-4 text-[15px]",
         styles[variant],
         className,
       )}

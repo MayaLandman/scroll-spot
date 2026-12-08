@@ -39,7 +39,7 @@ export function Sheet({
       >
         <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-hairline sm:hidden" aria-hidden />
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-[17px] font-semibold">{title}</h2>
+          <h2 className="font-display text-[20px] font-semibold">{title}</h2>
           <button
             type="button"
             onClick={onClose}

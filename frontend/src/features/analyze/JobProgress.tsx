@@ -10,12 +10,14 @@ export function JobProgress({ job }: { job: Job }) {
   const step = Math.max(0, ORDER.indexOf(stage));
   const fraction = (step + 0.5) / ORDER.length;
   return (
-    <div className="rounded-2xl bg-surface p-5" aria-live="polite">
-      <p className="text-[17px] font-semibold">{t.progress.title}</p>
+    <div className="mx-auto max-w-xl rounded-3xl bg-soft p-6" aria-live="polite">
+      <p className="font-[family-name:var(--font-display)] text-[22px] font-semibold">
+        {t.progress.title}
+      </p>
       <p className="mt-0.5 text-secondary">{t.stages[stage] ?? stage}</p>
-      <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-fill">
+      <div className="mt-4 h-2 overflow-hidden rounded-full bg-surface">
         <div
-          className="h-full rounded-full bg-action transition-[width] duration-700 ease-out"
+          className="h-full rounded-full bg-accent transition-[width] duration-700 ease-out"
           style={{ width: `${fraction * 100}%` }}
         />
       </div>

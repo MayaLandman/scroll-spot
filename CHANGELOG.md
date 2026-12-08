@@ -4,6 +4,11 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Changed
+- New look: an original design inspired by modern travel planners. White space, one hibiscus accent, Fredoka for headings and Assistant for text, card-style places with a colour per category, and a side-by-side map and list on wide screens.
+- New illustrated app icon: a phone in iOS-style line art with a map pin and a finger scrolling it.
+- Saved places show a green "saved" state instead of a faded button.
+
 ### Added
 - Accounts: Sign in with Google (identity only), history and lists per user on every device, guests that become accounts without losing anything, and the install's earlier single-user data going to its first account. Jobs and places are isolated per user.
 - Web research for places the map can't pin: Claude searches the web, confirms the place matches the video, and returns its official name and street address, which is then put on the map. The page that confirmed it is shown next to the place.

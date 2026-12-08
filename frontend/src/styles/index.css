@@ -1,63 +1,73 @@
 @import "tailwindcss";
 @import "maplibre-gl/dist/maplibre-gl.css";
+@import "@fontsource-variable/fredoka/index.css";
+@import "@fontsource/assistant/400.css";
+@import "@fontsource/assistant/600.css";
+@import "@fontsource/assistant/700.css";
 
-/* Design tokens. Light is Apple's system palette; dark mirrors it. */
+/* ScrollSpot design tokens.
+   White space and one warm accent (hibiscus) for pins and the main action; lagoon green
+   for "already in Google Maps"; every category gets its own colour (lib/categories). */
 :root {
-  --canvas: #f5f5f7;
+  --canvas: #ffffff;
+  --soft: #f6f6f9;
   --surface: #ffffff;
-  --raised: #ffffff;
-  --ink: #1d1d1f;
-  --secondary: #6e6e73;
-  --tertiary: #aeaeb2;
-  --hairline: #d2d2d7;
-  --fill: #e8e8ed;
-  --action: #0071e3;
-  --action-ink: #ffffff;
-  --pin: #ff3b30;
-  --success: #34c759;
-  --warning: #ff9f0a;
-  --warning-soft: #fff4e0;
+  --ink: #1b1a2e;
+  --secondary: #66657a;
+  --tertiary: #a3a2b4;
+  --hairline: #ebeaf1;
+  --fill: #f1f0f5;
+  --accent: #e6396a;
+  --accent-ink: #ffffff;
+  --accent-soft: #fdebf0;
+  --success: #14a38b;
+  --warning: #e8930c;
+  --warning-soft: #fff4e2;
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --canvas: #000000;
-    --surface: #1c1c1e;
-    --raised: #2c2c2e;
-    --ink: #f5f5f7;
-    --secondary: #98989d;
-    --tertiary: #636366;
-    --hairline: #38383a;
-    --fill: #2c2c2e;
-    --action: #2997ff;
-    --pin: #ff453a;
-    --success: #30d158;
-    --warning: #ffd60a;
-    --warning-soft: #3a2f0b;
+    --canvas: #121220;
+    --soft: #1a1a2b;
+    --surface: #1e1e30;
+    --ink: #f3f2f8;
+    --secondary: #a09fb3;
+    --tertiary: #6c6b80;
+    --hairline: #2d2c42;
+    --fill: #2a2940;
+    --accent: #ff5285;
+    --accent-soft: #3a1a29;
+    --success: #2cc7a9;
+    --warning: #ffb547;
+    --warning-soft: #3a2c12;
     color-scheme: dark;
   }
 }
 
 @theme inline {
   --color-canvas: var(--canvas);
+  --color-soft: var(--soft);
   --color-surface: var(--surface);
-  --color-raised: var(--raised);
   --color-ink: var(--ink);
   --color-secondary: var(--secondary);
   --color-tertiary: var(--tertiary);
   --color-hairline: var(--hairline);
   --color-fill: var(--fill);
-  --color-action: var(--action);
-  --color-action-ink: var(--action-ink);
-  --color-pin: var(--pin);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
-  --font-sans:
-    -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Hebrew", system-ui, "Segoe UI",
-    "Noto Sans Hebrew", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* legacy names used across components */
+  --color-action: var(--accent);
+  --color-action-ink: var(--accent-ink);
+  --color-pin: var(--accent);
+  --font-sans: "Assistant", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Fredoka Variable", "Assistant", system-ui, sans-serif;
   --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --shadow-card: 0 1px 2px rgb(27 26 46 / 0.04), 0 6px 20px rgb(27 26 46 / 0.06);
 }
 
 @layer base {
@@ -68,13 +78,18 @@
   body {
     @apply bg-canvas text-ink font-sans antialiased;
     font-size: 17px;
-    line-height: 1.47;
-    letter-spacing: -0.022em;
+    line-height: 1.5;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
   }
   :focus-visible {
-    outline: 3px solid color-mix(in srgb, var(--action) 55%, transparent);
+    outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent);
     outline-offset: 2px;
-    border-radius: 10px;
+    border-radius: 12px;
   }
   button {
     cursor: pointer;

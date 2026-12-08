@@ -41,7 +41,7 @@ export function LinkForm({
 
   return (
     <form onSubmit={submit} noValidate className="space-y-3">
-      <div className="flex items-start gap-3 rounded-2xl bg-surface px-4 py-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_rgba(0,0,0,0.06)] focus-within:ring-4 focus-within:ring-action/20">
+      <div className="flex items-start gap-3 rounded-[22px] bg-surface px-5 py-4 shadow-[0_2px_4px_rgb(27_26_46/0.04),0_16px_40px_-12px_rgb(27_26_46/0.18)] ring-1 ring-hairline focus-within:ring-2 focus-within:ring-accent/50">
         <Link2 className="mt-1 size-5 shrink-0 text-tertiary" aria-hidden />
         <label htmlFor="links" className="sr-only">
           {t.hero.placeholder}
@@ -69,7 +69,7 @@ export function LinkForm({
           <button
             type="button"
             onClick={paste}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-fill px-3 py-1 text-[15px] font-medium text-action"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-[15px] font-semibold text-accent"
           >
             <ClipboardPaste className="size-4" aria-hidden />
             {t.hero.paste}

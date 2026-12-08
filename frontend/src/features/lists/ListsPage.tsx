@@ -6,7 +6,7 @@ import { Link } from "react-router";
 import type { SavedPlace } from "../../api/client";
 import { useDeletePlace, useMe, usePlaces, useUpdatePlace } from "../../api/hooks";
 import { Button, LinkButton } from "../../components/Button";
-import { CategoryIcon } from "../../components/CategoryIcon";
+import { CategoryBadge } from "../../components/CategoryIcon";
 import { CopyNote } from "../../components/CopyNote";
 import { Group } from "../../components/Group";
 import { MapView } from "../../components/MapView";
@@ -51,10 +51,10 @@ export function ListsPage() {
   }
 
   return (
-    <div className="space-y-8 pt-6">
+    <div className="mx-auto max-w-3xl space-y-8 pt-8 pb-10">
       <header className="space-y-4 px-1">
         <div>
-          <h1 className="text-[34px] font-bold tracking-[-0.03em]">{t.lists.title}</h1>
+          <h1 className="text-[40px] font-semibold">{t.lists.title}</h1>
           <p className="text-secondary">{t.lists.count(all.length)}</p>
         </div>
         {categories.length > 1 && (
@@ -67,7 +67,9 @@ export function ListsPage() {
                 onClick={() => setCategory(c)}
                 className={clsx(
                   "h-8 shrink-0 rounded-full px-3.5 text-[15px] font-medium transition-colors",
-                  category === c ? "bg-ink text-canvas" : "bg-surface text-ink",
+                  category === c
+                    ? "bg-ink text-canvas"
+                    : "bg-surface text-ink ring-1 ring-hairline",
                 )}
               >
                 {c ? (t.categories[c] ?? c) : t.lists.all}
@@ -77,7 +79,7 @@ export function ListsPage() {
         )}
       </header>
       {guest && (
-        <div className="rounded-2xl bg-surface p-5">
+        <div className="rounded-3xl bg-accent-soft p-6">
           <SignInPanel onSignedIn={() => undefined} message={t.account.guestPrompt} />
         </div>
       )}
@@ -106,7 +108,7 @@ function CitySection({ group }: { group: CityGroup }) {
   return (
     <section className="space-y-4">
       <div className="flex items-end justify-between gap-4 px-1">
-        <h2 className="flex items-center gap-2 text-[28px] font-bold tracking-tight">
+        <h2 className="flex items-center gap-2 text-[30px] font-semibold">
           {flag(group.countryCode) && <span aria-hidden>{flag(group.countryCode)}</span>}
           {group.city}
         </h2>
@@ -140,10 +142,8 @@ function CitySection({ group }: { group: CityGroup }) {
         <Group
           key={category}
           title={
-            <span className="flex items-center gap-2.5 text-[17px] font-semibold">
-              <span className="grid size-7 place-items-center rounded-lg bg-action text-action-ink">
-                <CategoryIcon category={category} className="size-4" />
-              </span>
+            <span className="flex items-center gap-2.5 text-[19px] font-semibold">
+              <CategoryBadge category={category} size="sm" />
               {t.categoriesPlural[category] ?? t.categories[category] ?? category}
               <span className="font-normal text-secondary">{places.length}</span>
             </span>

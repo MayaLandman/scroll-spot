@@ -70,114 +70,117 @@ export function ResultView({ job }: { job: Job }) {
   }
 
   return (
-    <div className="space-y-6">
-      <header className="px-1">
-        <p className="text-[15px] text-secondary">
-          {t.result.count(places.length)}
-          {city ? `, ${city.city_local || city.city}` : ""}
-        </p>
-        {result.summary && (
-          <h2 className="mt-1 text-[28px] font-semibold leading-tight tracking-tight">
-            {result.summary}
-          </h2>
-        )}
-      </header>
-
-      <MapView points={points} onSelect={focus} />
-
-      <div className="grid gap-2 sm:flex">
-        <Button
-          size="lg"
-          icon={<MapPinned className="size-5" aria-hidden />}
-          onClick={() => setGuided(true)}
-        >
-          {t.result.addToGoogle}
-        </Button>
-        <Button
-          size="lg"
-          variant="secondary"
-          disabled={allSaved || save.isPending}
-          icon={
-            allSaved ? (
-              <BookmarkCheck className="size-5" aria-hidden />
-            ) : (
-              <Bookmark className="size-5" aria-hidden />
-            )
-          }
-          onClick={() => save.mutate(places.map((p) => toNewPlace(p, job.url)))}
-        >
-          {allSaved ? t.result.savedAll : t.result.saveAll}
-        </Button>
+    // Desktop: the list and the map side by side, like an itinerary. Phone: map on top.
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start">
+      <div className="lg:sticky lg:top-24 lg:order-2">
+        <MapView points={points} onSelect={focus} className="lg:h-[calc(100dvh-8rem)] sm:h-96" />
       </div>
+      <div className="space-y-6 lg:order-1">
+        <header className="px-1">
+          <p className="text-[15px] text-secondary">
+            {t.result.count(places.length)}
+            {city ? `, ${city.city_local || city.city}` : ""}
+          </p>
+          {result.summary && (
+            <h2 className="mt-1 text-[32px] font-semibold leading-tight">{result.summary}</h2>
+          )}
+        </header>
 
-      <Group>
-        {places.map((place, i) => {
-          const isSaved = savedKeys.has(key(place.name, place.city));
-          return (
-            <PlaceRow
-              key={`${place.name}-${i}`}
-              data={{
-                id: String(i),
-                name: place.name,
-                category: place.category,
-                place: place.venue || place.city_local || place.city,
-                why: place.why,
-                number: i + 1,
-                review: place.needs_review ? (place.review_reason ?? "check") : null,
-                webSource: place.web_source,
-              }}
-              actions={
-                <>
-                  <LinkButton
-                    href={place.maps_url}
-                    icon={<ExternalLink className="size-4" aria-hidden />}
-                  >
-                    {t.result.openInMaps}
-                  </LinkButton>
-                  <CopyNote note={placeNote(place.why, job.url)} />
-                  <Button
-                    variant="plain"
-                    disabled={isSaved}
-                    onClick={() => saveOne(place)}
-                    icon={
-                      isSaved ? (
-                        <BookmarkCheck className="size-4" aria-hidden />
-                      ) : (
-                        <Bookmark className="size-4" aria-hidden />
-                      )
-                    }
-                  >
-                    {isSaved ? t.result.saved : t.result.save}
-                  </Button>
-                </>
-              }
-            />
-          );
-        })}
-      </Group>
+        <div className="grid gap-2 sm:flex">
+          <Button
+            size="lg"
+            icon={<MapPinned className="size-5" aria-hidden />}
+            onClick={() => setGuided(true)}
+          >
+            {t.result.addToGoogle}
+          </Button>
+          <Button
+            size="lg"
+            variant="secondary"
+            done={allSaved}
+            disabled={save.isPending}
+            icon={
+              allSaved ? (
+                <BookmarkCheck className="size-5" aria-hidden />
+              ) : (
+                <Bookmark className="size-5" aria-hidden />
+              )
+            }
+            onClick={() => save.mutate(places.map((p) => toNewPlace(p, job.url)))}
+          >
+            {allSaved ? t.result.savedAll : t.result.saveAll}
+          </Button>
+        </div>
 
-      <footer className="flex flex-wrap items-center justify-between gap-3 px-1 text-[13px] text-secondary">
-        <span>
-          {result.cached
-            ? t.result.fromCache
-            : result.usage?.cost_usd
-              ? t.result.cost(`$${result.usage.cost_usd.toFixed(3)}`)
-              : null}
-        </span>
-        <span className="inline-flex items-center gap-3">
-          <Download className="size-3.5" aria-hidden />
-          {t.result.export}
-          {(["kml", "csv", "geojson"] as const).map((format) => (
-            <a
-              key={format}
-              className="font-medium text-action"
-              href={`/api/jobs/${job.id}/export?format=${format}`}
-            >
-              {format.toUpperCase()}
-            </a>
-          ))}
-        </span>
-      </footer>
+        <Group>
+          {places.map((place, i) => {
+            const isSaved = savedKeys.has(key(place.name, place.city));
+            return (
+              <PlaceRow
+                key={`${place.name}-${i}`}
+                data={{
+                  id: String(i),
+                  name: place.name,
+                  category: place.category,
+                  place: place.venue || place.city_local || place.city,
+                  why: place.why,
+                  number: i + 1,
+                  review: place.needs_review ? (place.review_reason ?? "check") : null,
+                  webSource: place.web_source,
+                }}
+                actions={
+                  <>
+                    <LinkButton
+                      href={place.maps_url}
+                      icon={<ExternalLink className="size-4" aria-hidden />}
+                    >
+                      {t.result.openInMaps}
+                    </LinkButton>
+                    <CopyNote note={placeNote(place.why, job.url)} />
+                    <Button
+                      variant="plain"
+                      done={isSaved}
+                      onClick={() => saveOne(place)}
+                      icon={
+                        isSaved ? (
+                          <BookmarkCheck className="size-4" aria-hidden />
+                        ) : (
+                          <Bookmark className="size-4" aria-hidden />
+                        )
+                      }
+                    >
+                      {isSaved ? t.result.saved : t.result.save}
+                    </Button>
+                  </>
+                }
+              />
+            );
+          })}
+        </Group>
+
+        <footer className="flex flex-wrap items-center justify-between gap-3 px-1 text-[13px] text-secondary">
+          <span>
+            {result.cached
+              ? t.result.fromCache
+              : result.usage?.cost_usd
+                ? t.result.cost(`$${result.usage.cost_usd.toFixed(3)}`)
+                : null}
+          </span>
+          <span className="inline-flex items-center gap-3">
+            <Download className="size-3.5" aria-hidden />
+            {t.result.export}
+            {(["kml", "csv", "geojson"] as const).map((format) => (
+              <a
+                key={format}
+                className="font-medium text-action"
+                href={`/api/jobs/${job.id}/export?format=${format}`}
+              >
+                {format.toUpperCase()}
+              </a>
+            ))}
+          </span>
+        </footer>
+      </div>
 
       <GuidedAdd
         open={guided}

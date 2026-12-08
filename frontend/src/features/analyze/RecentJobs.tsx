@@ -12,7 +12,7 @@ export function RecentJobs({ jobs, onOpen }: { jobs: JobSummary[]; onOpen: (id: 
   const Chevron = dir === "rtl" ? ChevronLeft : ChevronRight;
   if (jobs.length === 0) return null;
   return (
-    <Group title={t.recent.title}>
+    <Group title={t.recent.title} className="mx-auto max-w-2xl">
       {jobs.map((job) => {
         const status =
           job.status === "failed"
@@ -25,7 +25,7 @@ export function RecentJobs({ jobs, onOpen }: { jobs: JobSummary[]; onOpen: (id: 
             <button
               type="button"
               onClick={() => onOpen(job.id)}
-              className="flex w-full items-center gap-3 px-4 py-3 text-start hover:bg-fill/60"
+              className="flex w-full items-center gap-3 rounded-2xl bg-surface px-4 py-3.5 text-start ring-1 ring-hairline transition-colors hover:bg-soft"
             >
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[17px]">{job.summary || job.url}</p>

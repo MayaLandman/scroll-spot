@@ -24,10 +24,14 @@ export function Shell() {
 
   return (
     <div className="min-h-dvh pb-24 sm:pb-12">
-      <header className="sticky top-0 z-30 border-b border-hairline/60 bg-canvas/80 backdrop-blur-xl backdrop-saturate-150">
-        <div className="mx-auto flex h-12 max-w-3xl items-center justify-between px-5">
-          <NavLink to="/" className="flex items-center gap-2 text-[17px] font-semibold" dir="ltr">
-            <Logo className="size-6" />
+      <header className="sticky top-0 z-30 border-b border-hairline bg-canvas/85 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-5">
+          <NavLink
+            to="/"
+            className="flex items-center gap-2.5 font-[family-name:var(--font-display)] text-[22px] font-semibold"
+            dir="ltr"
+          >
+            <Logo className="size-9" />
             {t.brand}
           </NavLink>
           <nav className="hidden items-center gap-1 sm:flex">
@@ -38,8 +42,10 @@ export function Shell() {
                 end={tab.end}
                 className={({ isActive }) =>
                   clsx(
-                    "rounded-full px-3 py-1 text-[15px]",
-                    isActive ? "bg-surface font-medium text-ink" : "text-secondary hover:text-ink",
+                    "relative px-3 py-2 text-[16px] font-semibold transition-colors",
+                    isActive
+                      ? "text-ink after:absolute after:inset-x-3 after:-bottom-[13px] after:h-[3px] after:rounded-full after:bg-accent"
+                      : "text-secondary hover:text-ink",
                   )
                 }
               >
@@ -48,7 +54,11 @@ export function Shell() {
             ))}
           </nav>
           <div className="flex items-center gap-3">
-            <button type="button" onClick={toggle} className="text-[15px] text-action">
+            <button
+              type="button"
+              onClick={toggle}
+              className="text-[15px] font-semibold text-secondary hover:text-ink"
+            >
               {t.language}
             </button>
             {me?.sign_in_enabled &&
@@ -59,13 +69,13 @@ export function Shell() {
                   aria-label={t.account.title}
                   className="rounded-full"
                 >
-                  <Avatar name={me.user.name} picture={me.user.picture} className="size-7" />
+                  <Avatar name={me.user.name} picture={me.user.picture} className="size-9" />
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={() => setAccount(true)}
-                  className="h-7 rounded-full bg-action px-3 text-[13px] font-semibold text-action-ink"
+                  className="h-9 rounded-full bg-accent px-4 text-[15px] font-semibold text-accent-ink"
                 >
                   {t.account.signIn}
                 </button>
@@ -82,12 +92,12 @@ export function Shell() {
         )}
       </header>
 
-      <main className="mx-auto max-w-3xl px-5">
+      <main className="mx-auto max-w-6xl px-5">
         <Outlet />
       </main>
       <AccountSheet open={account} onClose={() => setAccount(false)} />
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline/60 bg-canvas/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl backdrop-saturate-150 sm:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-canvas/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:hidden">
         <div className="grid grid-cols-2">
           {tabs.map(({ to, label, icon: Icon, end, badge }) => (
             <NavLink
@@ -96,15 +106,15 @@ export function Shell() {
               end={end}
               className={({ isActive }) =>
                 clsx(
-                  "flex flex-col items-center gap-0.5 pb-1.5 pt-2 text-[11px] font-medium",
-                  isActive ? "text-action" : "text-secondary",
+                  "flex flex-col items-center gap-0.5 pb-1.5 pt-2 text-[12px] font-semibold",
+                  isActive ? "text-accent" : "text-tertiary",
                 )
               }
             >
               <span className="relative">
                 <Icon className="size-6" strokeWidth={1.8} aria-hidden />
                 {!!badge && (
-                  <span className="absolute -end-2.5 -top-1 min-w-4 rounded-full bg-pin px-1 text-[10px] leading-4 text-white">
+                  <span className="absolute -end-2.5 -top-1 min-w-4 rounded-full bg-accent px-1 text-[10px] leading-4 text-white">
                     {badge}
                   </span>
                 )}

@@ -3,6 +3,7 @@ import { AlertTriangle, Check, Globe, Info } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { useI18n } from "../i18n/context";
+import { categoryColor } from "../lib/categories";
 import { CategoryIcon } from "./CategoryIcon";
 
 /** Notes that need no action: the Google Maps link still finds the place. */
@@ -26,16 +27,28 @@ export function PlaceRow({ data, actions }: { data: PlaceRowData; actions?: Reac
   const { t } = useI18n();
   const category = t.categories[data.category] ?? data.category;
   return (
-    <li id={`place-${data.id}`} className="flex gap-3 px-4 py-3.5 scroll-mt-24">
+    <li
+      id={`place-${data.id}`}
+      className="flex scroll-mt-24 gap-3.5 rounded-2xl bg-surface p-4 shadow-[var(--shadow-card)] ring-1 ring-hairline"
+    >
       <div
         className={clsx(
-          "mt-0.5 grid size-9 shrink-0 place-items-center rounded-full text-[15px] font-semibold",
-          data.number !== undefined
-            ? data.review && !INFO_REASONS.has(data.review)
+          "mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl text-[16px] font-semibold",
+          data.done && "bg-success text-white",
+          !data.done &&
+            data.number !== undefined &&
+            (data.review && !INFO_REASONS.has(data.review)
               ? "bg-warning text-white"
-              : "bg-pin text-white"
-            : "bg-fill text-secondary",
+              : "bg-accent text-white"),
         )}
+        style={
+          !data.done && data.number === undefined
+            ? {
+                backgroundColor: `${categoryColor(data.category)}1f`,
+                color: categoryColor(data.category),
+              }
+            : undefined
+        }
         aria-hidden
       >
         {data.done ? (
@@ -48,14 +61,19 @@ export function PlaceRow({ data, actions }: { data: PlaceRowData; actions?: Reac
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline gap-x-2">
-          <h3 className="text-[17px] font-semibold leading-snug">{data.name}</h3>
-          <span className="text-[15px] text-secondary">
-            {[data.hideCategory ? null : category, data.place].filter(Boolean).join(", ")}
-          </span>
+          <h3 className="text-[18px] font-semibold leading-snug">{data.name}</h3>
+          <span className="text-[15px] text-secondary">{data.place}</span>
         </div>
-        {data.why && (
-          <p className="mt-0.5 text-[15px] leading-relaxed text-secondary">{data.why}</p>
+        {!data.hideCategory && (
+          <p
+            className="mt-1 inline-flex items-center gap-1.5 text-[13px] font-semibold"
+            style={{ color: categoryColor(data.category) }}
+          >
+            <CategoryIcon category={data.category} className="size-3.5" />
+            {category}
+          </p>
         )}
+        {data.why && <p className="mt-1 text-[15px] leading-relaxed text-secondary">{data.why}</p>}
         {data.webSource && (
           <a
             href={data.webSource}

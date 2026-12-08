@@ -1,5 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#ffffff"/>
-  <path d="M256 448s152-132 152-248a152 152 0 0 0-304 0c0 116 152 248 152 248z" fill="#ff3b30"/>
-  <path d="M222 134v122l100-61z" fill="#ffffff"/>
+  <rect width="512" height="512" rx="114" fill="#FFF1F5"/>
+  <g fill="none" stroke="#1B1A2E" stroke-width="15" stroke-linecap="round" stroke-linejoin="round">
+    <!-- phone, slightly tilted -->
+    <g transform="rotate(-9 236 260)">
+      <rect x="132" y="80" width="208" height="356" rx="46"/>
+      <path d="M208 108h56"/>
+      <!-- feed cards scrolling by -->
+      <path d="M170 310h132M170 344h96" opacity=".35"/>
+      <path d="M170 388h120" opacity=".2"/>
+    </g>
+    <!-- finger scrolling -->
+    <path d="M306 486V356a24 24 0 0 1 48 0v76" fill="#FFF1F5"/>
+    <path d="M354 418v-12a22 22 0 0 1 44 0v20a22 22 0 0 1 40 6v54" />
+    <path d="M306 430c-14-10-40-12-50 6-8 14 4 28 16 40l14 12"/>
+    <!-- scroll motion -->
+    <path d="M414 336v-92M392 266l22-22 22 22" stroke-width="13" opacity=".5"/>
+  </g>
+  <!-- the place that pops out of the feed -->
+  <g transform="rotate(-9 236 260)">
+    <path d="M236 262s58-52 58-100a58 58 0 0 0-116 0c0 48 58 100 58 100z" fill="#E6396A" stroke="#1B1A2E" stroke-width="15" stroke-linejoin="round"/>
+    <circle cx="236" cy="162" r="20" fill="#FFF1F5"/>
+  </g>
 </svg>

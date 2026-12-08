@@ -26,7 +26,7 @@ function pinElement(point: MapPoint, index: number): HTMLElement {
   pin.innerHTML = `
     <svg width="30" height="38" viewBox="0 0 30 38" aria-hidden="true">
       <path d="M15 37s13-12.2 13-22A13 13 0 0 0 2 15c0 9.8 13 22 13 22z"
-        fill="${point.flagged ? "var(--warning)" : "var(--pin)"}" stroke="white" stroke-width="2"/>
+        fill="${point.flagged ? "var(--warning)" : "var(--accent)"}" stroke="white" stroke-width="2"/>
       <text x="15" y="19.5" text-anchor="middle" font-size="12" font-weight="700"
         font-family="-apple-system, system-ui, sans-serif" fill="white">${point.label}</text>
     </svg>`;
@@ -86,7 +86,10 @@ export function MapView({
   return (
     <div
       ref={container}
-      className={clsx("h-72 w-full overflow-hidden rounded-2xl bg-fill sm:h-96", className)}
+      className={clsx(
+        "h-72 w-full overflow-hidden rounded-3xl bg-fill ring-1 ring-hairline",
+        className,
+      )}
     />
   );
 }
