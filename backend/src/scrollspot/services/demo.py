@@ -87,6 +87,18 @@ ROME = [
 ]
 
 
+# The same reasons in English, so the demo follows the app's language like a real run.
+WHY_EN = {
+    "Roscioli Salumeria con Cucina": "The most talked-about carbonara in Rome; book ahead.",
+    "Pizzarium Bonci": "Pizza al taglio with toppings that change daily, near the Vatican.",
+    "Giolitti": "A gelateria since 1900: try pistachio with cream on top.",
+    "Antico Forno Roscioli": "Hot pizza bianca and pastries for breakfast.",
+    "Sant'Eustachio Il Caffè": "Espresso with a thick crema; stand at the bar like the Romans.",
+    "Terrazza del Pincio": "Sunset view over Piazza del Popolo.",
+    "Da Enzo al 29": "A small trattoria in Trastevere; the line starts before opening.",
+}
+
+
 class DemoPipeline:
     def __init__(self, language: str = "he", delay: float = 1.2) -> None:
         self.language = language
@@ -105,7 +117,7 @@ class DemoPipeline:
                 city_local="רומא" if self.language == "he" else "Rome",
                 country="Italy",
                 country_code="IT",
-                why=why,
+                why=why if self.language == "he" else WHY_EN.get(name, why),
                 evidence=["on_screen_text", "speech"],
                 confidence=0.92,
                 timestamp=float(i * 4),
@@ -126,7 +138,9 @@ class DemoPipeline:
         ]
         return ExtractionResult(
             post=Post(url=url, platform=Platform.TIKTOK, id="demo", uploader="romefood"),
-            summary="7 מקומות שחייבים לאכול בהם ברומא",
+            summary="7 מקומות שחייבים לאכול בהם ברומא"
+            if self.language == "he"
+            else "7 places you have to eat at in Rome",
             places=places,
             usage=LLMUsage(backend="demo", calls=1, input_tokens=0, output_tokens=0, cost_usd=0.0),
         )

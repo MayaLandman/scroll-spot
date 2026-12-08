@@ -91,6 +91,7 @@ const he = {
     other: "עוד מקומות",
   } as Record<string, string>,
   place: { from: "מתוך:" },
+  map: { navigate: "ניווט", open: "גוגל מפות", myLocation: "המיקום שלי", you: "את/ה כאן" },
   lists: {
     title: "הרשימות שלי",
     count: (n: number) => (n === 1 ? "מקום שמור אחד" : `${n} מקומות שמורים`),
@@ -238,6 +239,12 @@ const en: Strings = {
     other: "More places",
   },
   place: { from: "From:" },
+  map: {
+    navigate: "Directions",
+    open: "Google Maps",
+    myLocation: "My location",
+    you: "You are here",
+  },
   lists: {
     title: "My lists",
     count: (n) => (n === 1 ? "1 saved place" : `${n} saved places`),

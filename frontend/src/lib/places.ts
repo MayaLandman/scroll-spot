@@ -14,11 +14,13 @@ export interface CityGroup {
 }
 
 /** Saved places grouped by city, biggest city first, places newest first. */
-export function groupByCity(places: SavedPlace[], unknown: string): CityGroup[] {
+export function groupByCity(places: SavedPlace[], unknown: string, lang = "he"): CityGroup[] {
   const groups = new Map<string, CityGroup>();
   for (const place of places) {
-    const city = place.city_local || place.city || unknown;
-    const key = `${place.country_code ?? ""}|${city}`;
+    // Group by the English name when there is one, so a city saved from a Hebrew search
+    // and from an English one lands in the same list.
+    const city = cityName(place, lang) || unknown;
+    const key = `${place.country_code ?? ""}|${(place.city || city).toLowerCase()}`;
     const group = groups.get(key) ?? {
       key,
       city,
@@ -65,6 +67,11 @@ export interface MapPoint {
   lon: number;
   /** Its category, shown on the pin as an emoji. */
   category?: string | null;
+  /** What the popup shows when the pin is tapped. */
+  city?: string | null;
+  why?: string | null;
+  mapsUrl?: string | null;
+  videos?: string[];
   flagged?: boolean;
   approximate?: boolean;
 }
@@ -86,4 +93,20 @@ export function groupByCategory<T extends { category: string }>(places: T[]): Ca
     category,
     places: places.filter((p) => p.category === category),
   }));
+}
+
+/** Google Maps directions to a spot, from wherever the user is (Maps asks or knows). */
+export function directionsUrl(lat: number, lon: number): string {
+  return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`;
+}
+
+/** A place's city in the app's language: the local name the analysis gave in Hebrew, the
+ * English name otherwise. */
+export function cityName(
+  place: { city?: string | null; city_local?: string | null },
+  lang: string,
+): string | null {
+  return lang === "he"
+    ? place.city_local || place.city || null
+    : place.city || place.city_local || null;
 }

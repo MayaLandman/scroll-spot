@@ -27,7 +27,11 @@ export function Shell() {
   return (
     <div className="min-h-dvh pb-24 sm:pb-12">
       <header className="sticky top-0 z-30 border-b border-hairline bg-canvas/85 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-5">
+        {/* One fixed layout in both languages, so switching language doesn't move the bar. */}
+        <div
+          dir="rtl"
+          className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-5"
+        >
           <NavLink
             to="/"
             className="flex items-center gap-2.5 font-[family-name:var(--font-display)] text-[22px] font-semibold"
@@ -102,7 +106,7 @@ export function Shell() {
       <AccountSheet open={account} onClose={() => setAccount(false)} />
 
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-canvas/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:hidden">
-        <div className="grid grid-cols-2">
+        <div dir="rtl" className="grid grid-cols-2">
           {tabs.map(({ to, label, icon: Icon, end, badge }) => (
             <NavLink
               key={to}

@@ -1,6 +1,8 @@
 import { AlertCircle, UserRound } from "lucide-react";
 import { useSearchParams } from "react-router";
 
+import { useEffect, useRef } from "react";
+
 import { useAnalyze, useJob, useMe, useRecentJobs } from "../../api/hooks";
 import { Button } from "../../components/Button";
 import { useI18n } from "../../i18n/context";
@@ -29,6 +31,25 @@ export function AnalyzePage() {
     analyze.mutate({ urls, language: lang }, { onSuccess: (jobs) => open(jobs[0]?.id ?? null) });
 
   const current = job.data;
+
+  // Everything follows the app's language, results included: switching language (or
+  // opening an older search in the other one) runs the same link again in the language
+  // the app is in now. The server caches by language, so switching back is instant.
+  const translating = useRef<string | null>(null);
+  useEffect(() => {
+    if (!current || current.status !== "done" || current.options.language === lang) return;
+    const ask = `${current.id}:${lang}`;
+    if (translating.current === ask) return;
+    translating.current = ask;
+    analyze.mutate(
+      { urls: [current.url], language: lang },
+      {
+        onSuccess: (jobs) => {
+          if (jobs[0]) setParams({ job: jobs[0].id }, { replace: true });
+        },
+      },
+    );
+  }, [current, lang, analyze, setParams]);
   return (
     <div className="space-y-12 pb-10">
       {!jobId && (

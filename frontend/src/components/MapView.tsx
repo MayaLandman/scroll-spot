@@ -1,45 +1,136 @@
 import { clsx } from "clsx";
+import { LocateFixed } from "lucide-react";
 import * as maplibregl from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { categoryEmoji } from "../lib/categories";
-import type { MapPoint } from "../lib/places";
+import { useI18n, type I18n } from "../i18n/context";
+import { categoryColor, categoryEmoji } from "../lib/categories";
+import { shortLink } from "../lib/links";
+import { directionsUrl, type MapPoint } from "../lib/places";
 
 // MapLibre looks for its worker next to its own script, which the bundle moves; point it
 // at the copy Vite emits, or tiles never render.
 maplibregl.setWorkerUrl(workerUrl);
 
-// Free vector tiles, no key needed. Positron is quiet enough to let the pins lead.
-const STYLE = import.meta.env.VITE_MAP_STYLE ?? "https://tiles.openfreemap.org/styles/positron";
+// Free vector tiles, no key needed. Liberty has the colours people know from Google Maps:
+// green parks, blue water, warm main roads.
+const STYLE = import.meta.env.VITE_MAP_STYLE ?? "https://tiles.openfreemap.org/styles/liberty";
+
+// Within this distance of the nearest place, the user is on the trip: show them in the view.
+const NEARBY_KM = 25;
 
 function pinElement(point: MapPoint, index: number): HTMLElement {
   // MapLibre positions the outer element with a transform, so the drop animation runs on
   // an inner element instead of fighting it.
-  const outer = document.createElement("div");
-  outer.setAttribute("role", "img");
+  const outer = document.createElement("button");
+  outer.type = "button";
+  outer.className = "pin-button";
   outer.setAttribute("aria-label", point.name);
-  outer.style.cursor = "pointer";
+  // Like a saved place in Google Maps: the category's emoji in a white circle, and the
+  // place's name beside it on the map.
   const pin = document.createElement("div");
   pin.className = point.flagged ? "pin pin-flagged" : "pin";
   pin.style.animationDelay = `${index * 90}ms`;
-  if (point.approximate) pin.style.opacity = "0.55";
-  // A white bubble with the category's emoji, a tail pointing at the spot, and the
-  // place's number (the same as on its card) in a small badge.
-  const bubble = document.createElement("span");
-  bubble.className = "pin-bubble";
-  bubble.textContent = categoryEmoji(point.category ?? "other");
-  const badge = document.createElement("span");
-  badge.className = "pin-badge";
-  badge.textContent = point.label;
-  const tail = document.createElement("span");
-  tail.className = "pin-tail";
-  pin.append(bubble, tail, badge);
+  if (point.approximate) pin.style.opacity = "0.6";
+  const dot = document.createElement("span");
+  dot.className = "pin-dot";
+  dot.textContent = categoryEmoji(point.category ?? "other");
+  const name = document.createElement("span");
+  name.className = "pin-name";
+  name.textContent = point.name;
+  pin.append(dot, name);
   outer.appendChild(pin);
   return outer;
 }
 
-/** A rounded map with numbered pins that drop in order. Renders nothing without points. */
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className: string,
+  text?: string,
+): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+
+/** What the app saved about a place, with directions and Google Maps. Built from text
+ * nodes only, so nothing a video said can inject markup. */
+function popupContent(point: MapPoint, { t, dir }: Pick<I18n, "t" | "dir">): HTMLElement {
+  const root = el("div", "map-popup");
+  root.dir = dir;
+  const category = point.category ?? "other";
+  const meta = el("p", "map-popup-meta");
+  const label = el(
+    "span",
+    "map-popup-category",
+    `${categoryEmoji(category)} ${t.categories[category] ?? category}`,
+  );
+  label.style.color = categoryColor(category);
+  meta.append(label);
+  if (point.city) meta.append(el("span", "", ` · ${point.city}`));
+  root.append(meta, el("p", "map-popup-name", point.name));
+  if (point.why) root.append(el("p", "map-popup-why", point.why));
+  if (point.videos?.length) {
+    const from = el("p", "map-popup-from", `${t.place.from} `);
+    point.videos.forEach((url) => {
+      const link = el("a", "", shortLink(url));
+      link.href = url;
+      link.target = "_blank";
+      link.rel = "noreferrer";
+      link.dir = "ltr";
+      from.append(link, " ");
+    });
+    root.append(from);
+  }
+  const actions = el("div", "map-popup-actions");
+  const go = el("a", "map-popup-go", t.map.navigate);
+  go.href = directionsUrl(point.lat, point.lon);
+  go.target = "_blank";
+  go.rel = "noreferrer";
+  actions.append(go);
+  if (point.mapsUrl) {
+    const open = el("a", "map-popup-open", t.map.open);
+    open.href = point.mapsUrl;
+    open.target = "_blank";
+    open.rel = "noreferrer";
+    actions.append(open);
+  }
+  root.append(actions);
+  return root;
+}
+
+type Box = { left: number; right: number; top: number; bottom: number };
+const overlaps = (a: Box, b: Box) =>
+  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+/** Show a pin's name only where it doesn't cover another pin or name; earlier pins win. */
+function hideCollidingNames(pins: HTMLElement[]) {
+  const taken: Box[] = pins.map((pin) => pin.querySelector(".pin-dot")!.getBoundingClientRect());
+  for (const pin of pins) {
+    const name = pin.querySelector<HTMLElement>(".pin-name");
+    if (!name) continue;
+    name.style.visibility = "visible";
+    const box = name.getBoundingClientRect();
+    const clash = taken.some((other) => overlaps(box, other));
+    name.style.visibility = clash ? "hidden" : "visible";
+    if (!clash) taken.push(box);
+  }
+}
+
+function km(a: [number, number], b: [number, number]): number {
+  const rad = Math.PI / 180;
+  const dLat = (b[1] - a[1]) * rad;
+  const dLon = (b[0] - a[0]) * rad;
+  const h =
+    Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * rad) * Math.cos(b[1] * rad) * Math.sin(dLon / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+}
+
+/** A rounded map with emoji pins, named like in Google Maps, that drop in order. Tapping a pin opens what was saved
+ * about the place; the user's own position shows as a blue dot. Renders nothing without
+ * points. */
 export function MapView({
   points,
   className,
@@ -49,8 +140,11 @@ export function MapView({
   className?: string;
   onSelect?: (id: string) => void;
 }) {
+  const { t, dir } = useI18n();
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
+  const me = useRef<maplibregl.Marker | null>(null);
+  const [position, setPosition] = useState<[number, number] | null>(null);
 
   useEffect(() => {
     if (!container.current || points.length === 0) return;
@@ -66,35 +160,103 @@ export function MapView({
     return () => {
       instance.remove();
       map.current = null;
+      me.current = null;
     };
     // The map is created once per set of points; markers are handled below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [points.length === 0]);
 
+  // Where the user is, kept up to date while the map is open. The browser asks once.
+  useEffect(() => {
+    if (points.length === 0 || !("geolocation" in navigator)) return;
+    const watch = navigator.geolocation.watchPosition(
+      (pos) => setPosition([pos.coords.longitude, pos.coords.latitude]),
+      () => setPosition(null),
+      { enableHighAccuracy: true, maximumAge: 30_000 },
+    );
+    return () => navigator.geolocation.clearWatch(watch);
+  }, [points.length]);
+
+  useEffect(() => {
+    const instance = map.current;
+    if (!instance || !position) return;
+    if (!me.current) {
+      const dot = el("div", "me-dot");
+      dot.setAttribute("role", "img");
+      dot.setAttribute("aria-label", t.map.you);
+      me.current = new maplibregl.Marker({ element: dot }).setLngLat(position).addTo(instance);
+    } else {
+      me.current.setLngLat(position);
+    }
+  }, [position, t.map.you]);
+
   useEffect(() => {
     const instance = map.current;
     if (!instance || points.length === 0) return;
+    const wide = window.matchMedia("(min-width: 1024px)");
     const markers = points.map((point, i) => {
-      const el = pinElement(point, i);
-      el.addEventListener("click", () => onSelect?.(point.id));
-      return new maplibregl.Marker({ element: el, anchor: "bottom" })
+      const popup = new maplibregl.Popup({
+        offset: 20,
+        maxWidth: "270px",
+        className: "map-popup-frame",
+        focusAfterOpen: false,
+      }).setDOMContent(popupContent(point, { t, dir }));
+      const element = pinElement(point, i);
+      // On a wide screen the list sits beside the map, so also bring the card into view.
+      element.addEventListener("click", () => wide.matches && onSelect?.(point.id));
+      // The circle's centre sits on the spot; the name hangs off to the side.
+      return new maplibregl.Marker({ element, anchor: "left", offset: [-17, 0] })
         .setLngLat([point.lon, point.lat])
+        .setPopup(popup)
         .addTo(instance);
     });
     const bounds = new maplibregl.LngLatBounds();
     points.forEach((p) => bounds.extend([p.lon, p.lat]));
-    instance.fitBounds(bounds, { padding: 56, maxZoom: 15, duration: 0 });
-    return () => markers.forEach((m) => m.remove());
-  }, [points, onSelect]);
+    instance.fitBounds(bounds, { padding: 64, maxZoom: 15, duration: 0 });
+    // Like Google Maps, a name that would run into another is hidden until you zoom in.
+    const declutter = () => hideCollidingNames(markers.map((m) => m.getElement()));
+    declutter();
+    instance.on("moveend", declutter);
+    return () => {
+      instance.off("moveend", declutter);
+      markers.forEach((m) => m.remove());
+    };
+  }, [points, onSelect, t, dir]);
+
+  // On the trip (the user is near the places): widen the view once to include them.
+  const framed = useRef(false);
+  useEffect(() => {
+    const instance = map.current;
+    if (!instance || !position || framed.current) return;
+    framed.current = true;
+    const nearest = Math.min(...points.map((p) => km(position, [p.lon, p.lat])));
+    if (nearest > NEARBY_KM) return;
+    const bounds = new maplibregl.LngLatBounds();
+    points.forEach((p) => bounds.extend([p.lon, p.lat]));
+    bounds.extend(position);
+    instance.fitBounds(bounds, { padding: 64, maxZoom: 15, duration: 600 });
+  }, [position, points]);
 
   if (points.length === 0) return null;
   return (
     <div
-      ref={container}
       className={clsx(
-        "h-72 w-full overflow-hidden rounded-3xl bg-fill ring-1 ring-hairline",
+        "relative h-[26rem] w-full overflow-hidden rounded-3xl bg-fill ring-1 ring-hairline",
         className,
       )}
-    />
+    >
+      <div ref={container} className="h-full w-full" />
+      {position && (
+        <button
+          type="button"
+          onClick={() => map.current?.flyTo({ center: position, zoom: 15 })}
+          className="absolute bottom-3 left-3 grid size-11 place-items-center rounded-full bg-surface text-[#2f7cf6] shadow-[var(--shadow-card)] ring-1 ring-hairline"
+          aria-label={t.map.myLocation}
+          title={t.map.myLocation}
+        >
+          <LocateFixed className="size-5" aria-hidden />
+        </button>
+      )}
+    </div>
   );
 }

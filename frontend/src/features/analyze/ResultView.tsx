@@ -9,13 +9,13 @@ import { Group } from "../../components/Group";
 import { MapView } from "../../components/MapView";
 import { PlaceRow } from "../../components/PlaceRow";
 import { useI18n } from "../../i18n/context";
-import { placeNote, toNewPlace, type MapPoint } from "../../lib/places";
+import { cityName, placeNote, toNewPlace, type MapPoint } from "../../lib/places";
 import { GuidedAdd, type GuidedItem } from "../guided/GuidedAdd";
 
 const key = (name: string, city?: string | null) => `${name}|${city ?? ""}`.toLowerCase();
 
 export function ResultView({ job }: { job: Job }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const result = job.result!;
   const places = result.places;
   const saved = usePlaces();
@@ -42,13 +42,17 @@ export function ResultView({ job }: { job: Job }) {
                 lat: p.geo.lat,
                 lon: p.geo.lon,
                 category: p.category,
+                city: cityName(p, lang),
+                why: p.why,
+                mapsUrl: p.maps_url,
+                videos: [job.url],
                 flagged: p.needs_review && p.review_reason !== "approximate",
                 approximate: p.geo.approximate,
               },
             ]
           : [],
       ),
-    [places],
+    [places, job.url, lang],
   );
   const focus = useCallback((id: string) => {
     document.getElementById(`place-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -58,9 +62,7 @@ export function ResultView({ job }: { job: Job }) {
   const guidedItems: GuidedItem[] = places.map((p, i) => ({
     key: String(i),
     name: p.name,
-    place: [t.categories[p.category] ?? p.category, p.city_local || p.city]
-      .filter(Boolean)
-      .join(", "),
+    place: [t.categories[p.category] ?? p.category, cityName(p, lang)].filter(Boolean).join(", "),
     why: p.why,
     mapsUrl: p.maps_url,
     note: placeNote(p.why, job.url),
@@ -80,7 +82,7 @@ export function ResultView({ job }: { job: Job }) {
         <header className="px-1">
           <p className="text-[15px] text-secondary">
             {t.result.count(places.length)}
-            {city ? `, ${city.city_local || city.city}` : ""}
+            {city ? `, ${cityName(city, lang)}` : ""}
           </p>
           {result.summary && (
             <h2 className="mt-1 text-[32px] font-semibold leading-tight">{result.summary}</h2>
@@ -123,9 +125,8 @@ export function ResultView({ job }: { job: Job }) {
                   id: String(i),
                   name: place.name,
                   category: place.category,
-                  place: place.venue || place.city_local || place.city,
+                  place: place.venue || cityName(place, lang),
                   why: place.why,
-                  number: i + 1,
                   review: place.needs_review ? (place.review_reason ?? "check") : null,
                   webSource: place.web_source,
                   videos: [job.url],

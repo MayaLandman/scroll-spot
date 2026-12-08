@@ -15,6 +15,7 @@ import { PlaceRow } from "../../components/PlaceRow";
 import { useI18n } from "../../i18n/context";
 import {
   categoriesOf,
+  cityName,
   flag,
   groupByCategory,
   groupByCity,
@@ -25,13 +26,13 @@ import { SignInPanel } from "../account/AccountSheet";
 import { GuidedAdd } from "../guided/GuidedAdd";
 
 export function ListsPage() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const places = usePlaces();
   const guest = useMe().data?.guest ?? false;
   const [category, setCategory] = useState<string | null>(null);
   const all = useMemo(() => places.data ?? [], [places.data]);
   const visible = category ? all.filter((p) => p.category === category) : all;
-  const groups = useMemo(() => groupByCity(visible, t.lists.unknownCity), [visible, t]);
+  const groups = useMemo(() => groupByCity(visible, t.lists.unknownCity, lang), [visible, t, lang]);
   const categories = useMemo(() => categoriesOf(all), [all]);
 
   if (places.isLoading) return null;
@@ -92,7 +93,7 @@ export function ListsPage() {
 }
 
 function CitySection({ group }: { group: CityGroup }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const update = useUpdatePlace();
   const [showMap, setShowMap] = useState(false);
   const [guided, setGuided] = useState(false);
@@ -110,6 +111,10 @@ function CitySection({ group }: { group: CityGroup }) {
             lat: p.lat,
             lon: p.lon,
             category: p.category,
+            city: cityName(p, lang),
+            why: p.why,
+            mapsUrl: p.maps_url,
+            videos: p.sources,
           },
         ]
       : [],
