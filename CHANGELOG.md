@@ -5,6 +5,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- Accounts: Sign in with Google (identity only), history and lists per user on every device, guests that become accounts without losing anything, and the install's earlier single-user data going to its first account. Jobs and places are isolated per user.
 - Web research for places the map can't pin: Claude searches the web, confirms the place matches the video, and returns its official name and street address, which is then put on the map. The page that confirmed it is shown next to the place.
 - When a place isn't found, its pin falls back to the landmark the video named, marked as approximate.
 - Research handles events and pop-ups by pinning the venue where they take place, searches name variations, and pins by address, then venue, then coordinates read from a page, refusing anything outside the video's area. Research outcomes are logged.

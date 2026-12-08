@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router";
 
 import type { SavedPlace } from "../../api/client";
-import { useDeletePlace, usePlaces, useUpdatePlace } from "../../api/hooks";
+import { useDeletePlace, useMe, usePlaces, useUpdatePlace } from "../../api/hooks";
 import { Button, LinkButton } from "../../components/Button";
 import { CategoryIcon } from "../../components/CategoryIcon";
 import { CopyNote } from "../../components/CopyNote";
@@ -20,11 +20,13 @@ import {
   placeNote,
   type CityGroup,
 } from "../../lib/places";
+import { SignInPanel } from "../account/AccountSheet";
 import { GuidedAdd } from "../guided/GuidedAdd";
 
 export function ListsPage() {
   const { t } = useI18n();
   const places = usePlaces();
+  const guest = useMe().data?.guest ?? false;
   const [category, setCategory] = useState<string | null>(null);
   const all = useMemo(() => places.data ?? [], [places.data]);
   const visible = category ? all.filter((p) => p.category === category) : all;
@@ -74,6 +76,11 @@ export function ListsPage() {
           </div>
         )}
       </header>
+      {guest && (
+        <div className="rounded-2xl bg-surface p-5">
+          <SignInPanel onSignedIn={() => undefined} message={t.account.guestPrompt} />
+        </div>
+      )}
       {groups.map((group) => (
         <CitySection key={group.key} group={group} />
       ))}

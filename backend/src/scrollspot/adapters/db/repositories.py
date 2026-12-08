@@ -5,13 +5,14 @@ from __future__ import annotations
 import time
 from datetime import UTC, datetime
 
-from sqlalchemy import CursorResult, Engine, delete, select, update
+from sqlalchemy import CursorResult, Engine, delete, func, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
-from scrollspot.adapters.db.tables import JobRow, PlaceRow, ResultRow
+from scrollspot.adapters.db.tables import JobRow, PlaceRow, ResultRow, UserRow
 from scrollspot.domain.jobs import Job, JobOptions, JobStatus, JobSummary
 from scrollspot.domain.library import NewPlace, SavedPlace, place_id
 from scrollspot.domain.models import ExtractionResult
+from scrollspot.domain.users import Identity, User
 
 
 def _now() -> datetime:
@@ -134,6 +135,14 @@ class SqlJobRepository(_Repo):
             )
             return result.rowcount or 0
 
+    def transfer(self, from_owner: str, to_owner: str) -> int:
+        """Hand a guest's history to the account they just signed in to."""
+        with self.session() as s, s.begin():
+            result: CursorResult = s.execute(  # type: ignore[assignment]
+                update(JobRow).where(JobRow.owner == from_owner).values(owner=to_owner)
+            )
+            return result.rowcount or 0
+
 
 class SqlPlaceRepository(_Repo):
     def get(self, place_id: str, owner: str = "local") -> SavedPlace | None:
@@ -184,6 +193,67 @@ class SqlPlaceRepository(_Repo):
                 delete(PlaceRow).where(PlaceRow.owner == owner, PlaceRow.id == place_id)
             )
             return bool(result.rowcount)
+
+    def transfer(self, from_owner: str, to_owner: str) -> int:
+        """Move a guest's saved places into an account, merging places saved in both."""
+        moved = 0
+        with self.session() as s, s.begin():
+            rows = s.execute(select(PlaceRow).where(PlaceRow.owner == from_owner)).scalars().all()
+            for row in rows:
+                theirs = SavedPlace.model_validate(row.data)
+                existing = s.get(PlaceRow, (to_owner, row.id), with_for_update=True)
+                if existing is None:
+                    s.add(PlaceRow(owner=to_owner, id=row.id, saved_at=row.saved_at, data=row.data))
+                else:
+                    mine = SavedPlace.model_validate(existing.data)
+                    merged = mine.model_copy(
+                        update={
+                            "sources": list(dict.fromkeys(mine.sources + theirs.sources)),
+                            "in_google": mine.in_google or theirs.in_google,
+                            "why": mine.why or theirs.why,
+                        }
+                    )
+                    existing.data = merged.model_dump(mode="json")
+                s.delete(row)
+                moved += 1
+        return moved
+
+
+class SqlUserRepository(_Repo):
+    def upsert(self, identity: Identity) -> tuple[User, bool]:
+        """Create the user on first sign-in, refresh name and picture after. Returns
+        (user, created)."""
+        now = _now()
+        with self.session() as s, s.begin():
+            row = s.get(UserRow, identity.user_id, with_for_update=True)
+            created = row is None
+            if row is None:
+                row = UserRow(id=identity.user_id, created_at=now, last_seen_at=now)
+                s.add(row)
+            row.email = identity.email
+            row.name = identity.name
+            row.picture = identity.picture
+            row.last_seen_at = now
+            return self._model(row), created
+
+    def get(self, user_id: str) -> User | None:
+        with self.session() as s:
+            row = s.get(UserRow, user_id)
+            return self._model(row) if row else None
+
+    def count(self) -> int:
+        with self.session() as s:
+            return s.execute(select(func.count()).select_from(UserRow)).scalar_one()
+
+    @staticmethod
+    def _model(row: UserRow) -> User:
+        return User(
+            id=row.id,
+            email=row.email,
+            name=row.name,
+            picture=row.picture,
+            created_at=_aware(row.created_at),
+        )
 
 
 class SqlResultCache(_Repo):

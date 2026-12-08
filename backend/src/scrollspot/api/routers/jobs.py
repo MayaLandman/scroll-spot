@@ -42,21 +42,26 @@ def list_jobs(jobs: Jobs, owner: Owner, limit: int = Query(20, ge=1, le=100)) ->
     return jobs.recent(limit, owner=owner)
 
 
-@router.get("/{job_id}", summary="Status, current stage and result")
-def get_job(job_id: str, jobs: Jobs) -> Job:
+def _own_job(jobs: Jobs, job_id: str, owner: str) -> Job:
     job = jobs.get(job_id)
-    if not job:
+    if not job or job.owner != owner:
         raise HTTPException(404, "job not found")
     return job
 
 
+@router.get("/{job_id}", summary="Status, current stage and result")
+def get_job(job_id: str, jobs: Jobs, owner: Owner) -> Job:
+    return _own_job(jobs, job_id, owner)
+
+
 @router.get("/{job_id}/export", summary="Download the places as a file")
 def export_job(
-    job_id: str, jobs: Jobs, format: Literal["csv", "kml", "geojson", "json"] = Query("csv")
+    job_id: str,
+    jobs: Jobs,
+    owner: Owner,
+    format: Literal["csv", "kml", "geojson", "json"] = Query("csv"),
 ) -> PlainTextResponse:
-    job = jobs.get(job_id)
-    if not job:
-        raise HTTPException(404, "job not found")
+    job = _own_job(jobs, job_id, owner)
     if not job.result:
         raise HTTPException(409, f"job is {job.status}")
     return PlainTextResponse(

@@ -48,6 +48,82 @@
         }
       }
     },
+    "/api/auth/me": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Who is signed in, and whether sign-in is available",
+        "operationId": "me_api_auth_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/google": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Sign in with a Google ID token",
+        "operationId": "google_api_auth_google_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleSignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedIn"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Sign out of this browser",
+        "operationId": "logout_api_auth_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
     "/api/jobs": {
       "post": {
         "tags": [
@@ -682,6 +758,19 @@
         ],
         "title": "GeoMatch"
       },
+      "GoogleSignIn": {
+        "properties": {
+          "credential": {
+            "type": "string",
+            "title": "Credential"
+          }
+        },
+        "type": "object",
+        "required": [
+          "credential"
+        ],
+        "title": "GoogleSignIn"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1017,6 +1106,47 @@
           "cost_usd"
         ],
         "title": "LLMUsage"
+      },
+      "Me": {
+        "properties": {
+          "user": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/User"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sign_in_enabled": {
+            "type": "boolean",
+            "title": "Sign In Enabled"
+          },
+          "google_client_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Client Id"
+          },
+          "guest": {
+            "type": "boolean",
+            "title": "Guest"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user",
+          "sign_in_enabled",
+          "google_client_id",
+          "guest"
+        ],
+        "title": "Me"
       },
       "NewPlace": {
         "properties": {
@@ -1657,6 +1787,33 @@
         ],
         "title": "SavedPlace"
       },
+      "SignedIn": {
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/User"
+          },
+          "created": {
+            "type": "boolean",
+            "title": "Created"
+          },
+          "moved_jobs": {
+            "type": "integer",
+            "title": "Moved Jobs"
+          },
+          "moved_places": {
+            "type": "integer",
+            "title": "Moved Places"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user",
+          "created",
+          "moved_jobs",
+          "moved_places"
+        ],
+        "title": "SignedIn"
+      },
       "StageTiming": {
         "properties": {
           "stage": {
@@ -1725,6 +1882,61 @@
           "text"
         ],
         "title": "TranscriptSegment"
+      },
+      "User": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "name",
+          "picture",
+          "created_at"
+        ],
+        "title": "User"
       },
       "ValidationError": {
         "properties": {

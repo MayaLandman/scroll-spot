@@ -41,10 +41,10 @@ def make_app(settings: Settings, tmp_path: Path):
 
     apps = []
 
-    def _make(pipelines=None, *, database_url: str | None = None, **overrides):
+    def _make(pipelines=None, *, database_url: str | None = None, verifier=None, **overrides):
         app_settings = settings.model_copy(update=overrides)
         url = database_url or f"sqlite:///{tmp_path / 'app.db'}"
-        app = create_app(app_settings, database_url=url, pipelines=pipelines)
+        app = create_app(app_settings, database_url=url, pipelines=pipelines, verifier=verifier)
         apps.append(app)
         return app
 

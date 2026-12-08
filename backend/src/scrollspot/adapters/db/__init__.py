@@ -5,6 +5,14 @@ from scrollspot.adapters.db.repositories import (
     SqlJobRepository,
     SqlPlaceRepository,
     SqlResultCache,
+    SqlUserRepository,
 )
 
-__all__ = ["SqlJobRepository", "SqlPlaceRepository", "SqlResultCache", "make_engine", "migrate"]
+__all__ = [
+    "SqlJobRepository",
+    "SqlPlaceRepository",
+    "SqlResultCache",
+    "SqlUserRepository",
+    "make_engine",
+    "migrate",
+]

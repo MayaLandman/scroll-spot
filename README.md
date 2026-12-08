@@ -170,6 +170,7 @@ The web app is a single-page app in Hebrew and English that installs to the home
 - **Search:** paste one or several links. Each one moves through its stages live, then opens on a map whose numbered pins drop in one by one and match the list below. Places that failed verification are marked with the reason.
 - **Add to Google Maps:** a guided sheet walks through the places one at a time: open the place, save it to a list in Google Maps, come back, next. It is the fastest honest path while Google Maps has no API for saved lists.
 - **My lists:** saved places by city, with category filters, a map per city, and a check mark for what is already in Google Maps.
+- **Accounts:** Sign in with Google keeps lists and history on every device. It asks Google for identity only (name, email, picture), never for access to Maps or anything else. Without signing in, each browser is a guest; signing in moves the guest's history and lists into the account, merging places saved in both.
 - **Share to ScrollSpot:** on Android, installing the app adds it to the share sheet, so sharing a TikTok goes straight to results. On iOS the same works through a Shortcut that opens `/share?url=…`.
 
 ### REST API
@@ -256,6 +257,9 @@ All settings are environment variables, which can also go in `backend/.env`:
 | `SCROLLSPOT_REDIS_URL` | `redis://localhost:6379/0` | Used with the Redis queue |
 | `SCROLLSPOT_WORKERS` | `2` | Parallel jobs per process with the thread queue |
 | `SCROLLSPOT_RESEARCH_MAX` | `8` | Places per video to look up on the web when the map can't pin them (`0` turns it off) |
+| `SCROLLSPOT_GOOGLE_CLIENT_ID` | none | OAuth client id for Sign in with Google. Without it there is one local user and no sign-in |
+| `SCROLLSPOT_SESSION_SECRET` | generated | Signs the session cookie. Set it in production, the same on every API process |
+| `SCROLLSPOT_SECURE_COOKIES` | `false` | Session cookie over HTTPS only. Turn on in production |
 | `SCROLLSPOT_DEMO` | `false` | Sample results for any link (same as `serve --demo`) |
 | `SCROLLSPOT_WHISPER_DEVICE` | `auto` | `cpu`, `cuda`, or `mps` on Apple Silicon (falls back to CPU) |
 | `SCROLLSPOT_LOG_FORMAT` | `text` | `json` for structured logs |
@@ -306,7 +310,7 @@ The tests don't need network access or API keys: yt-dlp, Claude and the geocoder
 
 - **Respect the platforms' terms.** This tool is meant for personal use on public posts you're allowed to view. Rate-limit large batches, and don't redistribute downloaded media.
 - Instagram often requires a logged-in session. Use cookies from your own browser, and never share them.
-- Accounts are not built yet: there is one local user. Every table already has an `owner` column, and the API resolves the user in one dependency, so sign-in plugs in there.
+- Google Maps saved lists have no API, so adding places stays a guided tap per place; importing existing lists from Google Takeout is next.
 - Geocoding by name can pick the wrong branch of a chain. Verification flags the obvious cases; when it matters, check the `address` and `match_score` fields.
 
 ## Roadmap
@@ -314,7 +318,9 @@ The tests don't need network access or API keys: yt-dlp, Claude and the geocoder
 - [x] Cache results per post, batch mode, evaluation harness
 - [x] Layered backend with Postgres, migrations and a Redis job queue
 - [x] Installable web app with a share target and a guided path into Google Maps
-- [ ] Sign in with Google, per-user lists and usage limits
+- [x] Sign in with Google, per-user history and lists, guest-to-account merge
+- [ ] Import existing Google Maps lists from Google Takeout
+- [ ] Usage limits per user
 - [ ] Browser extension that adds places to Google Maps lists from the user's own tab
 - [ ] A labelled set of real posts, and numbers per backend
 

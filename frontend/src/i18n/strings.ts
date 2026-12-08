@@ -121,6 +121,20 @@ const he = {
   },
   share: { working: "פותח את הסרטון ששיתפתם", none: "השיתוף לא כלל קישור לסרטון." },
   errors: { generic: "משהו השתבש. בדקו את החיבור ונסו שוב." },
+  account: {
+    signIn: "התחברות",
+    title: "החשבון שלך",
+    why: "התחברו עם גוגל כדי שהרשימות וההיסטוריה יישמרו ויחכו לכם בכל מכשיר.",
+    privacy:
+      "אנחנו מקבלים רק את השם, האימייל והתמונה. אין לנו גישה לגוגל מפות או לשום דבר אחר בחשבון.",
+    welcome: (name: string) => `שלום ${name}`,
+    moved: (n: number) =>
+      n === 1 ? "מקום שמור אחד עבר לחשבון שלך." : `${n} מקומות שמורים עברו לחשבון שלך.`,
+    signOut: "התנתקות",
+    failed: "ההתחברות לא הצליחה. נסו שוב.",
+    unavailable: "לא הצלחתי לטעון את ההתחברות של גוגל. בדקו את החיבור לאינטרנט.",
+    guestPrompt: "הרשימות שמורות כרגע רק בדפדפן הזה. התחברו כדי לשמור אותן בכל מכשיר.",
+  },
   demo: "מצב דמו: כל קישור מחזיר את אותן תוצאות לדוגמה. לסרטונים אמיתיים מריצים make start.",
 };
 
@@ -253,6 +267,21 @@ const en: Strings = {
     none: "The share didn't include a video link.",
   },
   errors: { generic: "Something went wrong. Check your connection and try again." },
+  account: {
+    signIn: "Sign in",
+    title: "Your account",
+    why: "Sign in with Google to keep your lists and history on every device.",
+    privacy:
+      "We only get your name, email and picture. No access to Google Maps or anything else in your account.",
+    welcome: (name) => `Hi ${name}`,
+    moved: (n) =>
+      n === 1 ? "1 saved place moved to your account." : `${n} saved places moved to your account.`,
+    signOut: "Sign out",
+    failed: "Sign-in didn't work. Try again.",
+    unavailable: "Couldn't load Google sign-in. Check your internet connection.",
+    guestPrompt:
+      "Your lists are only in this browser for now. Sign in to keep them on every device.",
+  },
   demo: "Demo mode: every link returns the same sample results. Run make start for real videos.",
 };
 

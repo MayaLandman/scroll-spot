@@ -107,3 +107,32 @@ export function useDeletePlace() {
     onSuccess: () => client.invalidateQueries({ queryKey: keys.places }),
   });
 }
+
+export function useMe() {
+  return useQuery({
+    queryKey: ["me"],
+    queryFn: async () => unwrap(await api.GET("/api/auth/me")),
+    staleTime: 60_000,
+  });
+}
+
+/** After signing in or out, everything on screen belongs to someone else: refetch it all. */
+export function useSignIn() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (credential: string) =>
+      unwrap(await api.POST("/api/auth/google", { body: { credential } })),
+    onSuccess: () => client.invalidateQueries(),
+  });
+}
+
+export function useSignOut() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      await api.POST("/api/auth/logout");
+      window.google?.accounts.id.disableAutoSelect();
+    },
+    onSuccess: () => client.invalidateQueries(),
+  });
+}

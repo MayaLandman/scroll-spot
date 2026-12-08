@@ -16,11 +16,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.sessions import SessionMiddleware
 
 from scrollspot import __version__
-from scrollspot.api.routers import jobs, places, system
+from scrollspot.api.routers import auth, jobs, places, system
 from scrollspot.bootstrap import Container, build_container
-from scrollspot.core.config import Settings, get_settings
+from scrollspot.core.config import Settings, get_settings, session_secret
+from scrollspot.domain.ports import IdentityVerifier
 from scrollspot.services.jobs import PipelineFactory
 
 log = logging.getLogger("scrollspot.api")
@@ -36,10 +38,11 @@ def create_app(
     database_url: str | None = None,
     pipelines: PipelineFactory | None = None,
     container: Container | None = None,
+    verifier: IdentityVerifier | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     container = container or build_container(
-        settings, database_url=database_url, pipelines=pipelines
+        settings, database_url=database_url, pipelines=pipelines, verifier=verifier
     )
 
     @asynccontextmanager
@@ -60,13 +63,25 @@ def create_app(
     )
     app.state.container = container
     app.add_middleware(GZipMiddleware, minimum_size=1024)
+    # Signed, HTTP-only cookie holding the user id (or guest id). Lax keeps it off
+    # cross-site POSTs, and JSON requests from other origins need CORS preflight.
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=session_secret(settings),
+        session_cookie="scrollspot_session",
+        max_age=settings.session_days * 86400,
+        same_site="lax",
+        https_only=settings.secure_cookies,
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_methods=["*"],
         allow_headers=["*"],
+        allow_credentials=True,
     )
     app.include_router(system.router)
+    app.include_router(auth.router)
     app.include_router(jobs.router)
     app.include_router(places.router)
     _mount_web(app, settings.web_dist or (BUNDLED_WEB if BUNDLED_WEB.exists() else REPO_WEB))

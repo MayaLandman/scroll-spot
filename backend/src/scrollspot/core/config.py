@@ -90,6 +90,22 @@ class Settings(BaseSettings):
 
     demo: bool = Field(default=False, description="Serve a sample result for every link.")
 
+    # --- Accounts ---
+    google_client_id: str | None = Field(
+        default=None,
+        description="OAuth client id for Sign in with Google. Without it, the app has a "
+        "single local user and no sign-in.",
+    )
+    session_secret: str | None = Field(
+        default=None,
+        description="Key that signs session cookies. Set it in production (and the same on "
+        "every API process); locally one is generated and kept in the data dir.",
+    )
+    session_days: int = 60
+    secure_cookies: bool = Field(
+        default=False, description="Send the session cookie over HTTPS only (production)."
+    )
+
     # --- Web ---
     web_dist: Path | None = Field(
         default=None, description="Built frontend to serve at /. Defaults to the bundled one."
@@ -144,6 +160,20 @@ def database_path(settings: Settings) -> Path:
             log.info("copied saved places from %s to %s", old, path)
             break
     return path
+
+
+def session_secret(settings: Settings) -> str:
+    """The configured secret, or one generated once and kept in the data dir."""
+    if settings.session_secret:
+        return settings.session_secret
+    import secrets
+
+    path = settings.data_dir / "session.key"
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(secrets.token_urlsafe(48))
+        path.chmod(0o600)
+    return path.read_text().strip()
 
 
 def get_settings(**overrides: object) -> Settings:

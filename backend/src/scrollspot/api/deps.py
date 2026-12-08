@@ -8,6 +8,7 @@ from fastapi import Depends, Request
 
 from scrollspot.adapters.db import SqlJobRepository, SqlPlaceRepository, SqlResultCache
 from scrollspot.bootstrap import Container
+from scrollspot.domain.users import LOCAL_OWNER, new_guest_id
 from scrollspot.services.jobs import JobService
 
 
@@ -15,9 +16,20 @@ def container(request: Request) -> Container:
     return request.app.state.container
 
 
-def current_owner() -> str:
-    """The signed-in user. A single local user until accounts arrive."""
-    return "local"
+def current_owner(request: Request) -> str:
+    """Whose data this request reads and writes: the signed-in user, otherwise this
+    browser's guest id (kept in the session cookie). Installs without sign-in configured
+    have one local user."""
+    c: Container = request.app.state.container
+    if c.accounts is None:
+        return LOCAL_OWNER
+    session = request.session
+    if user := session.get("user"):
+        return str(user)
+    guest = session.get("guest")
+    if not guest:
+        guest = session["guest"] = new_guest_id()
+    return str(guest)
 
 
 ContainerDep = Annotated[Container, Depends(container)]

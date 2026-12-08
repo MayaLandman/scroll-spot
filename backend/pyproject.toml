@@ -35,6 +35,8 @@ dependencies = [
   "prometheus-client>=0.20",
   "sqlalchemy>=2.0.30",
   "alembic>=1.13",
+  "google-auth[requests]>=2.30",
+  "itsdangerous>=2.1",
 ]
 
 [project.optional-dependencies]

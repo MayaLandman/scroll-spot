@@ -12,6 +12,7 @@ from typing import Protocol
 from scrollspot.domain.jobs import Job, JobStatus, JobSummary
 from scrollspot.domain.library import NewPlace, SavedPlace
 from scrollspot.domain.models import ExtractionResult, Finding, LLMUsage, Place
+from scrollspot.domain.users import Identity, User
 
 
 class JobRepository(Protocol):
@@ -28,6 +29,7 @@ class JobRepository(Protocol):
     def set_stage(self, job_id: str, stage: str | None) -> None: ...
     def recent(self, limit: int = 20, owner: str | None = None) -> list[JobSummary]: ...
     def fail_interrupted(self) -> int: ...
+    def transfer(self, from_owner: str, to_owner: str) -> int: ...
 
 
 class PlaceRepository(Protocol):
@@ -38,6 +40,7 @@ class PlaceRepository(Protocol):
         self, place_id: str, owner: str = "local", **fields: object
     ) -> SavedPlace | None: ...
     def delete(self, place_id: str, owner: str = "local") -> bool: ...
+    def transfer(self, from_owner: str, to_owner: str) -> int: ...
 
 
 class ResultCache(Protocol):
@@ -55,3 +58,15 @@ class PlaceResearcher(Protocol):
     """Searches the web for a place the map lookup could not find."""
 
     def research(self, place: Place, context: str) -> tuple[Finding | None, LLMUsage | None]: ...
+
+
+class UserRepository(Protocol):
+    def upsert(self, identity: Identity) -> tuple[User, bool]: ...
+    def get(self, user_id: str) -> User | None: ...
+    def count(self) -> int: ...
+
+
+class IdentityVerifier(Protocol):
+    """Checks a sign-in token from the browser and says who it belongs to."""
+
+    def verify(self, token: str) -> Identity: ...

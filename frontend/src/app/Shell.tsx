@@ -2,7 +2,10 @@ import { clsx } from "clsx";
 import { Bookmark, Search } from "lucide-react";
 import { NavLink, Outlet } from "react-router";
 
-import { useHealth, usePlaces } from "../api/hooks";
+import { useState } from "react";
+
+import { useHealth, useMe, usePlaces } from "../api/hooks";
+import { AccountSheet, Avatar } from "../features/account/AccountSheet";
 import { useI18n } from "../i18n/context";
 import { Logo } from "./Logo";
 
@@ -12,6 +15,8 @@ export function Shell() {
   const { t, toggle } = useI18n();
   const count = usePlaces().data?.length ?? 0;
   const demo = useHealth().data?.demo ?? false;
+  const me = useMe().data;
+  const [account, setAccount] = useState(false);
   const tabs = [
     { to: "/", label: t.tabs.analyze, icon: Search, end: true },
     { to: "/lists", label: t.tabs.lists, icon: Bookmark, badge: count },
@@ -42,9 +47,30 @@ export function Shell() {
               </NavLink>
             ))}
           </nav>
-          <button type="button" onClick={toggle} className="text-[15px] text-action">
-            {t.language}
-          </button>
+          <div className="flex items-center gap-3">
+            <button type="button" onClick={toggle} className="text-[15px] text-action">
+              {t.language}
+            </button>
+            {me?.sign_in_enabled &&
+              (me.user ? (
+                <button
+                  type="button"
+                  onClick={() => setAccount(true)}
+                  aria-label={t.account.title}
+                  className="rounded-full"
+                >
+                  <Avatar name={me.user.name} picture={me.user.picture} className="size-7" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setAccount(true)}
+                  className="h-7 rounded-full bg-action px-3 text-[13px] font-semibold text-action-ink"
+                >
+                  {t.account.signIn}
+                </button>
+              ))}
+          </div>
         </div>
         {demo && (
           <p
@@ -59,6 +85,7 @@ export function Shell() {
       <main className="mx-auto max-w-3xl px-5">
         <Outlet />
       </main>
+      <AccountSheet open={account} onClose={() => setAccount(false)} />
 
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline/60 bg-canvas/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl backdrop-saturate-150 sm:hidden">
         <div className="grid grid-cols-2">
