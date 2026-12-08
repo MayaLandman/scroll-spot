@@ -41,6 +41,14 @@ export function LinkForm({
 
   return (
     <form onSubmit={submit} noValidate className="space-y-3">
+      <p
+        id="links-help"
+        className={
+          error ? "text-center text-[15px] text-pin" : "text-center text-[15px] text-secondary"
+        }
+      >
+        {error ?? t.hero.hint}
+      </p>
       <div className="flex items-start gap-3 rounded-3xl bg-surface px-5 py-4 shadow-[var(--shadow-card)] ring-1 ring-hairline focus-within:ring-2 focus-within:ring-accent/50">
         <Link2 className="mt-1 size-5 shrink-0 text-tertiary" aria-hidden />
         <label htmlFor="links" className="sr-only">
@@ -76,14 +84,8 @@ export function LinkForm({
           </button>
         )}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p
-          id="links-help"
-          className={error ? "text-[15px] text-pin" : "text-[15px] text-secondary"}
-        >
-          {error ?? t.hero.hint}
-        </p>
-        <Button type="submit" size="lg" disabled={busy} className="w-full sm:w-auto">
+      <div className="flex justify-center">
+        <Button type="submit" size="lg" disabled={busy} className="w-full sm:w-auto sm:min-w-64">
           {links.length > 1 ? t.hero.several(links.length) : t.hero.submit}
         </Button>
       </div>
