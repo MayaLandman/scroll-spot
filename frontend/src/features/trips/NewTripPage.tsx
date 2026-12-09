@@ -1,20 +1,23 @@
 import { clsx } from "clsx";
 import { useNavigate } from "react-router";
 
-import { useId, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 
 import { usePlaces } from "../../api/hooks";
+import { useDestinations } from "../../api/places";
 import { useCreateTrip } from "../../api/trips";
 import { Button } from "../../components/Button";
 import { DateRangeField } from "../../components/DateRangeField";
 import { useI18n } from "../../i18n/context";
+import { allCountries } from "../../lib/countries";
 import { flag } from "../../lib/places";
 import { destinationsOf, type DestinationOption } from "../../lib/trips";
 
 const norm = (s: string) => s.normalize("NFKC").toLocaleLowerCase().trim();
 
-/** "Where to?" and, optionally, when. The destinations offered are where the user has
- * saved places, so the new trip opens with them already on its shortlist. */
+/** "Where to?" and, optionally, when. Offered first are the places the user has saved
+ * places in (the new trip opens with them on its shortlist), then any country, then any
+ * city or town in the world, all named in the app's language. */
 export function NewTripPage() {
   const { t, lang } = useI18n();
   const navigate = useNavigate();
@@ -27,13 +30,28 @@ export function NewTripPage() {
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
 
-  const options = useMemo(
-    () =>
-      destinationsOf(places ?? [], lang)
-        .filter((o) => norm(o.label).includes(norm(where)))
-        .slice(0, 6),
-    [places, lang, where],
-  );
+  // The world's cities are asked for once typing pauses.
+  const [asked, setAsked] = useState("");
+  useEffect(() => {
+    const wait = setTimeout(() => setAsked(where), 300);
+    return () => clearTimeout(wait);
+  }, [where]);
+  const world = useDestinations(asked, lang).data;
+
+  const options = useMemo(() => {
+    const q = norm(where);
+    const saved = destinationsOf(places ?? [], lang).filter((o) => norm(o.label).includes(q));
+    const taken = new Set(saved.map((o) => `${o.country_code}|${norm(o.city ?? "")}`));
+    const countries: DestinationOption[] = q
+      ? allCountries(lang)
+          .filter((c) => norm(c.name).startsWith(q) && !taken.has(`${c.code}|`))
+          .map((c) => ({ label: c.name, city: null, country_code: c.code, count: 0 }))
+      : [];
+    const cities: DestinationOption[] = (world ?? [])
+      .filter((d) => !taken.has(`${d.country_code}|${norm(d.city ?? "")}`))
+      .map((d) => ({ ...d, count: 0 }));
+    return [...saved, ...countries, ...cities].slice(0, 8);
+  }, [places, lang, where, world]);
 
   const choose = (option: DestinationOption) => {
     setPicked(option);
@@ -49,11 +67,17 @@ export function NewTripPage() {
     const [from, to] = [start || end, end || start].sort();
     create.mutate(
       {
-        destination: {
-          label,
-          city: picked?.label === label ? picked.city : null,
-          country_code: picked?.label === label ? picked.country_code : null,
-        },
+        destination:
+          picked?.label === label
+            ? {
+                label,
+                city: picked.city,
+                country_code: picked.country_code,
+                lat: picked.lat ?? null,
+                lon: picked.lon ?? null,
+                names: picked.names ?? {},
+              }
+            : { label },
         start_date: from || null,
         end_date: to || null,
       },
@@ -96,7 +120,7 @@ export function NewTripPage() {
           >
             {options.map((option) => (
               <li
-                key={`${option.label}|${option.city ?? ""}`}
+                key={`${option.label}|${option.city ?? ""}|${option.country_code ?? ""}`}
                 role="option"
                 aria-selected={picked === option}
                 onMouseDown={(e) => e.preventDefault()}
@@ -107,7 +131,9 @@ export function NewTripPage() {
                   {flag(option.country_code) || "📍"}
                 </span>
                 <span className="flex-1 font-semibold">{option.label}</span>
-                <span className="text-[14px] text-secondary">{t.trips.saved(option.count)}</span>
+                {option.count > 0 && (
+                  <span className="text-[14px] text-secondary">{t.trips.saved(option.count)}</span>
+                )}
               </li>
             ))}
           </ul>

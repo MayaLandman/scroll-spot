@@ -40,7 +40,7 @@ from scrollspot.domain.google import (
 )
 from scrollspot.domain.library import NewPlace, SavedPlace, has_hebrew, video_links
 from scrollspot.domain.names import city_country
-from scrollspot.domain.ports import GoogleListRepository, PlaceRepository, Regions
+from scrollspot.domain.ports import Gazetteer, GoogleListRepository, PlaceRepository
 
 log = logging.getLogger(__name__)
 
@@ -134,14 +134,14 @@ class GoogleService:
         lists: GoogleListRepository,
         tools: MapsTools | None,
         reader: ListReader,
-        regions: Regions | None = None,
+        gazetteer: Gazetteer | None = None,
         classifier: Classifier | None = None,
     ) -> None:
         self.places = places
         self.lists = lists
         self.tools = tools
         self.reader = reader
-        self.regions = regions
+        self.gazetteer = gazetteer
         self.classifier = classifier
         # Places the model was asked about in this run, so "other" isn't asked again.
         self._classified: set[str] = set()
@@ -284,10 +284,10 @@ class GoogleService:
         return guess_category(title) or "other"
 
     def _country_at(self, lat: float, lon: float) -> tuple[str, str] | None:
-        if self.regions is None:
+        if self.gazetteer is None:
             return None
         try:
-            return self.regions.country_at(lat, lon)
+            return self.gazetteer.country_at(lat, lon)
         except httpx.HTTPError as e:
             log.warning("country lookup failed", extra={"error": str(e)})
             return None

@@ -6,7 +6,7 @@ import logging
 from collections.abc import Callable
 
 from scrollspot.domain.library import SavedPlace
-from scrollspot.domain.ports import Geocoder, PlaceRepository, Regions, TripRepository
+from scrollspot.domain.ports import Gazetteer, Geocoder, PlaceRepository, TripRepository
 from scrollspot.domain.trips import Dates, Destination, Layout, Trip
 
 log = logging.getLogger(__name__)
@@ -22,12 +22,12 @@ class TripService:
         trips: TripRepository,
         places: PlaceRepository,
         geocoder: Geocoder | None = None,
-        regions: Regions | None = None,
+        gazetteer: Gazetteer | None = None,
     ) -> None:
         self.trips = trips
         self.places = places
         self.geocoder = geocoder
-        self.regions = regions
+        self.gazetteer = gazetteer
         self._unlocatable: set[str] = set()
 
     def create(self, title: str | None, destination: Destination, dates: Dates, owner: str) -> Trip:
@@ -63,10 +63,10 @@ class TripService:
             self._unlocatable.add(destination.label)
             return destination
         update: dict[str, object] = {"lat": point[0], "lon": point[1]}
-        if not destination.country_code and self.regions is not None:
+        if not destination.country_code and self.gazetteer is not None:
             # A destination typed by hand gets its country too (for its cover and flag).
             try:
-                country = self.regions.country_at(*point)
+                country = self.gazetteer.country_at(*point)
             except Exception as e:
                 log.warning("could not find the destination's country", extra={"error": str(e)})
                 country = None

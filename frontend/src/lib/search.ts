@@ -13,15 +13,28 @@ export type Suggestion =
 const norm = (text: string | null | undefined) =>
   (text ?? "").normalize("NFKC").toLocaleLowerCase().trim();
 
-/** Every name a place answers to: its own, its city's in both languages, its country's. */
+/** Every name a place's city goes by: the analysis' two and every translation. */
+function cityNames(place: SavedPlace): string[] {
+  const translated = Object.values(place.localized).map((t) => t.city);
+  return [place.city, place.city_local, ...translated].map(norm).filter(Boolean);
+}
+
+/** Every name a place goes by, in any language. */
+function placeNames(place: SavedPlace): string[] {
+  return [place.name, ...Object.values(place.localized).map((t) => t.name)]
+    .map(norm)
+    .filter(Boolean);
+}
+
+/** Every name a place answers to: its own, its city's and its country's, in every
+ * language. */
 function names(place: SavedPlace, lang: string): string[] {
   return [
-    place.name,
-    place.city,
-    place.city_local,
-    place.country,
-    countryName(place.country_code, lang),
-  ].map(norm);
+    ...placeNames(place),
+    ...cityNames(place),
+    norm(place.country),
+    norm(countryName(place.country_code, lang)),
+  ];
 }
 
 /** Does a saved place match what was typed? By name, city or country, in either language. */
@@ -58,8 +71,9 @@ export function suggest(places: SavedPlace[], text: string, lang: string, each =
       countries.set(place.country_code, hit);
     }
     const city = cityName(place, lang);
-    if (city && [place.city, place.city_local].some((n) => norm(n).includes(q))) {
-      const key = norm(place.city || city);
+    if (city && cityNames(place).some((n) => n.includes(q))) {
+      // One city whatever it was saved as ("Roma", "Rome"): keyed by its English name.
+      const key = norm(cityName(place, "en") ?? city);
       const hit = cities.get(key) ?? {
         kind: "city",
         label: city,
@@ -69,7 +83,7 @@ export function suggest(places: SavedPlace[], text: string, lang: string, each =
       hit.count++;
       cities.set(key, hit);
     }
-    if (norm(place.name).includes(q)) matching.push({ kind: "place", place, city });
+    if (placeNames(place).some((n) => n.includes(q))) matching.push({ kind: "place", place, city });
   }
   const top = <T extends { count: number }>(list: T[]) =>
     list.sort((a, b) => b.count - a.count).slice(0, each);

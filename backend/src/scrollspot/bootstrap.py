@@ -111,20 +111,20 @@ def build_container(
         job_service=service,
         users=users,
         trips=trips,
-        trip_service=TripService(trips, places, geocoder, regions=nominatim),
+        trip_service=TripService(trips, places, geocoder, gazetteer=nominatim),
         google_lists=google_lists,
         google=GoogleService(
             places,
             google_lists,
             tools,
             GoogleListReader(),
-            regions=nominatim,
+            gazetteer=nominatim,
             classifier=translator,
         ),
         geocoder=geocoder,
-        discovery=Discovery(geocoder, places, tools, translator),
+        discovery=Discovery(geocoder, places, tools, translator, gazetteer=nominatim),
         routes=Routes(OsrmRouter(settings)),
-        translations=Translations(places, jobs, trips, translator),
+        translations=Translations(places, jobs, trips, translator, gazetteer=nominatim),
     )
     if verifier is None and settings.google_client_id:
         from scrollspot.adapters.identity import GoogleIdentityVerifier

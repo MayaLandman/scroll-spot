@@ -104,7 +104,11 @@ export interface DestinationOption {
   label: string;
   city: string | null;
   country_code: string | null;
+  /** Saved places there; 0 for a destination from the world at large. */
   count: number;
+  lat?: number | null;
+  lon?: number | null;
+  names?: Record<string, string>;
 }
 
 /** Where the user has saved places, for the "where to?" field: cities, then countries,
@@ -114,15 +118,18 @@ export function destinationsOf(places: SavedPlace[], lang: string): DestinationO
   const countries = new Map<string, DestinationOption>();
   for (const p of places) {
     const city = cityName(p, lang);
-    if (p.city && city) {
-      const hit = cities.get(p.city.toLowerCase()) ?? {
+    // One city whatever it was saved as ("Roma", "Rome"): keyed by its English name.
+    const english = cityName(p, "en");
+    if (city && english) {
+      const key = english.toLowerCase();
+      const hit = cities.get(key) ?? {
         label: city,
-        city: p.city,
+        city: english,
         country_code: p.country_code ?? null,
         count: 0,
       };
       hit.count++;
-      cities.set(p.city.toLowerCase(), hit);
+      cities.set(key, hit);
     }
     const country = countryName(p.country_code, lang);
     if (p.country_code && country) {

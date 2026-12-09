@@ -323,3 +323,27 @@ def test_a_city_is_named_in_each_language_by_its_script() -> None:
     # Named by a map: translated in both languages, then known.
     mapped = place(city="Roma", localized={"en": Localized(city="Rome")})
     assert mapped.city_in("en") == "Rome" and mapped.missing_in("he") == {"city": "Roma"}
+
+
+def test_city_names_come_from_the_map_before_the_model(make_app) -> None:
+    app = make_app()
+    asked: list[tuple[str, str | None, str]] = []
+
+    class Cities:
+        def city_name(self, city, country_code, language):
+            asked.append((city, country_code, language))
+            return {"Barcelona": "ברצלונה"}.get(city)
+
+        def country_at(self, lat, lon):
+            return None
+
+    translations = app.state.container.translations
+    translations.gazetteer = Cities()
+    client = TestClient(app)
+    place = {"name": "Bar Calders", "city": "Barcelona", "city_local": "Barcelona"}
+    client.post("/api/places", json={"places": [place | {"country_code": "ES", "maps_url": "m"}]})
+    # No model at all: the city is still named in Hebrew.
+    assert client.post("/api/translate", json={"language": "he"}).json()["places"] == 1
+    [saved] = client.get("/api/places").json()
+    assert saved["localized"]["he"]["city"] == "ברצלונה"
+    assert asked == [("Barcelona", "ES", "he")]

@@ -24,6 +24,7 @@ from scrollspot.domain.discovery import FoundPlace, Kind, PlaceDetails, osm_ref
 from scrollspot.domain.hours import parse_osm_hours
 from scrollspot.domain.library import category_of
 from scrollspot.domain.models import GeoMatch, Place
+from scrollspot.domain.trips import Destination
 
 # Nominatim's special phrases for each kind: "[restaurant]" in a bounded box lists the
 # restaurants inside it.
@@ -109,6 +110,7 @@ class NominatimGeocoder:
             timeout=20, headers={"User-Agent": settings.user_agent}
         )
         self._countries: dict[tuple[float, float], tuple[str, str] | None] = {}
+        self._cities: dict[tuple[str, str, str], str | None] = {}
 
     def _throttle(self) -> None:
         with NominatimGeocoder._lock:
@@ -151,6 +153,55 @@ class NominatimGeocoder:
     def _first(self, query: str) -> dict[str, Any] | None:
         hits = self._get("search", q=query, limit=1)
         return hits[0] if hits else None
+
+    def city_name(self, city: str, country_code: str | None, language: str) -> str | None:
+        """A city's own name in a language, as OpenStreetMap records it ("Barcelona" in
+        Hebrew is "ברצלונה"). Asked once per city and language."""
+        key = (city.casefold(), (country_code or "").casefold(), language)
+        if key not in self._cities:
+            params: dict[str, str | int] = {
+                "city": city,
+                "limit": 1,
+                "namedetails": 1,
+                "accept-language": language,
+            }
+            if country_code:
+                params["countrycodes"] = country_code.lower()
+            hits = self._get("search", **params)
+            names: dict[str, str] = (hits[0].get("namedetails") or {}) if hits else {}
+            self._cities[key] = names.get(f"name:{language}")
+        return self._cities[key]
+
+    def destinations(self, query: str, language: str, limit: int = 6) -> list[Destination]:
+        """Cities and towns a name could mean, anywhere, named in the app's language and
+        keeping their English name (which the lists group by)."""
+        hits = self._get(
+            "search",
+            q=query,
+            featureType="settlement",
+            namedetails=1,
+            limit=limit,
+            **{"accept-language": language},
+        )
+        found: list[Destination] = []
+        for hit in hits:
+            names: dict[str, str] = hit.get("namedetails") or {}
+            label = hit.get("name") or names.get("name")
+            if not label:
+                continue
+            english = names.get("name:en") or names.get("name")
+            code = ((hit.get("address") or {}).get("country_code") or "").upper() or None
+            found.append(
+                Destination(
+                    label=label,
+                    city=english,
+                    country_code=code,
+                    lat=float(hit["lat"]),
+                    lon=float(hit["lon"]),
+                    names={language: label, **({"en": english} if english else {})},
+                )
+            )
+        return found
 
     # --- Pinning places from videos ---------------------------------------------------
 

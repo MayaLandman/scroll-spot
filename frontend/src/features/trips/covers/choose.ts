@@ -4,43 +4,47 @@ import type { ArtName } from "./art";
  * name is always known (the translation pass names every destination in English). */
 const CITIES: [ArtName, string[]][] = [
   ["colosseum", ["rome", "roma"]],
-  ["eiffel", ["paris"]],
   ["sagrada", ["barcelona"]],
   ["phonebox", ["london"]],
   ["skyline", ["new york", "new york city", "nyc"]],
   ["houses", ["amsterdam"]],
   ["canal", ["venice", "venezia"]],
-  ["fuji", ["tokyo"]],
+  ["fuji", ["tokyo", "kyoto", "osaka"]],
+  ["skyline", ["dubai", "singapore", "hong kong", "shanghai", "chicago", "toronto"]],
+  ["eiffel", ["paris"]],
   ["palm", ["marrakech", "marrakesh", "tel aviv"]],
   ["balloon", ["cappadocia"]],
 ];
 
-/** Countries, by ISO code. */
-const COUNTRIES: Record<string, ArtName> = {
-  IT: "lemons",
-  JP: "fuji",
-  FR: "eiffel",
-  ES: "oranges",
-  GR: "amphora",
-  CY: "amphora",
-  TH: "lotus",
-  MX: "cactus",
-  MA: "palm",
-  PT: "sardines",
-  BR: "sun",
-  ID: "frangipani",
-  GB: "phonebox",
-  US: "skyline",
-  IL: "pomegranate",
-  VN: "hat",
-  NL: "houses",
-  EG: "pyramids",
-  HR: "olives",
-  ME: "olives",
-  CH: "peaks",
-  AT: "peaks",
-  TR: "balloon",
-};
+/** Countries, by ISO code: those with art of their own, and the rest by the art of a
+ * place like them (Montenegro's coast is Croatia's olives, Norway's fjords Switzerland's
+ * peaks). Anywhere not here gets the horizon. */
+const COUNTRIES: Record<string, ArtName> = Object.fromEntries(
+  (
+    Object.entries({
+      lemons: "IT SM VA",
+      fuji: "JP",
+      eiffel: "FR MC",
+      oranges: "ES",
+      amphora: "GR CY",
+      lotus: "TH IN LK KH LA MM BD",
+      cactus: "MX",
+      palm: "MA TN DZ AE SA OM QA BH KW JO CU DO JM BS BB TT MV PH FJ PF SC MU CV PR AW CW BZ CR PA HN GT SV NI",
+      sardines: "PT",
+      sun: "BR AR UY CO VE EC BO PY KE TZ ZA NA BW ZW ZM UG RW ET NG GH SN",
+      frangipani: "ID MY SG BN TL PG",
+      phonebox: "GB",
+      skyline: "US HK TW KR CN CA AU",
+      pomegranate: "IL AZ AM IR",
+      hat: "VN",
+      houses: "NL BE DK SE DE PL CZ EE LV LT LU",
+      pyramids: "EG SD",
+      olives: "HR ME AL MT LB PS SY SI BA MK RS BG RO",
+      peaks: "CH AT NO IS NP BT GE KG KZ TJ UZ MN PE CL NZ LI AD SK FI",
+      balloon: "TR",
+    }) as [ArtName, string][]
+  ).flatMap(([art, codes]) => codes.split(" ").map((code) => [code, art])),
+);
 
 const norm = (text: string) => text.normalize("NFKC").toLocaleLowerCase().trim();
 

@@ -11,6 +11,7 @@ from scrollspot.api.deps import DiscoveryDep, Owner, Places
 from scrollspot.api.schemas import PlacePatch, SavePlaces
 from scrollspot.domain.discovery import FoundPlace, Kind, PlaceDetails
 from scrollspot.domain.library import SavedPlace
+from scrollspot.domain.trips import Destination
 
 router = APIRouter(prefix="/api/places", tags=["places"])
 
@@ -47,6 +48,18 @@ def nearby_places(
 ) -> list[FoundPlace]:
     try:
         return discovery.nearby(kind, (lat, lon), lang, owner)
+    except httpx.HTTPError as e:
+        raise HTTPException(502, UNAVAILABLE) from e
+
+
+@router.get("/destinations", summary="Cities and towns anywhere, for a trip's destination")
+def destinations(
+    q: Annotated[str, Query(min_length=2, max_length=100)],
+    discovery: DiscoveryDep,
+    lang: Language = "en",
+) -> list[Destination]:
+    try:
+        return discovery.destinations(q, lang)
     except httpx.HTTPError as e:
         raise HTTPException(502, UNAVAILABLE) from e
 

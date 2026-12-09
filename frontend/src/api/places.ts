@@ -28,6 +28,18 @@ export function useFindPlaces(query: string, near: Point | null, lang: "he" | "e
   });
 }
 
+/** Cities and towns anywhere a name could mean, for a trip's destination. */
+export function useDestinations(query: string, lang: "he" | "en") {
+  const q = query.trim();
+  return useQuery({
+    queryKey: ["destinations", q, lang],
+    enabled: q.length >= 2,
+    staleTime: 60 * MINUTES,
+    queryFn: async () =>
+      unwrap(await api.GET("/api/places/destinations", { params: { query: { q, lang } } })),
+  });
+}
+
 /** The best places of a kind around a point, as the map service ranks them. */
 export function useNearby(kind: Kind | null, near: Point | null, lang: "he" | "en") {
   return useQuery({

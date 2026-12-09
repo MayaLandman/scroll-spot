@@ -266,3 +266,30 @@ def test_routes_follow_the_streets_or_fall_back_to_straight_lines(settings, fail
         assert route.exact and route.path[1] == (41.895, 12.475)
         routes.through([(41.89, 12.47), (41.9, 12.48)], "walk")
         assert len(calls) == 1  # kept
+
+
+def test_osm_names_cities_and_finds_destinations(settings) -> None:
+    def answer(request: httpx.Request) -> httpx.Response:
+        params = request.url.params
+        if params.get("featureType") == "settlement":
+            assert params["q"] == "יפ" or params["q"] == "טוקיו"
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "name": "טוקיו",
+                        "lat": "35.68",
+                        "lon": "139.76",
+                        "address": {"country_code": "jp"},
+                        "namedetails": {"name": "東京都", "name:en": "Tokyo", "name:he": "טוקיו"},
+                    }
+                ],
+            )
+        assert params["city"] == "Barcelona" and params["countrycodes"] == "es"
+        return httpx.Response(200, json=[{"namedetails": {"name:he": "ברצלונה"}}])
+
+    geo = _nominatim(settings, answer)
+    assert geo.city_name("Barcelona", "ES", "he") == "ברצלונה"
+    [tokyo] = geo.destinations("טוקיו", "he")
+    assert (tokyo.label, tokyo.city, tokyo.country_code) == ("טוקיו", "Tokyo", "JP")
+    assert tokyo.names == {"he": "טוקיו", "en": "Tokyo"} and tokyo.lat == 35.68

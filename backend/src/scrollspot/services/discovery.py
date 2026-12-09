@@ -19,7 +19,8 @@ from scrollspot.domain.discovery import FoundPlace, Kind, PlaceDetails, google_r
 from scrollspot.domain.geo import metres
 from scrollspot.domain.google import similar_names
 from scrollspot.domain.library import SavedPlace, has_hebrew
-from scrollspot.domain.ports import Geocoder, PlaceRepository
+from scrollspot.domain.ports import Gazetteer, Geocoder, PlaceRepository
+from scrollspot.domain.trips import Destination
 
 log = logging.getLogger(__name__)
 
@@ -46,11 +47,13 @@ class Discovery:
         places: PlaceRepository,
         tools: MapsTools | None = None,
         translator: Translator | None = None,
+        gazetteer: Gazetteer | None = None,
     ) -> None:
         self.geocoder = geocoder
         self.places = places
         self.tools = tools
         self.translator = translator
+        self.gazetteer = gazetteer
 
     def search(
         self, query: str, near: tuple[float, float] | None, language: str, owner: str
@@ -72,6 +75,11 @@ class Discovery:
         if self.geocoder is None:
             return []
         return self._finish(self.geocoder.nearby(kind, near, language), owner)
+
+    def destinations(self, query: str, language: str) -> list[Destination]:
+        """Where a trip could go: cities and towns anywhere (countries the app names
+        itself)."""
+        return self.gazetteer.destinations(query, language) if self.gazetteer else []
 
     def details(self, ref: str, language: str) -> PlaceDetails | None:
         return self.geocoder.details(ref, language) if self.geocoder else None
