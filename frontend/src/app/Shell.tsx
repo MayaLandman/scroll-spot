@@ -44,8 +44,9 @@ export function Shell() {
           dir="rtl"
           className={clsx("mx-auto flex h-16 items-center gap-5 px-5", !wide && "max-w-6xl")}
         >
-          <NavLink to="/" onClick={toTop} className="flex shrink-0 items-center gap-2" dir="ltr">
-            <Logo className="size-8 text-brand" />
+          {/* The mark stands to the right of the name, at the bar's edge, in both languages. */}
+          <NavLink to="/" onClick={toTop} className="flex shrink-0 items-center gap-2">
+            <Logo className="size-8" />
             <span className="font-[family-name:var(--font-display)] text-[22px] font-semibold tracking-tight">
               {t.brand}
             </span>

@@ -56,12 +56,7 @@ export function AnalyzePage() {
   return (
     <div className="space-y-12 pb-10">
       {!jobId && (
-        <section className="mx-auto flex max-w-2xl flex-col items-center gap-7 pt-8 text-center sm:pt-14">
-          <img
-            src="/icon.svg"
-            alt=""
-            className="size-[132px] rounded-[32px] sm:size-[168px] sm:rounded-[40px]"
-          />
+        <section className="mx-auto flex max-w-2xl flex-col items-center gap-7 pt-14 text-center sm:pt-24">
           <div className="space-y-4">
             <h1 className="text-[40px] font-semibold leading-[1.08] text-balance sm:text-[60px]">
               {t.hero.title}

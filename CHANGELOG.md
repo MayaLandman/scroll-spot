@@ -12,7 +12,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ### Changed
 - My lists is grouped by country first (big, with its flag), then by city, then by category. Every level folds.
-- A new mark: one line spiralling inwards onto a dot, the feed you scroll and the place it lands on. It is drawn from arcs in a single path, used for the icon, the favicon and the top bar; the app icons were regenerated, with a full-bleed maskable icon.
+- A new mark: a sage spiral (the feed you scroll) winding onto a hibiscus pin (the place it lands on), on no ground of its own. It stands to the right of the name in the top bar, in both languages, and the home page no longer repeats it above the headline. Home-screen icons put it on the app's canvas colour, with a full-bleed maskable icon.
 - The top bar is laid out like Wanderlog's: mark and name (home), tabs as pills with the lists count, the search field, language and account.
 
 ### Fixed
