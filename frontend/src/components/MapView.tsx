@@ -36,6 +36,12 @@ function pinElement(point: MapPoint, delay: number | null): HTMLElement {
   const dot = document.createElement("span");
   dot.className = "pin-dot";
   dot.textContent = categoryEmoji(point.category ?? "other");
+  if (point.badge) {
+    // A stop in a trip: its number, in its day's colour.
+    dot.classList.add("pin-numbered");
+    dot.textContent = point.badge.text;
+    dot.style.background = point.badge.color;
+  }
   const name = document.createElement("span");
   name.className = "pin-name";
   name.textContent = point.name;
@@ -135,10 +141,16 @@ export function MapView({
   points,
   className,
   onSelect,
+  selected,
+  fill = false,
 }: {
   points: MapPoint[];
   className?: string;
+  /** Fill the parent edge to edge (a map pane) instead of a rounded card. */
+  fill?: boolean;
   onSelect?: (id: string) => void;
+  /** A point to fly to and open, e.g. the row the user just tapped in a list beside it. */
+  selected?: string | null;
 }) {
   const { t, dir } = useI18n();
   const container = useRef<HTMLDivElement>(null);
@@ -148,6 +160,7 @@ export function MapView({
   // Places already on the map: while a job is running the points grow, and only the new
   // pins should drop in. The first framing is instant; later ones glide.
   const shown = useRef(new Set<string>());
+  const markers = useRef(new Map<string, maplibregl.Marker>());
 
   useEffect(() => {
     if (!container.current || points.length === 0) return;
@@ -198,7 +211,7 @@ export function MapView({
     if (!instance || points.length === 0) return;
     const wide = window.matchMedia("(min-width: 1024px)");
     let fresh = 0;
-    const markers = points.map((point) => {
+    const added = points.map((point) => {
       const popup = new maplibregl.Popup({
         offset: 20,
         maxWidth: "270px",
@@ -224,14 +237,23 @@ export function MapView({
     });
     points.forEach((p) => shown.current.add(p.name));
     // Like Google Maps, a name that would run into another is hidden until you zoom in.
-    const declutter = () => hideCollidingNames(markers.map((m) => m.getElement()));
+    markers.current = new Map(points.map((p, i) => [p.id, added[i]]));
+    const declutter = () => hideCollidingNames(added.map((m) => m.getElement()));
     declutter();
     instance.on("moveend", declutter);
     return () => {
       instance.off("moveend", declutter);
-      markers.forEach((m) => m.remove());
+      added.forEach((m) => m.remove());
     };
   }, [points, onSelect, t, dir]);
+
+  useEffect(() => {
+    const instance = map.current;
+    const marker = selected ? markers.current.get(selected) : undefined;
+    if (!instance || !marker) return;
+    instance.flyTo({ center: marker.getLngLat(), zoom: Math.max(instance.getZoom(), 15) });
+    if (!marker.getPopup()?.isOpen()) marker.togglePopup();
+  }, [selected]);
 
   // On the trip (the user is near the places): widen the view once to include them.
   const framed = useRef(false);
@@ -251,7 +273,8 @@ export function MapView({
   return (
     <div
       className={clsx(
-        "relative h-[26rem] w-full overflow-hidden rounded-3xl bg-fill ring-1 ring-hairline",
+        "relative w-full overflow-hidden bg-fill",
+        fill ? "h-full" : "h-[26rem] rounded-3xl ring-1 ring-hairline",
         className,
       )}
     >

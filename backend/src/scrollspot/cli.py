@@ -223,6 +223,7 @@ def reset_account(
             container.users,
             container.jobs,
             container.places,
+            container.trips,
             verifier=None,  # type: ignore[arg-type]
         )
         done = service.reset(email)

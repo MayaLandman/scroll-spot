@@ -1,0 +1,139 @@
+"""Trips: saved places arranged into a plan, day by day.
+
+A trip is one document. Its stops point at saved places by id and keep their order in
+the list itself: stops without a day are the "places to visit" shortlist, the rest
+belong to a day of the trip, counted from the first date.
+"""
+
+from __future__ import annotations
+
+import time
+import unicodedata
+import uuid
+from datetime import date
+
+from pydantic import Field, model_validator
+
+from scrollspot.domain.base import Schema
+from scrollspot.domain.library import SavedPlace
+
+MAX_DAYS = 60
+
+
+def new_id() -> str:
+    return uuid.uuid4().hex[:12]
+
+
+def _norm(text: str | None) -> str:
+    return unicodedata.normalize("NFKC", text or "").casefold().strip()
+
+
+class Destination(Schema):
+    """Where the trip goes. City and country code come from a saved place when the
+    destination was picked from the user's lists; they decide which places join."""
+
+    label: str = Field(min_length=1, max_length=120)
+    city: str | None = None
+    country_code: str | None = None
+
+    def includes(self, place: SavedPlace) -> bool:
+        if self.city:
+            return _norm(self.city) in {_norm(place.city), _norm(place.city_local)}
+        if self.country_code:
+            return _norm(self.country_code) == _norm(place.country_code)
+        label = _norm(self.label)
+        return label in {_norm(place.city), _norm(place.city_local), _norm(place.country)}
+
+
+class Dates(Schema):
+    start_date: date | None = None
+    end_date: date | None = None
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Dates:
+        if (self.start_date is None) != (self.end_date is None):
+            raise ValueError("give both dates or neither")
+        if self.start_date and self.end_date:
+            if self.end_date < self.start_date:
+                raise ValueError("the trip ends before it starts")
+            if (self.end_date - self.start_date).days >= MAX_DAYS:
+                raise ValueError(f"a trip is at most {MAX_DAYS} days")
+        return self
+
+    @property
+    def day_count(self) -> int:
+        if not (self.start_date and self.end_date):
+            return 0
+        return (self.end_date - self.start_date).days + 1
+
+
+class Stop(Schema):
+    id: str = Field(default_factory=new_id)
+    place_id: str
+    day: int | None = Field(
+        default=None, description="Day index from the start date; null: places to visit"
+    )
+
+
+class Layout(Schema):
+    """Every stop of a trip, in order: the shortlist, then one list per day."""
+
+    places: list[str] = Field(default_factory=list)
+    days: list[list[str]] = Field(default_factory=list)
+
+
+class Trip(Dates):
+    id: str = Field(default_factory=new_id)
+    title: str
+    destination: Destination
+    notes: str = ""
+    stops: list[Stop] = Field(default_factory=list)
+    created_at: float = Field(default_factory=time.time)
+    updated_at: float = Field(default_factory=time.time)
+
+    def touched(self, **changes: object) -> Trip:
+        return self.model_copy(update={**changes, "updated_at": time.time()})
+
+    def rescheduled(self, dates: Dates) -> Trip:
+        """New dates. Stops on days the trip no longer has go back to the shortlist."""
+        days = dates.day_count
+        stops = [
+            s if s.day is None or s.day < days else s.model_copy(update={"day": None})
+            for s in self.stops
+        ]
+        return self.touched(**dates.model_dump(), stops=stops)
+
+    def with_places(self, place_ids: list[str], day: int | None) -> Trip:
+        """Add places at the end of the shortlist or of a day. A place already on the
+        shortlist is not listed twice; a day can repeat a place (the hotel, say)."""
+        self._check_day(day)
+        listed = {s.place_id for s in self.stops if s.day is None}
+        new = [
+            Stop(place_id=pid, day=day)
+            for pid in dict.fromkeys(place_ids)
+            if day is not None or pid not in listed
+        ]
+        return self.touched(stops=[*self.stops, *new])
+
+    def without(self, stop_id: str) -> Trip:
+        stops = [s for s in self.stops if s.id != stop_id]
+        if len(stops) == len(self.stops):
+            raise KeyError(stop_id)
+        return self.touched(stops=stops)
+
+    def arranged(self, layout: Layout) -> Trip:
+        """Reorder and move stops. The layout must name every stop exactly once."""
+        if len(layout.days) > self.day_count:
+            raise ValueError(f"this trip has {self.day_count} days")
+        order = [(sid, None) for sid in layout.places] + [
+            (sid, day) for day, ids in enumerate(layout.days) for sid in ids
+        ]
+        by_id = {s.id: s for s in self.stops}
+        if sorted(sid for sid, _ in order) != sorted(by_id):
+            raise ValueError("the layout must list every stop of the trip once")
+        stops = [by_id[sid].model_copy(update={"day": day}) for sid, day in order]
+        return self.touched(stops=stops)
+
+    def _check_day(self, day: int | None) -> None:
+        if day is not None and not 0 <= day < self.day_count:
+            raise ValueError(f"this trip has {self.day_count} days")

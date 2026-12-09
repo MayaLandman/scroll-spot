@@ -4,6 +4,17 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+- **My trips**, a trip planner in the spirit of Wanderlog. Pick a destination (the field suggests the cities and countries you have saved places in) and optional dates; the new trip opens with every saved place there on its "Places to visit" shortlist. The plan page has the list on one side and the map on the other: notes that save as you type, the shortlist, and one section per day with its own colour. Stops drag within a day and between days (mouse, touch or keyboard), or move with a menu; each day shows the rough walking or driving time to the next stop with a link to the real directions. Pins on the map carry the stop's number in its day's colour; tapping a row flies the map to it. On phones the map is a full screen behind a "Map" button.
+- Backend: `trips` table (migration 0003), `TripService`, and `/api/trips` endpoints to create, rename, date, fill, arrange and delete trips. A guest's trips move into the account on sign-in, like their places.
+- The top bar's field works from every screen: paste a video link to find its places, or type a place, city or country to find it in your lists (with counts, keyboard navigation and a combobox for screen readers).
+- My lists has its own search field and opens filtered from the top bar (`/lists?q=`).
+
+### Changed
+- My lists is grouped by country first (big, with its flag), then by city, then by category. Every level folds.
+- A new mark: one line spiralling inwards onto a dot, the feed you scroll and the place it lands on. It is drawn from arcs in a single path, used for the icon, the favicon and the top bar; the app icons were regenerated, with a full-bleed maskable icon.
+- The top bar is laid out like Wanderlog's: mark and name (home), tabs as pills with the lists count, the search field, language and account.
+
 ### Fixed
 - A cafe, restaurant, bar, shop or hotel is never pinned on a street, square or district. OpenStreetMap answered the cafe "כיכר 44" with Hostages Square ("כיכר" means square), and a Hebrew name can't be compared with the English one it returns; such hits are now rejected, so web research pins the place by its real address.
 - Directions pass a place id to Google Maps only when it is Google's own.

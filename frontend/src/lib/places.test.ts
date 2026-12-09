@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SavedPlace } from "../api/client";
-import { categoriesOf, directionsUrl, flag, groupByCity } from "./places";
+import { categoriesOf, directionsUrl, flag, groupByCity, groupByCountry } from "./places";
 
 const place = (name: string, city: string | null, category = "cafe", code = "IT"): SavedPlace => ({
   id: name,
@@ -95,5 +95,28 @@ describe("directionsUrl", () => {
       "Giolitti, Rome",
     );
     expect(params(directionsUrl({ name: "Giolitti" })).get("destination")).toBe("Giolitti");
+  });
+});
+
+describe("groupByCountry", () => {
+  it("puts cities under their country, biggest first, unknown last", () => {
+    const cities = groupByCity(
+      [
+        place("A", "Tel Aviv", "cafe", "IL"),
+        place("B", "Rome"),
+        place("C", "Milan"),
+        place("D", "Rome"),
+        place("E", "Somewhere", "cafe", ""),
+      ],
+      "No city",
+      "en",
+    );
+    const countries = groupByCountry(cities, "en", "Unknown");
+    expect(countries.map((c) => [c.name, c.count, c.cities.map((x) => x.city)])).toEqual([
+      ["Italy", 3, ["Rome", "Milan"]],
+      ["Israel", 1, ["Tel Aviv"]],
+      ["Unknown", 1, ["Somewhere"]],
+    ]);
+    expect(groupByCountry(cities, "he", "?")[0].name).toBe("איטליה");
   });
 });

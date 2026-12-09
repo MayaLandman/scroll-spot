@@ -1,0 +1,232 @@
+import { useDroppable } from "@dnd-kit/core";
+import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { clsx } from "clsx";
+import { Car, Footprints, GripVertical, Plus, Trash2 } from "lucide-react";
+
+import type { ReactNode } from "react";
+
+import { CategoryBadge } from "../../components/CategoryIcon";
+import { Fold } from "../../components/Fold";
+import { useI18n } from "../../i18n/context";
+import { cityName } from "../../lib/places";
+import {
+  dayColor,
+  legBetween,
+  legUrl,
+  sectionId,
+  type PlannedStop,
+  type SectionKey,
+} from "../../lib/trips";
+
+export interface SectionChoice {
+  key: SectionKey;
+  label: string;
+}
+
+/** One part of the plan, the shortlist or a day: its stops in order, which can be dragged
+ * within it and into other sections, and a way to add places from the lists. */
+export function PlanSection({
+  sectionKey,
+  title,
+  stops,
+  empty,
+  choices,
+  onAdd,
+  onMove,
+  onRemove,
+  onSelect,
+}: {
+  sectionKey: SectionKey;
+  title: ReactNode;
+  stops: PlannedStop[];
+  empty: string;
+  choices: SectionChoice[];
+  onAdd: () => void;
+  onMove: (stopId: string, to: SectionKey) => void;
+  onRemove: (stopId: string) => void;
+  onSelect: (stopId: string) => void;
+}) {
+  const { t } = useI18n();
+  const { setNodeRef, isOver } = useDroppable({ id: sectionId(sectionKey) });
+  const day = sectionKey === "short" ? null : sectionKey;
+
+  return (
+    <section id={sectionId(sectionKey)} className="scroll-mt-24">
+      <Fold defaultOpen summary={title}>
+        <SortableContext items={stops.map((s) => s.stop.id)} strategy={verticalListSortingStrategy}>
+          <ol
+            ref={setNodeRef}
+            className={clsx(
+              "min-h-16 space-y-1 rounded-3xl transition-colors",
+              isOver && stops.length === 0 && "bg-accent-soft",
+            )}
+          >
+            {stops.length === 0 && (
+              <li className="rounded-3xl border-2 border-dashed border-hairline px-5 py-5 text-center text-[15px] text-secondary">
+                {empty}
+              </li>
+            )}
+            {stops.map((planned, i) => (
+              <StopRow
+                key={planned.stop.id}
+                planned={planned}
+                number={day === null ? null : i + 1}
+                color={dayColor(day)}
+                next={day === null ? undefined : stops[i + 1]}
+                section={sectionKey}
+                choices={choices}
+                onMove={onMove}
+                onRemove={onRemove}
+                onSelect={onSelect}
+              />
+            ))}
+          </ol>
+        </SortableContext>
+        <button
+          type="button"
+          onClick={onAdd}
+          className="flex h-10 items-center gap-2 rounded-full px-4 text-[15px] font-semibold text-accent hover:bg-accent-soft"
+        >
+          <Plus className="size-4" aria-hidden />
+          {t.trips.addPlace}
+        </button>
+      </Fold>
+    </section>
+  );
+}
+
+function StopRow({
+  planned,
+  number,
+  color,
+  next,
+  section,
+  choices,
+  onMove,
+  onRemove,
+  onSelect,
+}: {
+  planned: PlannedStop;
+  number: number | null;
+  color: string;
+  next?: PlannedStop;
+  section: SectionKey;
+  choices: SectionChoice[];
+  onMove: (stopId: string, to: SectionKey) => void;
+  onRemove: (stopId: string) => void;
+  onSelect: (stopId: string) => void;
+}) {
+  const { t, lang } = useI18n();
+  const { stop, place } = planned;
+  const sortable = useSortable({ id: stop.id });
+  const city = cityName(place, lang);
+
+  return (
+    <li
+      ref={sortable.setNodeRef}
+      data-stop={stop.id}
+      style={{
+        transform: CSS.Translate.toString(sortable.transform),
+        transition: sortable.transition,
+      }}
+      className={clsx("relative", sortable.isDragging && "z-10 opacity-80")}
+    >
+      <div
+        className={clsx(
+          "group flex items-start gap-2 rounded-3xl bg-surface p-3 ring-1 ring-hairline transition-shadow",
+          sortable.isDragging ? "shadow-[var(--shadow-card)]" : "hover:ring-tertiary/60",
+        )}
+      >
+        <button
+          type="button"
+          {...sortable.attributes}
+          {...sortable.listeners}
+          aria-label={t.trips.drag}
+          title={t.trips.drag}
+          className="mt-1.5 grid h-8 w-6 shrink-0 cursor-grab touch-none place-items-center rounded-lg text-tertiary hover:bg-soft hover:text-secondary active:cursor-grabbing"
+        >
+          <GripVertical className="size-4" aria-hidden />
+        </button>
+        {number === null ? (
+          <CategoryBadge category={place.category} size="sm" />
+        ) : (
+          <span
+            className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-full text-[15px] font-bold text-white"
+            style={{ background: color }}
+          >
+            {number}
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={() => onSelect(stop.id)}
+          className="min-w-0 flex-1 space-y-0.5 text-start"
+        >
+          <span className="block truncate text-[17px] font-semibold">{place.name}</span>
+          <span className="block text-[14px] text-secondary">
+            {[t.categories[place.category] ?? place.category, city].filter(Boolean).join(" · ")}
+          </span>
+          {place.why && (
+            <span className="line-clamp-2 block text-[15px] leading-snug">{place.why}</span>
+          )}
+        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          {choices.length > 1 && (
+            <label className="relative">
+              <span className="sr-only">{t.trips.moveTo}</span>
+              <select
+                value={section === "short" ? "short" : String(section)}
+                onChange={(e) =>
+                  onMove(stop.id, e.target.value === "short" ? "short" : Number(e.target.value))
+                }
+                className="h-8 max-w-28 appearance-none truncate rounded-full bg-soft px-3 text-[13px] font-semibold text-secondary outline-none hover:bg-fill focus-visible:ring-2 focus-visible:ring-accent/40"
+              >
+                {choices.map((choice) => (
+                  <option key={String(choice.key)} value={String(choice.key)}>
+                    {choice.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <button
+            type="button"
+            onClick={() => onRemove(stop.id)}
+            aria-label={t.trips.remove}
+            title={t.trips.remove}
+            className="grid size-8 place-items-center rounded-full text-tertiary hover:bg-soft hover:text-ink"
+          >
+            <Trash2 className="size-4" aria-hidden />
+          </button>
+        </div>
+      </div>
+      {next && !sortable.isDragging && <Leg from={planned} to={next} />}
+    </li>
+  );
+}
+
+/** How far the next stop is, roughly, and a link to the real directions. */
+function Leg({ from, to }: { from: PlannedStop; to: PlannedStop }) {
+  const { t } = useI18n();
+  const leg = legBetween(from.place, to.place);
+  if (!leg) return <div className="ms-[3.25rem] h-3 border-s-2 border-dotted border-hairline" />;
+  const Icon = leg.walk ? Footprints : Car;
+  return (
+    <div className="ms-[3.25rem] flex items-center gap-2 border-s-2 border-dotted border-hairline py-1.5 ps-4 text-[13px] text-secondary">
+      <Icon className="size-3.5" aria-hidden />
+      <span>
+        {t.trips.minutes(leg.minutes)} {leg.walk ? t.trips.walk : t.trips.drive} ·{" "}
+        {t.trips.km(leg.km)}
+      </span>
+      <a
+        href={legUrl(from.place, to.place, leg.walk)}
+        target="_blank"
+        rel="noreferrer"
+        className="font-semibold text-accent hover:underline"
+      >
+        {t.trips.directions}
+      </a>
+    </div>
+  );
+}

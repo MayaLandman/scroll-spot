@@ -194,10 +194,125 @@ export interface paths {
         patch: operations["patch_place_api_places__place_id__patch"];
         trace?: never;
     };
+    "/api/trips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All trips, most recently changed first */
+        get: operations["list_trips_api_trips_get"];
+        put?: never;
+        /** Plan a trip; saved places there join its shortlist */
+        post: operations["create_trip_api_trips_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/{trip_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A trip with its places */
+        get: operations["get_trip_api_trips__trip_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete a trip (its places stay saved) */
+        delete: operations["delete_trip_api_trips__trip_id__delete"];
+        options?: never;
+        head?: never;
+        /** Rename the trip or edit its notes */
+        patch: operations["patch_trip_api_trips__trip_id__patch"];
+        trace?: never;
+    };
+    "/api/trips/{trip_id}/dates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set or clear the dates */
+        put: operations["set_dates_api_trips__trip_id__dates_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/{trip_id}/stops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add saved places to the shortlist or to a day */
+        post: operations["add_stops_api_trips__trip_id__stops_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/{trip_id}/stops/{stop_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take a stop off the plan */
+        delete: operations["remove_stop_api_trips__trip_id__stops__stop_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/{trip_id}/layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Reorder stops and move them between days */
+        put: operations["arrange_api_trips__trip_id__layout_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AddStops */
+        AddStops: {
+            /** Place Ids */
+            place_ids: string[];
+            /**
+             * Day
+             * @description Day index; null adds to places to visit
+             */
+            day?: number | null;
+        };
         /** BatchRequest */
         BatchRequest: {
             /**
@@ -237,6 +352,39 @@ export interface components {
             use_cache?: boolean;
             /** Urls */
             urls: string[];
+        };
+        /** Dates */
+        Dates: {
+            /** Start Date */
+            start_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
+        };
+        /**
+         * Destination
+         * @description Where the trip goes. City and country code come from a saved place when the
+         *     destination was picked from the user's lists; they decide which places join.
+         */
+        "Destination-Input": {
+            /** Label */
+            label: string;
+            /** City */
+            city?: string | null;
+            /** Country Code */
+            country_code?: string | null;
+        };
+        /**
+         * Destination
+         * @description Where the trip goes. City and country code come from a saved place when the
+         *     destination was picked from the user's lists; they decide which places join.
+         */
+        "Destination-Output": {
+            /** Label */
+            label: string;
+            /** City */
+            city: string | null;
+            /** Country Code */
+            country_code: string | null;
         };
         /** ExtractionResult */
         ExtractionResult: {
@@ -509,6 +657,16 @@ export interface components {
              */
             cost_usd: number | null;
         };
+        /**
+         * Layout
+         * @description Every stop of a trip, in order: the shortlist, then one list per day.
+         */
+        Layout: {
+            /** Places */
+            places?: string[];
+            /** Days */
+            days?: string[][];
+        };
         /** Me */
         Me: {
             user: components["schemas"]["User"] | null;
@@ -554,6 +712,16 @@ export interface components {
              * @description Link of the video it came from
              */
             source?: string | null;
+        };
+        /** NewTrip */
+        NewTrip: {
+            /** Start Date */
+            start_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /** Title */
+            title: string;
+            destination: components["schemas"]["Destination-Input"];
         };
         /** PlacePatch */
         PlacePatch: {
@@ -735,6 +903,8 @@ export interface components {
             moved_jobs: number;
             /** Moved Places */
             moved_places: number;
+            /** Moved Trips */
+            moved_trips: number;
         };
         /** StageTiming */
         StageTiming: {
@@ -742,6 +912,18 @@ export interface components {
             stage: string;
             /** Seconds */
             seconds: number;
+        };
+        /** Stop */
+        Stop: {
+            /** Id */
+            id: string;
+            /** Place Id */
+            place_id: string;
+            /**
+             * Day
+             * @description Day index from the start date; null: places to visit
+             */
+            day: number | null;
         };
         /** Transcript */
         Transcript: {
@@ -758,6 +940,64 @@ export interface components {
             end: number;
             /** Text */
             text: string;
+        };
+        /** Trip */
+        Trip: {
+            /** Start Date */
+            start_date: string | null;
+            /** End Date */
+            end_date: string | null;
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            destination: components["schemas"]["Destination-Output"];
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Stops */
+            stops: components["schemas"]["Stop"][];
+            /** Created At */
+            created_at: number;
+            /** Updated At */
+            updated_at: number;
+        };
+        /**
+         * TripDetail
+         * @description A trip with the saved places its stops point at.
+         */
+        TripDetail: {
+            /** Start Date */
+            start_date: string | null;
+            /** End Date */
+            end_date: string | null;
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            destination: components["schemas"]["Destination-Output"];
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Stops */
+            stops: components["schemas"]["Stop"][];
+            /** Created At */
+            created_at: number;
+            /** Updated At */
+            updated_at: number;
+            /** Places */
+            places: components["schemas"]["SavedPlace"][];
+        };
+        /** TripPatch */
+        TripPatch: {
+            /** Title */
+            title?: string | null;
+            /** Notes */
+            notes?: string | null;
         };
         /** User */
         User: {
@@ -1173,6 +1413,291 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedPlace"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_trips_api_trips_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Trip"][];
+                };
+            };
+        };
+    };
+    create_trip_api_trips_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTrip"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_trip_api_trips__trip_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_trip_api_trips__trip_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_trip_api_trips__trip_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_dates_api_trips__trip_id__dates_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Dates"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_stops_api_trips__trip_id__stops_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddStops"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_stop_api_trips__trip_id__stops__stop_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+                stop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    arrange_api_trips__trip_id__layout_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Layout"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripDetail"];
                 };
             };
             /** @description Validation Error */

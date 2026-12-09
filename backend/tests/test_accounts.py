@@ -194,3 +194,21 @@ def test_google_verifier_checks_issuer_and_verified_email(monkeypatch) -> None:
     claims |= {"email_verified": True, "iss": "evil.example"}
     with pytest.raises(InvalidToken):
         verifier.verify("good")
+
+
+def test_a_guests_trips_move_into_the_account_and_stay_private(app) -> None:
+    guest = TestClient(app)
+    guest.post("/api/places", json={"places": [_place("Roscioli")]})
+    trip = guest.post(
+        "/api/trips", json={"title": "Rome", "destination": {"label": "Rome", "city": "Rome"}}
+    ).json()
+
+    signed = guest.post("/api/auth/google", json={"credential": "maya-token"}).json()
+    assert signed["moved_trips"] == 1
+    assert [t["id"] for t in guest.get("/api/trips").json()] == [trip["id"]]
+
+    avner = TestClient(app)
+    avner.post("/api/auth/google", json={"credential": "avner-token"})
+    assert avner.get("/api/trips").json() == []
+    assert avner.get(f"/api/trips/{trip['id']}").status_code == 404
+    assert avner.delete(f"/api/trips/{trip['id']}").status_code == 404

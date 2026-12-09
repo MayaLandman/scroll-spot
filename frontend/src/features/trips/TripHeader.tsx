@@ -1,0 +1,131 @@
+import { CalendarDays } from "lucide-react";
+
+import { useState } from "react";
+
+import type { TripDetail } from "../../api/trips";
+import { useTripChanges } from "../../api/trips";
+import { Button } from "../../components/Button";
+import { useI18n } from "../../i18n/context";
+import { flag } from "../../lib/places";
+import { dayColor, formatRange, shortDay, tripDays } from "../../lib/trips";
+import { TripCover } from "./TripCover";
+
+/** The cover with the trip's name on a card over it, its dates, and a chip per day that
+ * jumps to it. */
+export function TripHeader({ trip }: { trip: TripDetail }) {
+  const { t, lang } = useI18n();
+  const { patch } = useTripChanges(trip.id);
+  const [title, setTitle] = useState(trip.title);
+  const [editing, setEditing] = useState(false);
+  const days = tripDays(trip);
+
+  const rename = () => {
+    const next = title.trim();
+    if (next && next !== trip.title) patch.mutate({ title: next });
+    else setTitle(trip.title);
+  };
+
+  return (
+    <header className="space-y-0">
+      <TripCover seed={trip.destination.label} className="h-44 sm:h-52" />
+      <div className="relative mx-4 -mt-20 space-y-4 rounded-3xl bg-surface p-5 shadow-[var(--shadow-card)] ring-1 ring-hairline sm:mx-6 sm:p-6">
+        <div className="flex items-center gap-3">
+          {flag(trip.destination.country_code) && (
+            <span aria-hidden className="text-[28px]">
+              {flag(trip.destination.country_code)}
+            </span>
+          )}
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            onBlur={rename}
+            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+            aria-label={t.trips.title}
+            maxLength={120}
+            className="min-w-0 flex-1 rounded-xl bg-transparent font-[family-name:var(--font-display)] text-[30px] font-semibold leading-tight outline-none focus:bg-soft sm:text-[36px]"
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[15px] text-secondary">
+          <button
+            type="button"
+            onClick={() => setEditing((v) => !v)}
+            aria-expanded={editing}
+            className="flex items-center gap-1.5 rounded-full font-semibold text-ink hover:text-accent"
+          >
+            <CalendarDays className="size-4" aria-hidden />
+            {trip.start_date && trip.end_date
+              ? formatRange(trip.start_date, trip.end_date, lang)
+              : t.trips.editDates}
+          </button>
+          {days.length > 0 && <span>{t.trips.days(days.length)}</span>}
+          <span>{t.trips.places(trip.stops.length)}</span>
+        </div>
+        {editing && <DatesForm trip={trip} onDone={() => setEditing(false)} />}
+        {days.length > 1 && (
+          <nav className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5">
+            {days.map((date, i) => (
+              <a
+                key={i}
+                href={`#day-${i}`}
+                className="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-soft px-3 text-[14px] font-semibold hover:bg-fill"
+              >
+                <span className="size-2 rounded-full" style={{ background: dayColor(i) }} />
+                {shortDay(date, lang)}
+              </a>
+            ))}
+          </nav>
+        )}
+      </div>
+    </header>
+  );
+}
+
+function DatesForm({ trip, onDone }: { trip: TripDetail; onDone: () => void }) {
+  const { t } = useI18n();
+  const { dates } = useTripChanges(trip.id);
+  const [start, setStart] = useState(trip.start_date ?? "");
+  const [end, setEnd] = useState(trip.end_date ?? "");
+  const save = (start_date: string | null, end_date: string | null) =>
+    dates.mutate({ start_date, end_date }, { onSuccess: onDone });
+  const [from, to] = [start || end, end || start].sort();
+  const shorter = tripDays({ start_date: from || null, end_date: to || null }).length;
+
+  return (
+    <div className="space-y-3 rounded-2xl bg-soft p-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2">
+          <span className="text-[14px] font-semibold">{t.trips.start}</span>
+          <input
+            type="date"
+            value={start}
+            onChange={(e) => setStart(e.target.value)}
+            className="h-10 rounded-xl bg-surface px-3 ring-1 ring-hairline"
+          />
+        </label>
+        <label className="flex items-center gap-2">
+          <span className="text-[14px] font-semibold">{t.trips.end}</span>
+          <input
+            type="date"
+            value={end}
+            min={start || undefined}
+            onChange={(e) => setEnd(e.target.value)}
+            className="h-10 rounded-xl bg-surface px-3 ring-1 ring-hairline"
+          />
+        </label>
+      </div>
+      {trip.stops.some((s) => s.day !== null && s.day >= shorter) && (
+        <p className="text-[14px] text-secondary">{t.trips.shorter}</p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={!from || dates.isPending} onClick={() => save(from, to)}>
+          {t.trips.save}
+        </Button>
+        {trip.start_date && (
+          <Button variant="secondary" disabled={dates.isPending} onClick={() => save(null, null)}>
+            {t.trips.clearDates}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}

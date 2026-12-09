@@ -7,8 +7,8 @@
 
 /* ScrollSpot design tokens: light, warm and natural. Linen and cream grounds, a deep
    sage for actions and pins' focus, green-black ink, a handwritten face for headings.
-   Every category keeps its own colour (lib/categories); the hibiscus pin lives on in
-   the logo. Every text pair here passes 4.5:1. One light theme, whatever the system's
+   Every category keeps its own colour (lib/categories); hibiscus is kept for the
+   logo alone. Every text pair here passes 4.5:1. One light theme, whatever the system's
    setting: the warm palette is the app's look. */
 :root {
   --canvas: #f7f2e9;
@@ -26,6 +26,7 @@
   --success: #3f7a5c;
   --warning: #c98a1e;
   --warning-soft: #f8ecd2;
+  --brand: #e6396a;
   color-scheme: light;
 }
 
@@ -45,6 +46,7 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
+  --color-brand: var(--brand);
   /* legacy names used across components */
   --color-action: var(--accent);
   --color-action-ink: var(--accent-ink);
@@ -157,6 +159,13 @@ details.fold[open] > summary .fold-chevron {
 }
 .pin-still {
   animation: none;
+}
+.pin-numbered {
+  color: #ffffff;
+  font: 700 15px/1 var(--font-sans);
+  box-shadow:
+    0 0 0 2px #ffffff,
+    0 2px 6px rgb(0 0 0 / 0.3);
 }
 .pin-flagged .pin-dot {
   box-shadow:

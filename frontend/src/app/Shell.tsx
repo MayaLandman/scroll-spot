@@ -1,44 +1,54 @@
 import { clsx } from "clsx";
-import { Bookmark, Search } from "lucide-react";
-import { NavLink, Outlet } from "react-router";
+import { Bookmark, Globe, Luggage, Search } from "lucide-react";
+import { NavLink, Outlet, useMatches } from "react-router";
 
 import { useCallback, useState } from "react";
 
 import { useHealth, useMe, usePlaces } from "../api/hooks";
 import { AccountSheet, Avatar } from "../features/account/AccountSheet";
 import { OpenAccountContext } from "../features/account/openAccount";
+import { SearchBar } from "../features/search/SearchBar";
 import { useI18n } from "../i18n/context";
 import { Logo } from "./Logo";
 
-/** Top bar on every screen; tabs sit in the top bar on wide screens and in a bottom
- * tab bar on phones, where thumbs reach them. */
+/** Pages that lay out the full window themselves (a list beside a map) say so in their
+ * route's handle. */
+export interface RouteHandle {
+  wide?: boolean;
+}
+
+const toTop = () => window.scrollTo({ top: 0 });
+
+/** The top bar on every screen: the mark and name (home), the tabs, a field that finds a
+ * video's places or a saved one, and the account. On phones the tabs move to a bottom
+ * bar, where thumbs reach them. */
 export function Shell() {
   const { t, toggle } = useI18n();
   const count = usePlaces().data?.length ?? 0;
   const demo = useHealth().data?.demo ?? false;
   const me = useMe().data;
+  const wide = useMatches().some((m) => (m.handle as RouteHandle | undefined)?.wide);
   const [account, setAccount] = useState(false);
   const openAccount = useCallback(() => setAccount(true), []);
   const tabs = [
     { to: "/", label: t.tabs.analyze, icon: Search, end: true },
     { to: "/lists", label: t.tabs.lists, icon: Bookmark, badge: count },
+    { to: "/trips", label: t.tabs.trips, icon: Luggage },
   ];
 
   return (
-    <div className="min-h-dvh pb-24 sm:pb-12">
-      <header className="sticky top-0 z-30 border-b border-hairline bg-canvas/85 backdrop-blur-xl">
+    <div className={clsx("min-h-dvh", wide ? "pb-16 sm:pb-0" : "pb-24 sm:pb-12")}>
+      <header className="sticky top-0 z-30 border-b border-hairline bg-surface/90 backdrop-blur-xl">
         {/* One fixed layout in both languages, so switching language doesn't move the bar. */}
         <div
           dir="rtl"
-          className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-5"
+          className={clsx("mx-auto flex h-16 items-center gap-5 px-5", !wide && "max-w-6xl")}
         >
-          <NavLink
-            to="/"
-            className="flex items-center gap-2.5 font-[family-name:var(--font-display)] text-[22px] font-semibold"
-            dir="ltr"
-          >
-            <Logo className="size-9" />
-            {t.brand}
+          <NavLink to="/" onClick={toTop} className="flex shrink-0 items-center gap-2" dir="ltr">
+            <Logo className="size-8 text-brand" />
+            <span className="font-[family-name:var(--font-display)] text-[22px] font-semibold tracking-tight">
+              {t.brand}
+            </span>
           </NavLink>
           <nav className="hidden items-center gap-1 sm:flex">
             {tabs.map((tab) => (
@@ -46,32 +56,38 @@ export function Shell() {
                 key={tab.to}
                 to={tab.to}
                 end={tab.end}
+                onClick={toTop}
                 className={({ isActive }) =>
                   clsx(
-                    "relative px-3 py-2 text-[16px] font-semibold transition-colors",
-                    isActive
-                      ? "text-ink after:absolute after:inset-x-3 after:-bottom-[13px] after:h-[3px] after:rounded-full after:bg-accent"
-                      : "text-secondary hover:text-ink",
+                    "flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[15px] font-semibold transition-colors",
+                    isActive ? "bg-soft text-ink" : "text-secondary hover:text-ink",
                   )
                 }
               >
                 {tab.label}
+                {!!tab.badge && (
+                  <span className="min-w-5 rounded-full bg-accent-soft px-1.5 text-center text-[12px] leading-5 text-accent">
+                    {tab.badge}
+                  </span>
+                )}
               </NavLink>
             ))}
           </nav>
-          <div className="flex items-center gap-3">
+          <div className="ms-auto flex items-center gap-2">
+            <SearchBar className="hidden md:block md:w-72 lg:w-96" />
             <button
               type="button"
               onClick={toggle}
-              className="text-[15px] font-semibold text-secondary hover:text-ink"
+              className="flex h-9 items-center gap-1.5 rounded-full px-3 text-[15px] font-semibold text-secondary transition-colors hover:bg-soft hover:text-ink"
             >
+              <Globe className="size-4" aria-hidden />
               {t.language}
             </button>
             {me &&
               (me.user ? (
                 <button
                   type="button"
-                  onClick={() => setAccount(true)}
+                  onClick={openAccount}
                   aria-label={t.account.title}
                   className="rounded-full"
                 >
@@ -80,7 +96,7 @@ export function Shell() {
               ) : (
                 <button
                   type="button"
-                  onClick={() => setAccount(true)}
+                  onClick={openAccount}
                   className="h-9 rounded-full bg-accent px-4 text-[15px] font-semibold text-accent-ink"
                 >
                   {t.account.signIn}
@@ -98,20 +114,21 @@ export function Shell() {
         )}
       </header>
 
-      <main className="mx-auto max-w-6xl px-5">
+      <main className={clsx(!wide && "mx-auto max-w-6xl px-5")}>
         <OpenAccountContext.Provider value={openAccount}>
           <Outlet />
         </OpenAccountContext.Provider>
       </main>
       <AccountSheet open={account} onClose={() => setAccount(false)} />
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-canvas/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:hidden">
-        <div dir="rtl" className="grid grid-cols-2">
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-surface/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:hidden">
+        <div dir="rtl" className="grid grid-cols-3">
           {tabs.map(({ to, label, icon: Icon, end, badge }) => (
             <NavLink
               key={to}
               to={to}
               end={end}
+              onClick={toTop}
               className={({ isActive }) =>
                 clsx(
                   "flex flex-col items-center gap-0.5 pb-1.5 pt-2 text-[12px] font-semibold",

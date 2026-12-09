@@ -76,6 +76,8 @@ export interface MapPoint {
   videos?: string[];
   flagged?: boolean;
   approximate?: boolean;
+  /** Shown on the pin instead of the emoji: a stop's number in its day's colour. */
+  badge?: { text: string; color: string };
 }
 
 /** The note to paste into a saved place in Google Maps: why it was recommended, then
@@ -123,4 +125,45 @@ export function cityName(
   return lang === "he"
     ? place.city_local || place.city || null
     : place.city || place.city_local || null;
+}
+
+/** A country's name in the app's language, from its ISO code ("IT" -> "איטליה"). */
+export function countryName(code: string | null | undefined, lang: string): string | null {
+  if (!code) return null;
+  try {
+    return new Intl.DisplayNames([lang], { type: "region" }).of(code.toUpperCase()) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+export interface CountryGroup {
+  key: string;
+  code: string | null;
+  name: string;
+  cities: CityGroup[];
+  count: number;
+}
+
+/** City groups under their country, the country with most places first. Cities whose
+ * country is unknown share one group, last. */
+export function groupByCountry(cities: CityGroup[], lang: string, unknown: string): CountryGroup[] {
+  const groups = new Map<string, CountryGroup>();
+  for (const city of cities) {
+    const key = city.countryCode?.toUpperCase() ?? "";
+    const group = groups.get(key) ?? {
+      key: key || "unknown",
+      code: key || null,
+      name: countryName(key, lang) ?? unknown,
+      cities: [],
+      count: 0,
+    };
+    group.cities.push(city);
+    group.count += city.places.length;
+    groups.set(key, group);
+  }
+  return [...groups.values()].sort(
+    (a, b) =>
+      Number(!a.code) - Number(!b.code) || b.count - a.count || a.name.localeCompare(b.name),
+  );
 }

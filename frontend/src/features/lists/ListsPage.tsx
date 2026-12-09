@@ -1,7 +1,7 @@
 import { clsx } from "clsx";
-import { Check, ExternalLink, Map as MapIcon, MapPinned, Trash2 } from "lucide-react";
+import { Check, ExternalLink, Map as MapIcon, MapPinned, Search, Trash2, X } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import type { SavedPlace } from "../../api/client";
 import { useDeletePlace, useMe, usePlaces, useUpdatePlace } from "../../api/hooks";
@@ -19,9 +19,12 @@ import {
   flag,
   groupByCategory,
   groupByCity,
+  groupByCountry,
   placeNote,
   type CityGroup,
+  type CountryGroup,
 } from "../../lib/places";
+import { placeMatches } from "../../lib/search";
 import { SignInPanel } from "../account/AccountSheet";
 import { GuidedAdd } from "../guided/GuidedAdd";
 
@@ -29,11 +32,19 @@ export function ListsPage() {
   const { t, lang } = useI18n();
   const places = usePlaces();
   const guest = useMe().data?.guest ?? false;
+  const [params, setParams] = useSearchParams();
+  const q = params.get("q") ?? "";
   const [category, setCategory] = useState<string | null>(null);
   const all = useMemo(() => places.data ?? [], [places.data]);
-  const visible = category ? all.filter((p) => p.category === category) : all;
-  const groups = useMemo(() => groupByCity(visible, t.lists.unknownCity, lang), [visible, t, lang]);
+  const countries = useMemo(() => {
+    const visible = all.filter(
+      (p) => (!category || p.category === category) && placeMatches(p, q, lang),
+    );
+    const cities = groupByCity(visible, t.lists.unknownCity, lang);
+    return groupByCountry(cities, lang, t.lists.unknownCountry);
+  }, [all, category, q, t, lang]);
   const categories = useMemo(() => categoriesOf(all), [all]);
+  const search = (value: string) => setParams(value ? { q: value } : {}, { replace: true });
 
   if (places.isLoading) return null;
   if (all.length === 0) {
@@ -59,6 +70,27 @@ export function ListsPage() {
           <h1 className="text-[40px] font-semibold">{t.lists.title}</h1>
           <p className="text-secondary">{t.lists.count(all.length)}</p>
         </div>
+        <label className="flex h-11 max-w-md items-center gap-2 rounded-full bg-surface px-4 ring-1 ring-hairline focus-within:ring-2 focus-within:ring-accent/40">
+          <Search className="size-4 shrink-0 text-tertiary" aria-hidden />
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => search(e.target.value)}
+            aria-label={t.lists.search}
+            placeholder={t.lists.search}
+            className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-tertiary [&::-webkit-search-cancel-button]:hidden"
+          />
+          {q && (
+            <button
+              type="button"
+              onClick={() => search("")}
+              aria-label={t.lists.clear}
+              className="grid size-7 place-items-center rounded-full text-secondary hover:bg-soft"
+            >
+              <X className="size-4" aria-hidden />
+            </button>
+          )}
+        </label>
         {categories.length > 1 && (
           <div className="-mx-1 -my-1 flex gap-2 overflow-x-auto px-1 py-1.5" role="group">
             {[null, ...categories].map((c) => (
@@ -85,14 +117,47 @@ export function ListsPage() {
           <SignInPanel onSignedIn={() => undefined} message={t.account.guestPrompt} />
         </div>
       )}
-      {groups.map((group) => (
-        <CitySection key={group.key} group={group} />
+      {q && (
+        <p className="px-1 text-[15px] text-secondary">
+          {countries.length ? t.lists.results(q) : t.lists.noResults}
+        </p>
+      )}
+      {countries.map((country) => (
+        // Keyed by the search too: a new search opens every section it found something in.
+        <CountrySection key={`${country.key}|${q}`} country={country} open={!!q} />
       ))}
     </div>
   );
 }
 
-function CitySection({ group }: { group: CityGroup }) {
+/** A country, big, with its cities inside. */
+function CountrySection({ country, open }: { country: CountryGroup; open: boolean }) {
+  const { t } = useI18n();
+  return (
+    <Fold
+      defaultOpen
+      summary={
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+          <h2 className="flex items-center gap-3 text-[34px] font-semibold leading-tight">
+            {flag(country.code) && <span aria-hidden>{flag(country.code)}</span>}
+            {country.name}
+          </h2>
+          <span className="text-[14px] text-secondary">
+            {t.lists.countryCount(country.count, country.cities.length)}
+          </span>
+        </div>
+      }
+    >
+      <div className="space-y-2 border-s-2 border-hairline ps-4 sm:ps-5">
+        {country.cities.map((group) => (
+          <CitySection key={group.key} group={group} open={open} />
+        ))}
+      </div>
+    </Fold>
+  );
+}
+
+function CitySection({ group, open }: { group: CityGroup; open: boolean }) {
   const { t, lang } = useI18n();
   const update = useUpdatePlace();
   const [showMap, setShowMap] = useState(false);
@@ -123,12 +188,10 @@ function CitySection({ group }: { group: CityGroup }) {
 
   return (
     <Fold
+      defaultOpen={open}
       summary={
         <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-          <h2 className="flex items-center gap-2 text-[30px] font-semibold">
-            {flag(group.countryCode) && <span aria-hidden>{flag(group.countryCode)}</span>}
-            {group.city}
-          </h2>
+          <h3 className="text-[25px] font-semibold">{group.city}</h3>
           <span className="text-[13px] text-secondary">
             {t.lists.inGoogle(done, group.places.length)}
           </span>
@@ -159,13 +222,14 @@ function CitySection({ group }: { group: CityGroup }) {
       {categories.map(({ category, places }) => (
         <Fold
           key={category}
+          defaultOpen={open}
           className="rounded-3xl bg-soft px-3 py-1"
           summary={
-            <h3 className="flex items-center gap-2.5 text-[19px] font-semibold">
+            <h4 className="flex items-center gap-2.5 text-[19px] font-semibold">
               <CategoryBadge category={category} size="sm" />
               {t.categoriesPlural[category] ?? t.categories[category] ?? category}
               <span className="font-normal text-secondary">{places.length}</span>
-            </h3>
+            </h4>
           }
         >
           <ul className="space-y-3 pb-3">

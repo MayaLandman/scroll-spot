@@ -6,7 +6,8 @@ from pydantic import Field, HttpUrl
 
 from scrollspot.domain.base import Schema
 from scrollspot.domain.jobs import JobOptions
-from scrollspot.domain.library import NewPlace
+from scrollspot.domain.library import NewPlace, SavedPlace
+from scrollspot.domain.trips import Dates, Destination, Trip
 
 MAX_BATCH = 20
 
@@ -38,3 +39,24 @@ class Health(Schema):
 
 class Removed(Schema):
     removed: int
+
+
+class NewTrip(Dates):
+    title: str = Field(min_length=1, max_length=120)
+    destination: Destination
+
+
+class TripPatch(Schema):
+    title: str | None = Field(default=None, min_length=1, max_length=120)
+    notes: str | None = Field(default=None, max_length=20_000)
+
+
+class AddStops(Schema):
+    place_ids: list[str] = Field(min_length=1, max_length=200)
+    day: int | None = Field(default=None, description="Day index; null adds to places to visit")
+
+
+class TripDetail(Trip):
+    """A trip with the saved places its stops point at."""
+
+    places: list[SavedPlace]

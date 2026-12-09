@@ -17,6 +17,7 @@ from scrollspot.adapters.db import (
     SqlJobRepository,
     SqlPlaceRepository,
     SqlResultCache,
+    SqlTripRepository,
     SqlUserRepository,
     make_engine,
     migrate,
@@ -28,6 +29,7 @@ from scrollspot.domain.ports import IdentityVerifier, JobQueue
 from scrollspot.services.accounts import AccountService
 from scrollspot.services.jobs import JobService, PipelineFactory
 from scrollspot.services.pipeline import Pipeline
+from scrollspot.services.trips import TripService
 
 log = logging.getLogger(__name__)
 
@@ -41,6 +43,8 @@ class Container:
     cache: SqlResultCache
     job_service: JobService
     users: SqlUserRepository
+    trips: SqlTripRepository
+    trip_service: TripService
     accounts: AccountService | None = None
     queue: JobQueue | None = field(default=None)
 
@@ -75,13 +79,16 @@ def build_container(
         pipelines = DemoPipeline  # type: ignore[assignment]
     service = JobService(jobs, pipelines or default_pipelines)
     users = SqlUserRepository(engine)
-    container = Container(settings, engine, jobs, places, cache, service, users)
+    trips = SqlTripRepository(engine)
+    container = Container(
+        settings, engine, jobs, places, cache, service, users, trips, TripService(trips, places)
+    )
     if verifier is None and settings.google_client_id:
         from scrollspot.adapters.identity import GoogleIdentityVerifier
 
         verifier = GoogleIdentityVerifier(settings.google_client_id)
     if verifier is not None:
-        container.accounts = AccountService(users, jobs, places, verifier)
+        container.accounts = AccountService(users, jobs, places, trips, verifier)
     if queue:
         container.queue = (
             RedisQueue(settings.redis_url)

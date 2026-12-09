@@ -10,6 +10,7 @@ from scrollspot.adapters.db import SqlJobRepository, SqlPlaceRepository, SqlResu
 from scrollspot.bootstrap import Container
 from scrollspot.domain.users import LOCAL_OWNER, new_guest_id
 from scrollspot.services.jobs import JobService
+from scrollspot.services.trips import TripService
 
 
 def container(request: Request) -> Container:
@@ -52,7 +53,12 @@ def _service(c: ContainerDep) -> JobService:
     return c.job_service
 
 
+def _trips(c: ContainerDep) -> TripService:
+    return c.trip_service
+
+
 Jobs = Annotated[SqlJobRepository, Depends(_jobs)]
 Places = Annotated[SqlPlaceRepository, Depends(_places)]
 Cache = Annotated[SqlResultCache, Depends(_cache)]
 Service = Annotated[JobService, Depends(_service)]
+Trips = Annotated[TripService, Depends(_trips)]

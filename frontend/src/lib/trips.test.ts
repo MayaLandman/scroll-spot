@@ -1,0 +1,110 @@
+import { describe, expect, it } from "vitest";
+
+import type { SavedPlace } from "../api/client";
+import { arranged, type TripDetail } from "../api/trips";
+import {
+  destinationsOf,
+  layoutOf,
+  legBetween,
+  moveStop,
+  planOf,
+  sectionKey,
+  tripDays,
+} from "./trips";
+
+const place = (id: string, city = "Rome", lat = 41.9, lon = 12.48): SavedPlace => ({
+  id,
+  name: id,
+  category: "cafe",
+  city,
+  city_local: city === "Rome" ? "רומא" : city,
+  country_code: "IT",
+  country: "Italy",
+  address: null,
+  lat,
+  lon,
+  maps_url: "https://maps.google.com",
+  sources: [],
+  in_google: false,
+  saved_at: 1,
+  why: "",
+});
+
+const trip: TripDetail = {
+  id: "t",
+  title: "Rome",
+  destination: { label: "Rome", city: "Rome", country_code: "IT" },
+  start_date: "2026-10-30",
+  end_date: "2026-11-01",
+  notes: "",
+  created_at: 1,
+  updated_at: 1,
+  stops: [
+    { id: "s1", place_id: "a", day: null },
+    { id: "s2", place_id: "b", day: 1 },
+    { id: "s3", place_id: "gone", day: 1 },
+    { id: "s4", place_id: "c", day: 1 },
+  ],
+  places: [place("a"), place("b"), place("c")],
+};
+
+describe("trips", () => {
+  it("lists the days across a month end", () => {
+    expect(tripDays(trip).map((d) => d.getDate())).toEqual([30, 31, 1]);
+    expect(tripDays({ start_date: null, end_date: null })).toEqual([]);
+  });
+
+  it("plans sections without places that were removed, and keeps them in the layout", () => {
+    const plan = planOf(trip);
+    expect(plan.shortlist.map((s) => s.place.id)).toEqual(["a"]);
+    expect(plan.days.map((d) => d.map((s) => s.place.id))).toEqual([[], ["b", "c"], []]);
+    expect(layoutOf(plan, trip)).toEqual({ places: ["s1", "s3"], days: [[], ["s2", "s4"], []] });
+  });
+
+  it("applies a layout the way the server will", () => {
+    const moved = arranged(trip, { places: [], days: [["s4", "s1"], ["s2", "s3"], []] });
+    expect(moved.stops.map((s) => [s.id, s.day])).toEqual([
+      ["s4", 0],
+      ["s1", 0],
+      ["s2", 1],
+      ["s3", 1],
+    ]);
+  });
+
+  it("estimates walking and driving between stops", () => {
+    const near = legBetween(place("x", "Rome", 41.9, 12.48), place("y", "Rome", 41.905, 12.48));
+    expect(near?.walk).toBe(true);
+    expect(near?.minutes).toBeGreaterThan(5);
+    const far = legBetween(place("x"), place("y", "Rome", 41.8, 12.6));
+    expect(far?.walk).toBe(false);
+    expect(legBetween(place("x"), { ...place("y"), lat: null })).toBeNull();
+  });
+
+  it("offers saved cities, then countries, as destinations", () => {
+    const options = destinationsOf([place("a"), place("b"), place("c", "Milan")], "he");
+    expect(options.map((o) => [o.label, o.count])).toEqual([
+      ["רומא", 2],
+      ["Milan", 1],
+      ["איטליה", 3],
+    ]);
+  });
+});
+
+describe("moving stops", () => {
+  it("moves within and across sections, clamping the index", () => {
+    const plan = planOf(trip);
+    const ids = (p: ReturnType<typeof planOf>) => [
+      p.shortlist.map((s) => s.stop.id),
+      ...p.days.map((d) => d.map((s) => s.stop.id)),
+    ];
+    expect(ids(moveStop(plan, "s4", 1, 0))).toEqual([["s1"], [], ["s4", "s2"], []]);
+    expect(ids(moveStop(plan, "s1", 2, 9))).toEqual([[], [], ["s2", "s4"], ["s1"]]);
+    expect(ids(moveStop(plan, "s2", "short", 0))).toEqual([["s2", "s1"], [], ["s4"], []]);
+    expect(moveStop(plan, "nope", 0, 0)).toBe(plan);
+    expect([sectionKey("short"), sectionKey("day-12"), sectionKey("s1")]).toEqual([
+      "short",
+      12,
+      null,
+    ]);
+  });
+});

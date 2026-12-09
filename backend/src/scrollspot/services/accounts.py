@@ -5,7 +5,13 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 
-from scrollspot.domain.ports import IdentityVerifier, JobRepository, PlaceRepository, UserRepository
+from scrollspot.domain.ports import (
+    IdentityVerifier,
+    JobRepository,
+    PlaceRepository,
+    TripRepository,
+    UserRepository,
+)
 from scrollspot.domain.users import LOCAL_OWNER, User, is_guest
 
 log = logging.getLogger(__name__)
@@ -17,6 +23,7 @@ class SignIn:
     created: bool
     moved_jobs: int
     moved_places: int
+    moved_trips: int
 
 
 class AccountService:
@@ -25,11 +32,13 @@ class AccountService:
         users: UserRepository,
         jobs: JobRepository,
         places: PlaceRepository,
+        trips: TripRepository,
         verifier: IdentityVerifier,
     ) -> None:
         self.users = users
         self.jobs = jobs
         self.places = places
+        self.trips = trips
         self.verifier = verifier
 
     def sign_in(self, token: str, previous_owner: str | None) -> SignIn:
@@ -38,23 +47,25 @@ class AccountService:
         with only the searches its owner ran, never the install's no-account history."""
         identity = self.verifier.verify(token)
         user, created = self.users.upsert(identity)
-        moved_jobs = moved_places = 0
+        moved_jobs = moved_places = moved_trips = 0
         if previous_owner and is_guest(previous_owner):
             moved_jobs = self.jobs.transfer(previous_owner, user.id)
             moved_places = self.places.transfer(previous_owner, user.id)
+            moved_trips = self.trips.transfer(previous_owner, user.id)
         log.info(
             "signed in",
             extra={"user": user.id, "new": created, "jobs": moved_jobs, "places": moved_places},
         )
-        return SignIn(user, created, moved_jobs, moved_places)
+        return SignIn(user, created, moved_jobs, moved_places, moved_trips)
 
     def reset(self, email: str) -> tuple[User, int, int] | None:
-        """Give an account a fresh start: its searches and saved places go back to the
-        install's no-account history (nothing is deleted). None if no such account."""
+        """Give an account a fresh start: its searches, saved places and trips go back to
+        the install's no-account history (nothing is deleted). None if no such account."""
         user = self.users.by_email(email)
         if user is None:
             return None
         jobs = self.jobs.transfer(user.id, LOCAL_OWNER)
         places = self.places.transfer(user.id, LOCAL_OWNER)
+        self.trips.transfer(user.id, LOCAL_OWNER)
         log.info("account reset", extra={"user": user.id, "jobs": jobs, "places": places})
         return user, jobs, places

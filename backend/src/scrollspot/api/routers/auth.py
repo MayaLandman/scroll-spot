@@ -28,6 +28,7 @@ class SignedIn(Schema):
     created: bool
     moved_jobs: int
     moved_places: int
+    moved_trips: int
 
 
 @router.get("/me", summary="Who is signed in, and whether sign-in is available")
@@ -58,6 +59,7 @@ def google(body: GoogleSignIn, request: Request, c: ContainerDep, owner: Owner) 
         created=result.created,
         moved_jobs=result.moved_jobs,
         moved_places=result.moved_places,
+        moved_trips=result.moved_trips,
     )
 
 
