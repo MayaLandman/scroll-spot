@@ -50,7 +50,8 @@ export function ResultView({ job }: { job: Job }) {
                 mapsUrl: p.maps_url,
                 // A pin at a nearby landmark carries the landmark's address: name the city.
                 address: p.geo.approximate ? null : p.geo.address,
-                placeId: p.geo.place_id,
+                // Only Google's own ids mean anything to Google Maps.
+                placeId: p.geo.provider === "google" ? p.geo.place_id : null,
                 videos: [job.url],
                 flagged: p.needs_review && p.review_reason !== "approximate",
                 approximate: p.geo.approximate,

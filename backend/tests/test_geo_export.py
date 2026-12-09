@@ -223,3 +223,32 @@ def test_google_place_id_gives_a_link_to_exactly_one_place() -> None:
 
     url = place_url("ChIJabc123", "Trinità dei Monti")
     assert url.endswith("&query_place_id=ChIJabc123") and "query=Trinit%C3%A0+dei+Monti" in url
+
+
+def test_a_cafe_is_never_pinned_on_a_square(settings, monkeypatch) -> None:
+    """OpenStreetMap answers the cafe "כיכר 44" with a square ("כיכר" means square)."""
+    from scrollspot.domain.models import Place
+
+    square = {
+        "lat": "32.077",
+        "lon": "34.787",
+        "name": "Hostages Square",
+        "category": "highway",
+        "type": "pedestrian",
+        "display_name": "Hostages Square, Tel Aviv",
+        "osm_type": "relation",
+        "osm_id": 1,
+    }
+    geo = NominatimGeocoder(
+        settings,
+        client=httpx.Client(
+            transport=httpx.MockTransport(lambda r: httpx.Response(200, json=[square]))
+        ),
+    )
+    monkeypatch.setattr(geo, "_throttle", lambda: None)
+    cafe = Place(name="כיכר 44", category="cafe", city="Tel Aviv", country="Israel")
+    assert geo.locate(cafe) is None  # left for web research to find its real address
+
+    sight = Place(name="Hostages Square", category="attraction", city="Tel Aviv")
+    match = geo.locate(sight)
+    assert match and match.name == "Hostages Square"  # a square that is the sight is fine

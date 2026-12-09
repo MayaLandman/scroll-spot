@@ -78,6 +78,24 @@ def _same_place(place: Place, found_name: str | None) -> bool:
     return score is None or score >= MISMATCH_BELOW
 
 
+# A venue is never a street, a square or a district. Without this, OpenStreetMap answers
+# a cafe called "כיכר 44" with a square ("כיכר" means square), and a Hebrew name can't
+# be compared with the English one it returns, so the name check can't catch it.
+VENUES = frozenset(
+    {"restaurant", "cafe", "bar", "bakery", "pastry", "gelato", "pizzeria", "shop", "hotel"}
+)
+NOT_VENUES = frozenset(
+    {"highway", "place", "boundary", "landuse", "railway", "waterway", "natural"}
+)
+
+
+def _plausible(place: Place, hit: dict) -> bool:
+    """Whether an OpenStreetMap hit can be the place: the right kind of thing, by name."""
+    if place.category in VENUES and hit.get("category") in NOT_VENUES:
+        return False
+    return _same_place(place, hit.get("name"))
+
+
 def _queries(place: Place) -> list[str]:
     """Most specific first, then progressively looser."""
     parts = [
@@ -124,7 +142,7 @@ class NominatimGeocoder:
     def locate(self, place: Place) -> GeoMatch | None:
         for query in _queries(place):
             hit = self._search(query)
-            if hit and _same_place(place, hit.get("name")):
+            if hit and _plausible(place, hit):
                 return GeoMatch(
                     provider="nominatim",
                     name=hit.get("name") or place.name,
