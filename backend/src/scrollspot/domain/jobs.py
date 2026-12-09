@@ -61,3 +61,7 @@ class JobSummary(Schema):
     summary: str = ""
     places: int = 0
     cached: bool = False
+    language: str = Field(default="en", description="Language the summary is written in")
+    translations: dict[str, str] = Field(
+        default_factory=dict, description="The summary in other languages, by language code"
+    )

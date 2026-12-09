@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 
+from scrollspot.adapters.geocoding import Geocoder
 from scrollspot.domain.library import SavedPlace
 from scrollspot.domain.ports import PlaceRepository, TripRepository
 from scrollspot.domain.trips import Dates, Destination, Layout, Trip
+
+log = logging.getLogger(__name__)
 
 
 class TripNotFound(LookupError):
@@ -14,22 +18,46 @@ class TripNotFound(LookupError):
 
 
 class TripService:
-    def __init__(self, trips: TripRepository, places: PlaceRepository) -> None:
+    def __init__(
+        self, trips: TripRepository, places: PlaceRepository, geocoder: Geocoder | None = None
+    ) -> None:
         self.trips = trips
         self.places = places
+        self.geocoder = geocoder
+        self._unlocatable: set[str] = set()
 
-    def create(self, title: str, destination: Destination, dates: Dates, owner: str) -> Trip:
-        """A new trip starts with every saved place at its destination on the shortlist."""
+    def create(self, title: str | None, destination: Destination, dates: Dates, owner: str) -> Trip:
+        """A new trip starts with every saved place at its destination on the shortlist,
+        and the map centred on the destination before any place is added."""
         saved = self.places.all(owner)
         shortlist = [p.id for p in reversed(saved) if destination.includes(p)]
-        trip = Trip(title=title, destination=destination, **dates.model_dump())
+        trip = Trip(title=title, destination=self._located(destination), **dates.model_dump())
         return self.trips.save(trip.with_places(shortlist, day=None), owner)
 
     def get(self, trip_id: str, owner: str) -> Trip:
         trip = self.trips.get(trip_id, owner)
         if trip is None:
             raise TripNotFound(trip_id)
+        if trip.destination.lat is None and trip.destination.label not in self._unlocatable:
+            # Trips made before destinations had a point get one the first time they open.
+            located = self._located(trip.destination)
+            if located.lat is not None:
+                trip = self.trips.save(trip.model_copy(update={"destination": located}), owner)
         return trip
+
+    def _located(self, destination: Destination) -> Destination:
+        if self.geocoder is None or destination.lat is not None:
+            return destination
+        query = destination.city or destination.label
+        try:
+            point = self.geocoder.locate_address(query)
+        except Exception as e:
+            log.warning("could not locate destination", extra={"query": query, "error": str(e)})
+            point = None
+        if point is None:
+            self._unlocatable.add(destination.label)
+            return destination
+        return destination.model_copy(update={"lat": point[0], "lon": point[1]})
 
     def places_of(self, trip: Trip, owner: str) -> list[SavedPlace]:
         """The saved places a trip points at. A place removed from the lists since is

@@ -10,18 +10,23 @@ import {
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { clsx } from "clsx";
-import { ArrowRight, List, Map as MapIcon, Trash2 } from "lucide-react";
+import { ArrowRight, List, Map as MapIcon, Route, Trash2 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router";
 
 import { useMemo, useState } from "react";
 
+import { usePlaces } from "../../api/hooks";
 import { useDeleteTrip, useTrip, useTripChanges, type TripDetail } from "../../api/trips";
+import { CategoryBadge } from "../../components/CategoryIcon";
+import { strings } from "../../i18n/strings";
 import { MapView } from "../../components/MapView";
 import { useI18n } from "../../i18n/context";
 import { useMediaQuery } from "../../lib/media";
-import { cityName, googleMapsUrl, type MapPoint } from "../../lib/places";
+import { cityName, googleMapsUrl, nameOf, whyOf, type MapPoint } from "../../lib/places";
 import {
   dayColor,
+  dayRouteUrl,
+  destinationName,
   formatDay,
   layoutOf,
   moveStop,
@@ -32,6 +37,7 @@ import {
   stopsIn,
   tripDays,
   type Plan,
+  type PlannedStop,
   type SectionKey,
 } from "../../lib/trips";
 import { SaveToGoogleButton } from "../google/SaveToGoogle";
@@ -69,6 +75,11 @@ function Planner({ trip }: { trip: TripDetail }) {
   const [mapOpen, setMapOpen] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [adding, setAdding] = useState<SectionKey | null>(null);
+  const [preset, setPreset] = useState<string | null>(null);
+  const addTo = (key: SectionKey, search: string | null = null) => {
+    setPreset(search);
+    setAdding(key);
+  };
   const [confirming, setConfirming] = useState(false);
 
   // While a stop is dragged, the plan on screen runs ahead of the server's.
@@ -121,12 +132,12 @@ function Planner({ trip }: { trip: TripDetail }) {
                 {
                   id: stop.id,
                   label: String(i + 1),
-                  name: place.name,
+                  name: nameOf(place, lang),
                   lat: place.lat,
                   lon: place.lon,
                   category: place.category,
                   city: cityName(place, lang),
-                  why: place.why,
+                  why: whyOf(place, lang),
                   mapsUrl: googleMapsUrl(place),
                   address: place.address,
                   placeId: place.google_place_id,
@@ -173,6 +184,7 @@ function Planner({ trip }: { trip: TripDetail }) {
             }
           />
           <div className="space-y-8 px-5">
+            <Explore trip={trip} onPick={(search) => addTo("short", search)} />
             <TripNotes trip={trip} />
             <DndContext
               sensors={sensors}
@@ -188,7 +200,7 @@ function Planner({ trip }: { trip: TripDetail }) {
                 stops={plan.shortlist}
                 empty={t.trips.shortlistEmpty}
                 choices={choices}
-                onAdd={() => setAdding("short")}
+                onAdd={() => addTo("short")}
                 onMove={move}
                 onRemove={(stopId) => remove.mutate(stopId)}
                 onSelect={select}
@@ -216,16 +228,8 @@ function Planner({ trip }: { trip: TripDetail }) {
                     stops={plan.days[i] ?? []}
                     empty={t.trips.dayEmpty}
                     choices={choices}
-                    extra={
-                      plan.days[i]?.length ? (
-                        <SaveToGoogleButton
-                          variant="plain"
-                          label={t.google.saveDay}
-                          ids={plan.days[i].map((s) => s.place.id)}
-                        />
-                      ) : null
-                    }
-                    onAdd={() => setAdding(i)}
+                    extra={<DayInGoogle stops={plan.days[i] ?? []} />}
+                    onAdd={() => addTo(i)}
                     onMove={move}
                     onRemove={(stopId) => remove.mutate(stopId)}
                     onSelect={select}
@@ -257,8 +261,18 @@ function Planner({ trip }: { trip: TripDetail }) {
 
       {(wide || phoneMap) && (
         <div className="fixed inset-x-0 top-16 bottom-16 z-20 sm:bottom-0 lg:static lg:h-full">
-          {points.length > 0 ? (
-            <MapView points={points} fill selected={selected} onSelect={scrollToStop} />
+          {points.length > 0 || trip.destination.lat != null ? (
+            <MapView
+              points={points}
+              fill
+              selected={selected}
+              onSelect={scrollToStop}
+              center={
+                trip.destination.lat != null && trip.destination.lon != null
+                  ? [trip.destination.lat, trip.destination.lon]
+                  : null
+              }
+            />
           ) : (
             <div className="grid h-full place-items-center bg-soft text-secondary">
               <MapIcon className="size-10" strokeWidth={1.4} aria-hidden />
@@ -282,6 +296,8 @@ function Planner({ trip }: { trip: TripDetail }) {
       )}
 
       <PlacePicker
+        key={`${adding}|${preset}`}
+        preset={preset}
         trip={trip}
         target={adding}
         targetLabel={
@@ -294,6 +310,67 @@ function Planner({ trip }: { trip: TripDetail }) {
         onClose={() => setAdding(null)}
       />
     </div>
+  );
+}
+
+/** A day out in Google Maps: its route in order, and its places as a list to save. */
+function DayInGoogle({ stops }: { stops: PlannedStop[] }) {
+  const { t } = useI18n();
+  const route = dayRouteUrl(stops.map((s) => s.place));
+  if (!stops.length) return null;
+  return (
+    <>
+      {route && (
+        <a
+          href={route}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex h-10 items-center gap-2 rounded-full px-4 text-[15px] font-semibold text-accent hover:bg-accent-soft"
+        >
+          <Route className="size-4" aria-hidden />
+          {t.trips.route}
+        </a>
+      )}
+      <SaveToGoogleButton
+        variant="plain"
+        label={t.google.saveDay}
+        ids={stops.map((s) => s.place.id)}
+      />
+    </>
+  );
+}
+
+/** Ideas like Wanderlog's Explore: kinds of places at the destination, searched on the
+ * map and added in a tap. */
+const EXPLORE = ["attraction", "restaurant", "cafe", "bar"] as const;
+
+function Explore({ trip, onPick }: { trip: TripDetail; onPick: (search: string) => void }) {
+  const { t, lang } = useI18n();
+  const places = usePlaces().data;
+  const here = destinationName(trip.destination, lang, places);
+  const searchIn = trip.destination.city ?? destinationName(trip.destination, "en", places);
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-1">
+        <h2 className="text-[26px] font-semibold">{t.trips.explore}</h2>
+        <span className="text-[14px] text-secondary">{t.trips.exploreHint}</span>
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {EXPLORE.map((kind) => (
+          <button
+            key={kind}
+            type="button"
+            onClick={() => onPick(`${strings.en.categoriesPlural[kind]} in ${searchIn}`)}
+            className="group flex flex-col items-start gap-3 rounded-3xl bg-surface p-4 text-start ring-1 ring-hairline transition-shadow hover:shadow-[var(--shadow-card)]"
+          >
+            <CategoryBadge category={kind} />
+            <span className="text-[15px] font-semibold leading-snug">
+              {t.trips.exploreIn(t.categoriesPlural[kind] ?? kind, here)}
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
 

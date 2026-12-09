@@ -118,3 +118,18 @@ export function arranged(trip: TripDetail, layout: Layout): TripDetail {
     }),
   };
 }
+
+/** Any place by name, near a point (a trip's destination), from the server's map search. */
+export function useFindPlaces(query: string, near: { lat: number; lon: number } | null) {
+  return useQuery({
+    queryKey: ["find-places", query, near?.lat, near?.lon],
+    enabled: query.trim().length >= 2,
+    staleTime: 5 * 60_000,
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/api/places/search", {
+          params: { query: { q: query.trim(), lat: near?.lat, lon: near?.lon } },
+        }),
+      ),
+  });
+}

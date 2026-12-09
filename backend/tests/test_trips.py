@@ -12,9 +12,16 @@ def _place(name: str, city: str, code: str) -> dict:
     return {"name": name, "city": city, "country_code": code, "maps_url": "m"}
 
 
+class Geo:
+    def locate_address(self, address: str):
+        return (41.9, 12.5) if address in {"Rome", "tel aviv"} else None
+
+
 @pytest.fixture
 def client(make_app) -> TestClient:
-    client = TestClient(make_app())
+    app = make_app()
+    app.state.container.trip_service.geocoder = Geo()
+    client = TestClient(app)
     saved = [
         _place("Roscioli", "Rome", "IT"),
         _place("Giolitti", "Rome", "IT"),
@@ -42,6 +49,11 @@ def test_a_new_trip_starts_with_the_saved_places_at_its_destination(client) -> N
     assert _names(trip, None) == ["Roscioli", "Giolitti"]  # in the order they were saved
     assert {p["name"] for p in trip["places"]} == {"Roscioli", "Giolitti"}
 
+    # The map opens on the destination before any place is added.
+    assert (trip["destination"]["lat"], trip["destination"]["lon"]) == (41.9, 12.5)
+    untitled = client.post("/api/trips", json={"destination": {"label": "Florence"}}).json()
+    assert untitled["title"] is None and untitled["destination"]["lat"] is None
+
     country = _new(client, destination={"label": "איטליה", "country_code": "IT"})
     assert sorted(_names(country, None)) == ["Gelateria dei Neri", "Giolitti", "Roscioli"]
 
@@ -49,7 +61,7 @@ def test_a_new_trip_starts_with_the_saved_places_at_its_destination(client) -> N
     assert _names(typed, None) == ["Manta Ray"]
 
     listed = client.get("/api/trips").json()
-    assert [t["id"] for t in listed] == [typed["id"], country["id"], trip["id"]]
+    assert [t["id"] for t in listed] == [typed["id"], country["id"], untitled["id"], trip["id"]]
 
 
 def test_plan_days_move_stops_and_change_dates(client) -> None:
@@ -108,3 +120,96 @@ def test_deleting_a_trip_keeps_its_places(client) -> None:
     assert client.get(f"/api/trips/{trip['id']}").status_code == 404
     assert client.delete(f"/api/trips/{trip['id']}").status_code == 404
     assert len(client.get("/api/places").json()) == 4
+
+
+def test_any_place_can_be_found_by_name_near_the_trip(make_app) -> None:
+    import httpx as _httpx
+
+    from scrollspot.adapters.geocoding import NominatimGeocoder
+
+    seen = {}
+
+    def answer(request: _httpx.Request) -> _httpx.Response:
+        seen.update(dict(request.url.params))
+        return _httpx.Response(
+            200,
+            json=[
+                {
+                    "name": "Pizzarium Bonci",
+                    "display_name": "Pizzarium Bonci, Via della Meloria 43, Roma, Italia",
+                    "lat": "41.9066",
+                    "lon": "12.4466",
+                    "category": "amenity",
+                    "type": "fast_food",
+                    "address": {"city": "Roma", "country": "Italia", "country_code": "it"},
+                }
+            ],
+        )
+
+    app = make_app()
+    geocoder = NominatimGeocoder(
+        app.state.container.settings,
+        client=_httpx.Client(transport=_httpx.MockTransport(answer)),
+    )
+    app.state.container.geocoder = geocoder
+    client = TestClient(app)
+    found = client.get("/api/places/search", params={"q": "bonci", "lat": 41.9, "lon": 12.5}).json()
+    assert [(p["name"], p["category"], p["city"], p["country_code"]) for p in found] == [
+        ("Pizzarium Bonci", "street_food", "Roma", "IT")
+    ]
+    assert seen["q"] == "bonci" and seen["viewbox"].startswith("12.1")
+    assert client.get("/api/places/search", params={"q": "b"}).status_code == 422
+
+
+def test_saved_places_are_translated_once_per_language(make_app) -> None:
+    app = make_app()
+
+    calls: list[list[str]] = []
+
+    class Echo:
+        def translate(self, texts, language, names=False):
+            calls.append(texts)
+            return [f"[{language}{' name' if names else ''}] {t}" for t in texts]
+
+    app.state.container.translations.translator = Echo()
+    client = TestClient(app)
+    places = [
+        {"name": "רוסקיולי", "why": "הקרבונרה הכי טובה", "maps_url": "m"},
+        {"name": "Giolitti", "why": "Classic gelato", "language": "en", "maps_url": "m"},
+        {"name": "Nameless", "maps_url": "m"},
+    ]
+    client.post("/api/places", json={"places": places})
+    assert client.post("/api/translate", json={"language": "en"}).json() == {"places": 2, "jobs": 0}
+    assert client.post("/api/translate", json={"language": "en"}).json() == {"places": 0, "jobs": 0}
+    by_name = {p["name"]: p for p in client.get("/api/places").json()}
+    assert by_name["רוסקיולי"]["translations"] == {"en": "[en] הקרבונרה הכי טובה"}
+    assert by_name["רוסקיולי"]["names"] == {"en": "[en name] רוסקיולי"}
+    assert client.post("/api/translate", json={"language": "he"}).json() == {"places": 1, "jobs": 0}
+    assert len(calls) == 3
+    assert client.post("/api/translate", json={"language": "hebrew"}).status_code == 422
+
+
+def test_search_history_follows_the_language(make_app) -> None:
+    from scrollspot.domain.jobs import Job, JobOptions
+
+    app = make_app()
+    c = app.state.container
+
+    class Echo:
+        def translate(self, texts, language, names=False):
+            return [f"[{language}] {t}" for t in texts]
+
+    c.translations.translator = Echo()
+    job = Job(url="https://www.tiktok.com/@a/video/1", options=JobOptions(language="he"))
+    c.jobs.add(job)
+    from scrollspot.domain.jobs import JobStatus
+    from scrollspot.domain.models import ExtractionResult, Platform, Post
+
+    result = ExtractionResult(
+        post=Post(url=job.url, platform=Platform.TIKTOK, id="1"), summary="7 מקומות ברומא"
+    )
+    c.jobs.set_status(job.id, JobStatus.DONE, result=result)
+    client = TestClient(app)
+    assert client.post("/api/translate", json={"language": "en"}).json() == {"places": 0, "jobs": 1}
+    [summary] = client.get("/api/jobs").json()
+    assert (summary["language"], summary["translations"]) == ("he", {"en": "[en] 7 מקומות ברומא"})

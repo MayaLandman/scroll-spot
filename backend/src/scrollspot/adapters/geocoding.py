@@ -21,7 +21,9 @@ from urllib.parse import quote_plus
 import httpx
 
 from scrollspot.core.config import Settings
+from scrollspot.domain.library import NewPlace, category_of
 from scrollspot.domain.models import GeoMatch, Place
+from scrollspot.domain.names import city_country
 from scrollspot.domain.verify import MISMATCH_BELOW, name_similarity
 
 log = logging.getLogger(__name__)
@@ -31,6 +33,9 @@ T = TypeVar("T")
 class Geocoder(Protocol):
     def locate(self, place: Place) -> GeoMatch | None: ...
     def locate_address(self, address: str) -> tuple[float, float] | None: ...
+    def search(
+        self, query: str, near: tuple[float, float] | None = None, limit: int = 6
+    ) -> list[NewPlace]: ...
 
 
 def _landmark_query(place: Place) -> str | None:
@@ -144,6 +149,44 @@ class NominatimGeocoder:
         hits = resp.json()
         return hits[0] if hits else None
 
+    def search(
+        self, query: str, near: tuple[float, float] | None = None, limit: int = 6
+    ) -> list[NewPlace]:
+        """Places anyone could add by name, the ones near the trip first."""
+        params: dict[str, str | int] = {
+            "q": query,
+            "format": "jsonv2",
+            "limit": limit,
+            "addressdetails": 1,
+        }
+        if near:
+            lat, lon = near
+            params["viewbox"] = f"{lon - 0.4},{lat + 0.4},{lon + 0.4},{lat - 0.4}"
+        self._throttle()
+        resp = self.client.get(f"{self.base}/search", params=params)
+        resp.raise_for_status()
+        found = []
+        for hit in resp.json():
+            address = hit.get("address") or {}
+            name = hit.get("name") or (hit.get("display_name") or "").split(",")[0]
+            if not name:
+                continue
+            found.append(
+                NewPlace(
+                    name=name,
+                    category=category_of([hit.get("type", ""), hit.get("category", "")]),
+                    city=address.get("city") or address.get("town") or address.get("village"),
+                    country=address.get("country"),
+                    country_code=(address.get("country_code") or "").upper() or None,
+                    address=hit.get("display_name"),
+                    lat=float(hit["lat"]),
+                    lon=float(hit["lon"]),
+                    maps_url="https://www.google.com/maps/search/?api=1&query="
+                    + quote_plus(f"{name}, {hit.get('display_name') or ''}"),
+                )
+            )
+        return found
+
     def locate(self, place: Place) -> GeoMatch | None:
         for query in _queries(place):
             hit = self._search(query)
@@ -188,6 +231,7 @@ class GooglePlacesGeocoder:
             "places.formattedAddress",
             "places.location",
             "places.googleMapsUri",
+            "places.types",
             # No rating: it would move every request to the pricier Enterprise tier.
         ]
     )
@@ -244,6 +288,41 @@ class GooglePlacesGeocoder:
         loc = (hit or {}).get("location")
         return (loc["latitude"], loc["longitude"]) if loc else None
 
+    def search(
+        self, query: str, near: tuple[float, float] | None = None, limit: int = 6
+    ) -> list[NewPlace]:
+        body: dict[str, object] = {
+            "textQuery": query,
+            "languageCode": self.language,
+            "pageSize": limit,
+        }
+        if near:
+            center = {"latitude": near[0], "longitude": near[1]}
+            body["locationBias"] = {"circle": {"center": center, "radius": 30000.0}}
+        resp = self.client.post(self.URL, headers=self.headers, json=body)
+        resp.raise_for_status()
+        found = []
+        for hit in resp.json().get("places") or []:
+            name = (hit.get("displayName") or {}).get("text")
+            loc = hit.get("location") or {}
+            if not name or not loc:
+                continue
+            city, country = city_country(hit.get("formattedAddress"))
+            found.append(
+                NewPlace(
+                    name=name,
+                    category=category_of(hit.get("types") or []),
+                    city=city,
+                    country=country,
+                    address=hit.get("formattedAddress"),
+                    lat=loc["latitude"],
+                    lon=loc["longitude"],
+                    maps_url=hit.get("googleMapsUri") or place_url(hit["id"], name),
+                    google_place_id=hit.get("id"),
+                )
+            )
+        return found
+
 
 class FallbackGeocoder:
     """The first geocoder while it answers, the second otherwise. A refused key (401/403)
@@ -274,6 +353,11 @@ class FallbackGeocoder:
 
     def locate_address(self, address: str) -> tuple[float, float] | None:
         return self._either(lambda g: g.locate_address(address))
+
+    def search(
+        self, query: str, near: tuple[float, float] | None = None, limit: int = 6
+    ) -> list[NewPlace]:
+        return self._either(lambda g: g.search(query, near, limit))
 
 
 def make_geocoder(settings: Settings) -> Geocoder:

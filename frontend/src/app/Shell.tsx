@@ -5,6 +5,7 @@ import { NavLink, Outlet, useMatches } from "react-router";
 import { useCallback, useState } from "react";
 
 import { useHealth, useMe, usePlaces } from "../api/hooks";
+import { useTranslateSaved } from "../api/translate";
 import { AccountSheet, Avatar } from "../features/account/AccountSheet";
 import { OpenAccountContext } from "../features/account/openAccount";
 import { SearchBar } from "../features/search/SearchBar";
@@ -23,7 +24,8 @@ const toTop = () => window.scrollTo({ top: 0 });
  * video's places or a saved one, and the account. On phones the tabs move to a bottom
  * bar, where thumbs reach them. */
 export function Shell() {
-  const { t, toggle } = useI18n();
+  const { t, toggle, lang } = useI18n();
+  useTranslateSaved(lang);
   const count = usePlaces().data?.length ?? 0;
   const demo = useHealth().data?.demo ?? false;
   const me = useMe().data;

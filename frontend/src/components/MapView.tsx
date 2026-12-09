@@ -143,8 +143,11 @@ export function MapView({
   onSelect,
   selected,
   fill = false,
+  center,
 }: {
   points: MapPoint[];
+  /** Where to look while there are no points yet, e.g. a new trip's destination. */
+  center?: [number, number] | null;
   className?: string;
   /** Fill the parent edge to edge (a map pane) instead of a rounded card. */
   fill?: boolean;
@@ -152,7 +155,7 @@ export function MapView({
   /** A point to fly to and open, e.g. the row the user just tapped in a list beside it. */
   selected?: string | null;
 }) {
-  const { t, dir } = useI18n();
+  const { t, dir, lang } = useI18n();
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const me = useRef<maplibregl.Marker | null>(null);
@@ -161,16 +164,18 @@ export function MapView({
   // pins should drop in. The first framing is instant; later ones glide.
   const shown = useRef(new Set<string>());
   const markers = useRef(new Map<string, maplibregl.Marker>());
+  // Nothing to show yet: no points and no place to look at.
+  const blank = points.length === 0 && !center;
 
   useEffect(() => {
-    if (!container.current || points.length === 0) return;
+    if (!container.current || blank) return;
     const instance = new maplibregl.Map({
       container: container.current,
       style: STYLE,
       attributionControl: { compact: true },
       cooperativeGestures: true,
-      center: [points[0].lon, points[0].lat],
-      zoom: 12,
+      center: points.length ? [points[0].lon, points[0].lat] : [center![1], center![0]],
+      zoom: points.length ? 12 : 11,
     });
     map.current = instance;
     return () => {
@@ -180,7 +185,7 @@ export function MapView({
     };
     // The map is created once per set of points; markers are handled below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [points.length === 0]);
+  }, [blank]);
 
   // Where the user is, kept up to date while the map is open. The browser asks once.
   useEffect(() => {
@@ -255,6 +260,27 @@ export function MapView({
     if (!marker.getPopup()?.isOpen()) marker.togglePopup();
   }, [selected]);
 
+  // The map's own labels (streets, cities) in the app's language where the map has them,
+  // instead of the local name with a second line in another script.
+  useEffect(() => {
+    const instance = map.current;
+    if (!instance) return;
+    const localize = () => {
+      for (const layer of instance.getStyle().layers ?? []) {
+        if (layer.type !== "symbol" || !instance.getLayoutProperty(layer.id, "text-field"))
+          continue;
+        instance.setLayoutProperty(layer.id, "text-field", [
+          "coalesce",
+          ["get", `name:${lang}`],
+          ["get", "name:latin"],
+          ["get", "name"],
+        ]);
+      }
+    };
+    if (instance.isStyleLoaded()) localize();
+    else instance.once("load", localize);
+  }, [lang, blank]);
+
   // On the trip (the user is near the places): widen the view once to include them.
   const framed = useRef(false);
   useEffect(() => {
@@ -269,7 +295,7 @@ export function MapView({
     instance.fitBounds(bounds, { padding: 64, maxZoom: 15, duration: 600 });
   }, [position, points]);
 
-  if (points.length === 0) return null;
+  if (blank) return null;
   return (
     <div
       className={clsx(

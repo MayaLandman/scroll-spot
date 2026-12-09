@@ -423,6 +423,86 @@
         }
       }
     },
+    "/api/places/search": {
+      "get": {
+        "tags": [
+          "places"
+        ],
+        "summary": "Find any place by name, the ones near a point first",
+        "operationId": "search_places_api_places_search_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 200,
+              "title": "Q"
+            }
+          },
+          {
+            "name": "lat",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lat"
+            }
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lon"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NewPlace-Output"
+                  },
+                  "title": "Response Search Places Api Places Search Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/places/{place_id}": {
       "patch": {
         "tags": [
@@ -1174,6 +1254,47 @@
           }
         }
       }
+    },
+    "/api/translate": {
+      "post": {
+        "tags": [
+          "translate"
+        ],
+        "summary": "Translate saved places and search summaries into a language, once",
+        "operationId": "translate_api_translate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TranslateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Translated"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1323,6 +1444,29 @@
               }
             ],
             "title": "Country Code"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat",
+            "description": "Where to centre the map"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
           }
         },
         "type": "object",
@@ -1361,13 +1505,38 @@
               }
             ],
             "title": "Country Code"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat",
+            "description": "Where to centre the map"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
           }
         },
         "type": "object",
         "required": [
           "label",
           "city",
-          "country_code"
+          "country_code",
+          "lat",
+          "lon"
         ],
         "title": "Destination",
         "description": "Where the trip goes. City and country code come from a saved place when the\ndestination was picked from the user's lists; they decide which places join."
@@ -1942,6 +2111,20 @@
             "type": "boolean",
             "title": "Cached",
             "default": false
+          },
+          "language": {
+            "type": "string",
+            "title": "Language",
+            "description": "Language the summary is written in",
+            "default": "en"
+          },
+          "translations": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Translations",
+            "description": "The summary in other languages, by language code"
           }
         },
         "type": "object",
@@ -1952,7 +2135,9 @@
           "created_at",
           "summary",
           "places",
-          "cached"
+          "cached",
+          "language",
+          "translations"
         ],
         "title": "JobSummary",
         "description": "A job without its (large) result, for history lists."
@@ -2141,7 +2326,7 @@
         ],
         "title": "Me"
       },
-      "NewPlace": {
+      "NewPlace-Input": {
         "properties": {
           "name": {
             "type": "string",
@@ -2224,6 +2409,34 @@
             "title": "Quote",
             "description": "The words in the video that name it"
           },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language",
+            "description": "Language `why` is written in"
+          },
+          "translations": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Translations",
+            "description": "`why` in other languages, by language code"
+          },
+          "names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Names",
+            "description": "The name in another script, by language code (כיכר הבימה: Habima Square)"
+          },
           "maps_url": {
             "type": "string",
             "title": "Maps Url"
@@ -2282,6 +2495,190 @@
         ],
         "title": "NewPlace"
       },
+      "NewPlace-Output": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category",
+            "default": "other"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "country_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country Code"
+          },
+          "city_local": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City Local"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why",
+            "default": ""
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote",
+            "description": "The words in the video that name it"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language",
+            "description": "Language `why` is written in"
+          },
+          "translations": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Translations",
+            "description": "`why` in other languages, by language code"
+          },
+          "names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Names",
+            "description": "The name in another script, by language code (כיכר הבימה: Habima Square)"
+          },
+          "maps_url": {
+            "type": "string",
+            "title": "Maps Url"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "google_place_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Place Id",
+            "description": "Google's id for the place, once Google has resolved it"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source",
+            "description": "Link of the video it came from"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "category",
+          "city",
+          "country",
+          "country_code",
+          "city_local",
+          "address",
+          "why",
+          "quote",
+          "language",
+          "translations",
+          "names",
+          "maps_url",
+          "lat",
+          "lon",
+          "google_place_id",
+          "source"
+        ],
+        "title": "NewPlace"
+      },
       "NewTrip": {
         "properties": {
           "start_date": {
@@ -2309,10 +2706,17 @@
             "title": "End Date"
           },
           "title": {
-            "type": "string",
-            "maxLength": 120,
-            "minLength": 1,
-            "title": "Title"
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "Leave out to name it after the destination"
           },
           "destination": {
             "$ref": "#/components/schemas/Destination-Input"
@@ -2320,7 +2724,6 @@
         },
         "type": "object",
         "required": [
-          "title",
           "destination"
         ],
         "title": "NewTrip"
@@ -2717,7 +3120,7 @@
         "properties": {
           "places": {
             "items": {
-              "$ref": "#/components/schemas/NewPlace"
+              "$ref": "#/components/schemas/NewPlace-Input"
             },
             "type": "array",
             "title": "Places"
@@ -2856,6 +3259,34 @@
             "title": "Quote",
             "description": "The words in the video that name it"
           },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language",
+            "description": "Language `why` is written in"
+          },
+          "translations": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Translations",
+            "description": "`why` in other languages, by language code"
+          },
+          "names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Names",
+            "description": "The name in another script, by language code (כיכר הבימה: Habima Square)"
+          },
           "maps_url": {
             "type": "string",
             "title": "Maps Url"
@@ -2926,6 +3357,9 @@
           "address",
           "why",
           "quote",
+          "language",
+          "translations",
+          "names",
           "maps_url",
           "lat",
           "lon",
@@ -3107,6 +3541,38 @@
         ],
         "title": "TranscriptSegment"
       },
+      "TranslateRequest": {
+        "properties": {
+          "language": {
+            "type": "string",
+            "pattern": "^[a-z]{2}$",
+            "title": "Language"
+          }
+        },
+        "type": "object",
+        "required": [
+          "language"
+        ],
+        "title": "TranslateRequest"
+      },
+      "Translated": {
+        "properties": {
+          "places": {
+            "type": "integer",
+            "title": "Places"
+          },
+          "jobs": {
+            "type": "integer",
+            "title": "Jobs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "places",
+          "jobs"
+        ],
+        "title": "Translated"
+      },
       "Trip": {
         "properties": {
           "start_date": {
@@ -3138,8 +3604,16 @@
             "title": "Id"
           },
           "title": {
-            "type": "string",
-            "title": "Title"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "A name the user gave; none: named after the destination"
           },
           "destination": {
             "$ref": "#/components/schemas/Destination-Output"
@@ -3210,8 +3684,16 @@
             "title": "Id"
           },
           "title": {
-            "type": "string",
-            "title": "Title"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "A name the user gave; none: named after the destination"
           },
           "destination": {
             "$ref": "#/components/schemas/Destination-Output"

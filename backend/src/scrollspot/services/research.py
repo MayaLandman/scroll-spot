@@ -4,6 +4,7 @@ them by the address, venue or coordinates the research found."""
 from __future__ import annotations
 
 import logging
+import re
 import statistics
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -15,6 +16,20 @@ from scrollspot.domain.ports import PlaceResearcher
 from scrollspot.domain.verify import FAR_KM, haversine_km
 
 log = logging.getLogger(__name__)
+
+
+def maps_link(finding: Finding, match: GeoMatch | None = None) -> str:
+    """Where "Open in Google Maps" goes for a place found on the web. An event or pop-up
+    (it has a venue) has no place of its own in Google Maps: searching its name finds
+    whatever sounds alike, so the link searches where it is. A business keeps the exact
+    link Google gave, or a search by its name and address."""
+    if match and match.provider == "google" and not finding.venue:
+        return match.maps_url
+    where = (finding.address or finding.venue) if finding.venue else None
+    query = where or ", ".join(x for x in (finding.name, finding.address) if x)
+    # "(next to Augie's)" helps a person, not a map search.
+    query = re.sub(r"\s*\([^)]*\)", "", query).strip(" ,")
+    return "https://www.google.com/maps/search/?api=1&query=" + quote_plus(query)
 
 
 class WebResearch:
@@ -64,7 +79,9 @@ class WebResearch:
                     and not match.approximate
                     and (anchor is None or haversine_km(*anchor, match.lat, match.lon) <= FAR_KM)
                 ):
-                    place.geo = match.model_copy(update={"provider": "web"})
+                    place.geo = match.model_copy(
+                        update={"provider": "web", "maps_url": maps_link(finding, match)}
+                    )
                     on_pinned()
                     return
                 point = self.pin(finding, place, geocoder, anchor)
@@ -79,8 +96,7 @@ class WebResearch:
                     address=where or None,
                     lat=point[0],
                     lon=point[1],
-                    maps_url="https://www.google.com/maps/search/?api=1&query="
-                    + quote_plus(f"{finding.venue or finding.name}, {finding.address}"),
+                    maps_url=maps_link(finding),
                 )
                 on_pinned()
             except Exception as exc:

@@ -23,15 +23,18 @@ from scrollspot.adapters.db import (
     make_engine,
     migrate,
 )
+from scrollspot.adapters.geocoding import Geocoder, make_geocoder
 from scrollspot.adapters.google_maps import GoogleListReader, MapsTools
 from scrollspot.adapters.queue import RedisQueue, ThreadQueue
 from scrollspot.core.config import LEGACY_DATA_DIR, Settings, get_settings
 from scrollspot.domain.library import NewPlace, SavedPlace
 from scrollspot.domain.ports import IdentityVerifier, JobQueue
 from scrollspot.services.accounts import AccountService
+from scrollspot.services.backends import make_translator
 from scrollspot.services.google import GoogleService
 from scrollspot.services.jobs import JobService, PipelineFactory
 from scrollspot.services.pipeline import Pipeline
+from scrollspot.services.translations import Translations
 from scrollspot.services.trips import TripService
 
 log = logging.getLogger(__name__)
@@ -50,6 +53,8 @@ class Container:
     trip_service: TripService
     google_lists: SqlGoogleListRepository
     google: GoogleService
+    geocoder: Geocoder
+    translations: Translations
     accounts: AccountService | None = None
     queue: JobQueue | None = field(default=None)
 
@@ -88,6 +93,7 @@ def build_container(
     google_lists = SqlGoogleListRepository(engine)
     tools = MapsTools(settings.google_maps_api_key) if settings.google_maps_api_key else None
     google = GoogleService(places, google_lists, tools, GoogleListReader())
+    geocoder = make_geocoder(settings)
     container = Container(
         settings,
         engine,
@@ -97,9 +103,11 @@ def build_container(
         service,
         users,
         trips,
-        TripService(trips, places),
+        TripService(trips, places, geocoder),
         google_lists,
         google,
+        geocoder,
+        Translations(places, jobs, make_translator(settings)),
     )
     if verifier is None and settings.google_client_id:
         from scrollspot.adapters.identity import GoogleIdentityVerifier

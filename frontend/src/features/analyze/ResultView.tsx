@@ -38,7 +38,9 @@ export function ResultView({ job }: { job: Job }) {
   const google = useGoogleEnabled();
   // Out to Google Maps: the places are saved here first, so Google's ids land on them.
   const saveAll = async () =>
-    (await save.mutateAsync(places.map((p) => toNewPlace(p, job.url)))).map((p) => p.id);
+    (await save.mutateAsync(places.map((p) => toNewPlace(p, job.url, job.options.language)))).map(
+      (p) => p.id,
+    );
 
   const savedKeys = useMemo(
     () => new Set((saved.data ?? []).map((p) => key(p.name, p.city))),
@@ -66,6 +68,7 @@ export function ResultView({ job }: { job: Job }) {
                 address: p.geo.approximate ? null : p.geo.address,
                 // Only Google's own ids mean anything to Google Maps.
                 placeId: p.geo.provider === "google" ? p.geo.place_id : null,
+                byAddress: !!p.venue,
                 videos: [job.url],
                 flagged: p.needs_review && p.review_reason !== "approximate",
                 approximate: p.geo.approximate,
@@ -79,7 +82,8 @@ export function ResultView({ job }: { job: Job }) {
     document.getElementById(`place-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, []);
 
-  const saveOne = (place: ResolvedPlace) => save.mutateAsync([toNewPlace(place, job.url)]);
+  const saveOne = (place: ResolvedPlace) =>
+    save.mutateAsync([toNewPlace(place, job.url, job.options.language)]);
   const guidedItems: GuidedItem[] = places.map((p, i) => ({
     key: String(i),
     name: p.name,
@@ -145,7 +149,9 @@ export function ResultView({ job }: { job: Job }) {
                 <Bookmark className="size-5" aria-hidden />
               )
             }
-            onClick={() => save.mutate(places.map((p) => toNewPlace(p, job.url)))}
+            onClick={() =>
+              save.mutate(places.map((p) => toNewPlace(p, job.url, job.options.language)))
+            }
           >
             {allSaved ? t.result.savedAll : t.result.saveAll}
           </Button>

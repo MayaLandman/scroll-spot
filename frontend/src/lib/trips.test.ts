@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { SavedPlace } from "../api/client";
 import { arranged, type TripDetail } from "../api/trips";
 import {
+  dayRouteUrl,
+  destinationName,
   destinationsOf,
   layoutOf,
   legBetween,
@@ -10,6 +12,7 @@ import {
   planOf,
   sectionKey,
   tripDays,
+  tripTitle,
 } from "./trips";
 
 const place = (id: string, city = "Rome", lat = 41.9, lon = 12.48): SavedPlace => ({
@@ -30,12 +33,15 @@ const place = (id: string, city = "Rome", lat = 41.9, lon = 12.48): SavedPlace =
   why: "",
   quote: null,
   google_place_id: null,
+  language: null,
+  translations: {},
+  names: {},
 });
 
 const trip: TripDetail = {
   id: "t",
   title: "Rome",
-  destination: { label: "Rome", city: "Rome", country_code: "IT" },
+  destination: { label: "Rome", city: "Rome", country_code: "IT", lat: null, lon: null },
   start_date: "2026-10-30",
   end_date: "2026-11-01",
   notes: "",
@@ -108,5 +114,32 @@ describe("moving stops", () => {
       12,
       null,
     ]);
+  });
+});
+
+describe("trip names and routes", () => {
+  it("names the trip after its destination in the app's language", () => {
+    const rome = { label: "רומא", city: null, country_code: null, lat: null, lon: null };
+    const saved = [place("a")];
+    expect(tripTitle({ title: "טיול לרומא", destination: rome }, "en", saved)).toBe("Trip to Rome");
+    expect(tripTitle({ title: null, destination: rome }, "he", saved)).toBe("טיול לרומא");
+    expect(tripTitle({ title: "Honeymoon", destination: rome }, "he", saved)).toBe("Honeymoon");
+    const italy = { label: "איטליה", city: null, country_code: "IT", lat: null, lon: null };
+    expect(destinationName(italy, "en")).toBe("Italy");
+  });
+
+  it("routes a day in order, walking when every leg is short", () => {
+    const url = new URL(
+      dayRouteUrl([
+        place("a", "Rome", 41.9, 12.48),
+        place("b", "Rome", 41.901, 12.48),
+        place("c", "Rome", 41.902, 12.48),
+      ])!,
+    );
+    expect(url.searchParams.get("origin")).toBe("a, Rome");
+    expect(url.searchParams.get("waypoints")).toBe("b, Rome");
+    expect(url.searchParams.get("destination")).toBe("c, Rome");
+    expect(url.searchParams.get("travelmode")).toBe("walking");
+    expect(dayRouteUrl([place("a")])).toBeNull();
   });
 });

@@ -32,7 +32,11 @@ export function RecentJobs({ jobs, onOpen }: { jobs: JobSummary[]; onOpen: (id: 
                 <MapPinned className="size-5" aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[15px] font-semibold">{job.summary || job.url}</p>
+                <p className="truncate text-[15px] font-semibold">
+                  {(job.language === lang ? job.summary : job.translations[lang]) ||
+                    job.summary ||
+                    job.url}
+                </p>
                 <p className="text-[13px] text-secondary">
                   {[PLATFORM[platformOf(job.url)], status, timeAgo(job.created_at, lang)]
                     .filter(Boolean)

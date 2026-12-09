@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "maplibre-gl/dist/maplibre-gl.css";
+@import "react-day-picker/style.css";
 @import "./fonts.css";
 @import "@fontsource/assistant/400.css";
 @import "@fontsource/assistant/600.css";
@@ -7,8 +8,8 @@
 
 /* ScrollSpot design tokens: light, warm and natural. Linen and cream grounds, a deep
    sage for actions and pins' focus, green-black ink, a handwritten face for headings.
-   Every category keeps its own colour (lib/categories); hibiscus is kept for the
-   pin in the logo. Every text pair here passes 4.5:1. One light theme, whatever the system's
+   Every category keeps its own colour (lib/categories); a lighter sage draws
+   the logo's spiral. Every text pair here passes 4.5:1. One light theme, whatever the system's
    setting: the warm palette is the app's look. */
 :root {
   --canvas: #f7f2e9;
@@ -26,7 +27,7 @@
   --success: #3f7a5c;
   --warning: #c98a1e;
   --warning-soft: #f8ecd2;
-  --brand: #e6396a;
+  --brand: #8fa67f;
   color-scheme: light;
 }
 
@@ -300,4 +301,40 @@ details.fold[open] > summary .fold-chevron {
   background: var(--surface);
   color: var(--ink);
   box-shadow: inset 0 0 0 1px var(--hairline);
+}
+
+/* The trip calendar (react-day-picker) in the app's colours: sage ends, a soft sage band
+   between them, no blue anywhere. */
+.scrollspot-calendar {
+  --rdp-accent-color: var(--accent);
+  --rdp-accent-background-color: var(--accent-soft);
+  --rdp-day-height: 40px;
+  --rdp-day-width: 40px;
+  --rdp-day_button-height: 38px;
+  --rdp-day_button-width: 38px;
+  --rdp-selected-border: 2px solid var(--accent);
+  --rdp-today-color: var(--accent);
+  --rdp-range_start-color: var(--accent-ink);
+  --rdp-range_end-color: var(--accent-ink);
+  --rdp-range_start-date-background-color: var(--accent);
+  --rdp-range_end-date-background-color: var(--accent);
+  --rdp-range_middle-background-color: var(--accent-soft);
+  --rdp-months-gap: 1.5rem;
+  font-size: 15px;
+}
+.scrollspot-calendar .rdp-caption_label {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+}
+.scrollspot-calendar .rdp-weekday {
+  color: var(--secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+.scrollspot-calendar .rdp-today:not(.rdp-selected) .rdp-day_button {
+  font-weight: 700;
+}
+.scrollspot-calendar .rdp-chevron {
+  fill: var(--secondary);
 }

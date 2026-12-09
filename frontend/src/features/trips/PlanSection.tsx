@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { CategoryBadge } from "../../components/CategoryIcon";
 import { Fold } from "../../components/Fold";
 import { useI18n } from "../../i18n/context";
-import { cityName } from "../../lib/places";
+import { cityName, nameOf, whyOf } from "../../lib/places";
 import {
   dayColor,
   legBetween,
@@ -169,12 +169,14 @@ function StopRow({
           onClick={() => onSelect(stop.id)}
           className="min-w-0 flex-1 space-y-0.5 text-start"
         >
-          <span className="block truncate text-[17px] font-semibold">{place.name}</span>
+          <span className="block truncate text-[17px] font-semibold">{nameOf(place, lang)}</span>
           <span className="block text-[14px] text-secondary">
             {[t.categories[place.category] ?? place.category, city].filter(Boolean).join(" · ")}
           </span>
           {place.why && (
-            <span className="line-clamp-2 block text-[15px] leading-snug">{place.why}</span>
+            <span className="line-clamp-2 block text-[15px] leading-snug">
+              {whyOf(place, lang)}
+            </span>
           )}
         </button>
         <div className="flex shrink-0 items-center gap-1">

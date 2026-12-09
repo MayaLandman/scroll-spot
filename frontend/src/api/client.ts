@@ -11,7 +11,9 @@ export type JobSummary = Schemas["JobSummary"];
 export type JobStatus = Schemas["JobStatus"];
 export type ResolvedPlace = Schemas["ResolvedPlace"];
 export type SavedPlace = Schemas["SavedPlace"];
-export type NewPlace = Schemas["NewPlace"];
+export type NewPlace = Schemas["NewPlace-Input"];
+/** A place a map search found, ready to save. */
+export type FoundPlace = Schemas["NewPlace-Output"];
 export type ExtractionResult = Schemas["ExtractionResult"];
 
 export class ApiError extends Error {}

@@ -8,7 +8,6 @@ import { useDeletePlace, useMe, usePlaces, useUpdatePlace } from "../../api/hook
 import { Button, LinkButton } from "../../components/Button";
 import { CategoryBadge } from "../../components/CategoryIcon";
 import { Fold } from "../../components/Fold";
-import { categoryEmoji } from "../../lib/categories";
 import { CopyNote } from "../../components/CopyNote";
 import { MapView } from "../../components/MapView";
 import { PlaceRow } from "../../components/PlaceRow";
@@ -21,14 +20,17 @@ import {
   groupByCity,
   googleMapsUrl,
   groupByCountry,
+  nameOf,
+  whyOf,
   placeNote,
   type CityGroup,
   type CountryGroup,
 } from "../../lib/places";
-import { placeMatches } from "../../lib/search";
+import { categoryNamed, placeMatches } from "../../lib/search";
 import { useGoogleEnabled } from "../../api/google";
 import { SignInPanel } from "../account/AccountSheet";
 import { GooglePanel } from "../google/GooglePanel";
+import { CategoryChips } from "./CategoryChips";
 import { SaveToGoogleButton } from "../google/SaveToGoogle";
 import { GuidedAdd } from "../guided/GuidedAdd";
 
@@ -38,17 +40,24 @@ export function ListsPage() {
   const guest = useMe().data?.guest ?? false;
   const [params, setParams] = useSearchParams();
   const q = params.get("q") ?? "";
-  const [category, setCategory] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
   const all = useMemo(() => places.data ?? [], [places.data]);
+  const categories = useMemo(() => categoriesOf(all), [all]);
+  // Searching a category's name ("שווקים") filters by it, and its chip lights up.
+  const named = categoryNamed(q, categories);
+  const category = named ?? picked;
   const countries = useMemo(() => {
     const visible = all.filter(
-      (p) => (!category || p.category === category) && placeMatches(p, q, lang),
+      (p) => (!category || p.category === category) && (named || placeMatches(p, q, lang)),
     );
     const cities = groupByCity(visible, t.lists.unknownCity, lang);
     return groupByCountry(cities, lang, t.lists.unknownCountry);
-  }, [all, category, q, t, lang]);
-  const categories = useMemo(() => categoriesOf(all), [all]);
+  }, [all, category, named, q, t, lang]);
   const search = (value: string) => setParams(value ? { q: value } : {}, { replace: true });
+  const pick = (c: string | null) => {
+    if (named) search("");
+    setPicked(c);
+  };
 
   if (places.isLoading) return null;
   if (all.length === 0) {
@@ -96,24 +105,7 @@ export function ListsPage() {
           )}
         </label>
         {categories.length > 1 && (
-          <div className="-mx-1 -my-1 flex gap-2 overflow-x-auto px-1 py-1.5" role="group">
-            {[null, ...categories].map((c) => (
-              <button
-                key={c ?? "all"}
-                type="button"
-                aria-pressed={category === c}
-                onClick={() => setCategory(c)}
-                className={clsx(
-                  "h-8 shrink-0 rounded-full px-3.5 text-[15px] font-medium transition-colors",
-                  category === c
-                    ? "bg-ink text-canvas"
-                    : "bg-surface text-ink ring-1 ring-hairline",
-                )}
-              >
-                {c ? `${categoryEmoji(c)} ${t.categories[c] ?? c}` : t.lists.all}
-              </button>
-            ))}
-          </div>
+          <CategoryChips categories={categories} counts={all} selected={category} onPick={pick} />
         )}
       </header>
       <GooglePanel />
@@ -165,7 +157,7 @@ function CountrySection({ country, open }: { country: CountryGroup; open: boolea
 function CitySection({ group, open }: { group: CityGroup; open: boolean }) {
   const { t, lang } = useI18n();
   const update = useUpdatePlace();
-  const [showMap, setShowMap] = useState(false);
+  const [showMap, setShowMap] = useState(true);
   const [guided, setGuided] = useState(false);
   const google = useGoogleEnabled();
   const done = group.places.filter((p) => p.in_google).length;
@@ -178,12 +170,12 @@ function CitySection({ group, open }: { group: CityGroup; open: boolean }) {
           {
             id: p.id,
             label: String(i + 1),
-            name: p.name,
+            name: nameOf(p, lang),
             lat: p.lat,
             lon: p.lon,
             category: p.category,
             city: cityName(p, lang),
-            why: p.why,
+            why: whyOf(p, lang),
             mapsUrl: googleMapsUrl(p),
             address: p.address,
             placeId: p.google_place_id,
@@ -256,11 +248,11 @@ function CitySection({ group, open }: { group: CityGroup; open: boolean }) {
         onClose={() => setGuided(false)}
         items={pending.map((p) => ({
           key: p.id,
-          name: p.name,
+          name: nameOf(p, lang),
           place: t.categories[p.category] ?? p.category,
-          why: p.why,
+          why: whyOf(p, lang),
           mapsUrl: p.maps_url,
-          note: placeNote(p.why, p.sources[0]),
+          note: placeNote(whyOf(p, lang), p.sources[0]),
         }))}
         onAdded={(item) => update.mutateAsync({ id: item.key, in_google: true })}
       />
@@ -269,16 +261,16 @@ function CitySection({ group, open }: { group: CityGroup; open: boolean }) {
 }
 
 function SavedRow({ place }: { place: SavedPlace }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const update = useUpdatePlace();
   const remove = useDeletePlace();
   return (
     <PlaceRow
       data={{
         id: place.id,
-        name: place.name,
+        name: nameOf(place, lang),
         category: place.category,
-        why: place.why,
+        why: whyOf(place, lang),
         done: place.in_google,
         hideCategory: true,
         videos: place.sources,
@@ -292,7 +284,7 @@ function SavedRow({ place }: { place: SavedPlace }) {
           >
             {t.result.openInMaps}
           </LinkButton>
-          <CopyNote note={placeNote(place.why, place.sources[0])} />
+          <CopyNote note={placeNote(whyOf(place, lang), place.sources[0])} />
           <button
             type="button"
             aria-pressed={place.in_google}

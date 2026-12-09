@@ -1,4 +1,5 @@
 import type { SavedPlace } from "../api/client";
+import { strings } from "../i18n/strings";
 import { extractLinks } from "./links";
 import { cityName, countryName } from "./places";
 
@@ -76,4 +77,18 @@ export function suggest(places: SavedPlace[], text: string, lang: string, each =
     ...top([...cities.values()]),
     ...matching.slice(0, each),
   ];
+}
+
+/** The category a search names, in either language, singular or plural ("שווקים",
+ * "market", "Cafés"), or null. */
+export function categoryNamed(text: string, categories: string[]): string | null {
+  const q = norm(text);
+  if (!q) return null;
+  return (
+    categories.find((c) =>
+      Object.values(strings).some(
+        (s) => norm(s.categories[c]) === q || norm(s.categoriesPlural[c]) === q,
+      ),
+    ) ?? null
+  );
 }

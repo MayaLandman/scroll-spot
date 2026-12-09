@@ -5,6 +5,16 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- **Everything follows the app's language.** Switching to English (or back) translates, once and with the fast model, every saved place's "why", Hebrew place names (כיכר הבימה: Habima Square) and the summaries of recent searches; the originals are kept (`POST /api/translate`, migration 0005 for job summaries). Trips are named after their destination in the current language ("Trip to Rome" / "טיול לרומא") unless renamed, and the base map's own labels switch language too.
+- **Trips like Wanderlog's:** a range calendar (two months side by side, start and end in two taps) for the dates; "Find a new place" beside "From my lists", which searches the map near the destination (Google Places or OpenStreetMap, `GET /api/places/search`) and adds any place in a tap; "Ideas for places" cards (things to see, restaurants, cafés, bars at the destination); the map opens on the destination before any place is added; each day has "Today's route in Google Maps" (its stops in order, walking or driving) next to saving the day as a list.
+- My lists: category chips in the plural, the biggest five first and the rest under "more categories"; searching a category's name ("markets", "שווקים") filters by it and lights its chip; each city's map is open by default.
+
+### Changed
+- The mark: a light sage spiral around a deep sage map pin with a hole, no pink.
+- An event or pop-up found by web research opens Google Maps at its address, not at a search for its name (Google has no place called "Hanukkah fair"), and directions go to the address too.
+- Places imported from a Google list take the city name the lists already use nearby ("Rome", not "Roma").
+
+### Added
 - **Google Maps is where the places go.** "Save as a Google Maps list" on every city, trip, day and video result: Google's Maps Tools Resolution API finds the places (free, up to 20 per call, one batch per country so Google knows the region) and returns a link that opens them as a list to save in Google Maps. Google's place id is stored on each place, so "Open in Google Maps" and directions land on exactly it. A video's places are saved to the lists first, in the same tap.
 - **Linked Google Maps lists mark what's added, by themselves.** Link a list by pasting its share link, by sharing it from Google Maps to ScrollSpot (the share target recognises Google Maps links), or by uploading the `Saved` files from Google Takeout. Every saved place found in a linked list is marked as in Google Maps (by Google's id, or by a similar name within 250 m), and opening My lists reads linked lists again when the last read is over five minutes old, so places added in Google Maps later get marked too. Places only in Google can be added to My lists in one tap. Shared lists are read the way the list page reads them (Google has no lists API), behind one adapter that fails softly; Takeout is the official route.
 - **Evidence for each place.** The extraction now returns the words in the post that name the place (a line of the caption, the speech or the on-screen text), shown in quotes under it, with the second in the video where it appears (a deep link on YouTube). Posts marked as paid or gifted (#ad, paid partnership, שת"פ, בשיתוף עם, a discount code) get a "Sponsored" tag.

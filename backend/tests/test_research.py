@@ -221,3 +221,28 @@ def test_research_reads_venue_and_coordinates() -> None:
     assert finding and finding.venue == "L'Opificio Italiacamp"
     assert (finding.lat, finding.lon) == (41.866, 12.471)
     assert parse_finding('{"found": true, "name": "X", "lat": 0, "lon": 0}') is None
+
+
+def test_an_event_links_to_where_it_is_not_to_its_name() -> None:
+    from urllib.parse import parse_qs, urlparse
+
+    from scrollspot.domain.models import Finding, GeoMatch
+    from scrollspot.services.research import maps_link
+
+    def query(url: str) -> str:
+        return parse_qs(urlparse(url).query)["query"][0]
+
+    fair = Finding(
+        name="יריד חנוכה של ליטל סיסטר",
+        venue="Augie's",
+        address="זרחין 13, רעננה (ליד Augie's), Israel",
+    )
+    google = GeoMatch(
+        provider="google", name="Augie's", lat=32.19, lon=34.87, maps_url="https://g/augies"
+    )
+    assert query(maps_link(fair)) == "זרחין 13, רעננה, Israel"
+    assert query(maps_link(fair, google)) == "זרחין 13, רעננה, Israel"
+    # A business keeps Google's exact link, or a search by name and address.
+    shop = Finding(name="Petit Verre", address="Yehuda HaLevi 44, Tel Aviv")
+    assert maps_link(shop, google) == "https://g/augies"
+    assert query(maps_link(shop)) == "Petit Verre, Yehuda HaLevi 44, Tel Aviv"

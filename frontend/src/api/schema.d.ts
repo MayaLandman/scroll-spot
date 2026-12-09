@@ -176,6 +176,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/places/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Find any place by name, the ones near a point first */
+        get: operations["search_places_api_places_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/places/{place_id}": {
         parameters: {
             query?: never;
@@ -418,6 +435,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/translate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Translate saved places and search summaries into a language, once */
+        post: operations["translate_api_translate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -491,6 +525,13 @@ export interface components {
             city?: string | null;
             /** Country Code */
             country_code?: string | null;
+            /**
+             * Lat
+             * @description Where to centre the map
+             */
+            lat?: number | null;
+            /** Lon */
+            lon?: number | null;
         };
         /**
          * Destination
@@ -504,6 +545,13 @@ export interface components {
             city: string | null;
             /** Country Code */
             country_code: string | null;
+            /**
+             * Lat
+             * @description Where to centre the map
+             */
+            lat: number | null;
+            /** Lon */
+            lon: number | null;
         };
         /** ExtractionResult */
         ExtractionResult: {
@@ -793,6 +841,19 @@ export interface components {
              * @default false
              */
             cached: boolean;
+            /**
+             * Language
+             * @description Language the summary is written in
+             * @default en
+             */
+            language: string;
+            /**
+             * Translations
+             * @description The summary in other languages, by language code
+             */
+            translations: {
+                [key: string]: string;
+            };
         };
         /** LLMUsage */
         LLMUsage: {
@@ -877,7 +938,7 @@ export interface components {
             guest: boolean;
         };
         /** NewPlace */
-        NewPlace: {
+        "NewPlace-Input": {
             /** Name */
             name: string;
             /**
@@ -905,6 +966,25 @@ export interface components {
              * @description The words in the video that name it
              */
             quote?: string | null;
+            /**
+             * Language
+             * @description Language `why` is written in
+             */
+            language?: string | null;
+            /**
+             * Translations
+             * @description `why` in other languages, by language code
+             */
+            translations?: {
+                [key: string]: string;
+            };
+            /**
+             * Names
+             * @description The name in another script, by language code (כיכר הבימה: Habima Square)
+             */
+            names?: {
+                [key: string]: string;
+            };
             /** Maps Url */
             maps_url: string;
             /** Lat */
@@ -922,14 +1002,82 @@ export interface components {
              */
             source?: string | null;
         };
+        /** NewPlace */
+        "NewPlace-Output": {
+            /** Name */
+            name: string;
+            /**
+             * Category
+             * @default other
+             */
+            category: string;
+            /** City */
+            city: string | null;
+            /** Country */
+            country: string | null;
+            /** Country Code */
+            country_code: string | null;
+            /** City Local */
+            city_local: string | null;
+            /** Address */
+            address: string | null;
+            /**
+             * Why
+             * @default
+             */
+            why: string;
+            /**
+             * Quote
+             * @description The words in the video that name it
+             */
+            quote: string | null;
+            /**
+             * Language
+             * @description Language `why` is written in
+             */
+            language: string | null;
+            /**
+             * Translations
+             * @description `why` in other languages, by language code
+             */
+            translations: {
+                [key: string]: string;
+            };
+            /**
+             * Names
+             * @description The name in another script, by language code (כיכר הבימה: Habima Square)
+             */
+            names: {
+                [key: string]: string;
+            };
+            /** Maps Url */
+            maps_url: string;
+            /** Lat */
+            lat: number | null;
+            /** Lon */
+            lon: number | null;
+            /**
+             * Google Place Id
+             * @description Google's id for the place, once Google has resolved it
+             */
+            google_place_id: string | null;
+            /**
+             * Source
+             * @description Link of the video it came from
+             */
+            source: string | null;
+        };
         /** NewTrip */
         NewTrip: {
             /** Start Date */
             start_date?: string | null;
             /** End Date */
             end_date?: string | null;
-            /** Title */
-            title: string;
+            /**
+             * Title
+             * @description Leave out to name it after the destination
+             */
+            title?: string | null;
             destination: components["schemas"]["Destination-Input"];
         };
         /** PlacePatch */
@@ -1069,7 +1217,7 @@ export interface components {
         /** SavePlaces */
         SavePlaces: {
             /** Places */
-            places: components["schemas"]["NewPlace"][];
+            places: components["schemas"]["NewPlace-Input"][];
         };
         /** SaveRequest */
         SaveRequest: {
@@ -1118,6 +1266,25 @@ export interface components {
              * @description The words in the video that name it
              */
             quote: string | null;
+            /**
+             * Language
+             * @description Language `why` is written in
+             */
+            language: string | null;
+            /**
+             * Translations
+             * @description `why` in other languages, by language code
+             */
+            translations: {
+                [key: string]: string;
+            };
+            /**
+             * Names
+             * @description The name in another script, by language code (כיכר הבימה: Habima Square)
+             */
+            names: {
+                [key: string]: string;
+            };
             /** Maps Url */
             maps_url: string;
             /** Lat */
@@ -1200,6 +1367,18 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** TranslateRequest */
+        TranslateRequest: {
+            /** Language */
+            language: string;
+        };
+        /** Translated */
+        Translated: {
+            /** Places */
+            places: number;
+            /** Jobs */
+            jobs: number;
+        };
         /** Trip */
         Trip: {
             /** Start Date */
@@ -1208,8 +1387,11 @@ export interface components {
             end_date: string | null;
             /** Id */
             id: string;
-            /** Title */
-            title: string;
+            /**
+             * Title
+             * @description A name the user gave; none: named after the destination
+             */
+            title: string | null;
             destination: components["schemas"]["Destination-Output"];
             /**
              * Notes
@@ -1234,8 +1416,11 @@ export interface components {
             end_date: string | null;
             /** Id */
             id: string;
-            /** Title */
-            title: string;
+            /**
+             * Title
+             * @description A name the user gave; none: named after the destination
+             */
+            title: string | null;
             destination: components["schemas"]["Destination-Output"];
             /**
              * Notes
@@ -1608,6 +1793,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedPlace"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_places_api_places_search_get: {
+        parameters: {
+            query: {
+                q: string;
+                lat?: number | null;
+                lon?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewPlace-Output"][];
                 };
             };
             /** @description Validation Error */
@@ -2169,6 +2387,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GoogleState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    translate_api_translate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TranslateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Translated"];
                 };
             };
             /** @description Validation Error */

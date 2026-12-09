@@ -5,9 +5,18 @@ import { useState, type ReactNode } from "react";
 import type { TripDetail } from "../../api/trips";
 import { useTripChanges } from "../../api/trips";
 import { Button } from "../../components/Button";
+import { DateRangeField } from "../../components/DateRangeField";
 import { useI18n } from "../../i18n/context";
 import { flag } from "../../lib/places";
-import { dayColor, formatRange, shortDay, tripDays } from "../../lib/trips";
+import { usePlaces } from "../../api/hooks";
+import {
+  dayColor,
+  destinationName,
+  formatRange,
+  shortDay,
+  tripDays,
+  tripTitle,
+} from "../../lib/trips";
 import { TripCover } from "./TripCover";
 
 /** The cover with the trip's name on a card over it, its dates, and a chip per day that
@@ -15,19 +24,24 @@ import { TripCover } from "./TripCover";
 export function TripHeader({ trip, google }: { trip: TripDetail; google?: ReactNode }) {
   const { t, lang } = useI18n();
   const { patch } = useTripChanges(trip.id);
-  const [title, setTitle] = useState(trip.title);
+  const places = usePlaces().data;
+  const shown = tripTitle(trip, lang, places);
+  const [title, setTitle] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const days = tripDays(trip);
 
+  // The field shows the trip's name in the app's language until the user types one.
   const rename = () => {
-    const next = title.trim();
-    if (next && next !== trip.title) patch.mutate({ title: next });
-    else setTitle(trip.title);
+    const next = title?.trim();
+    if (next && next !== shown) patch.mutate({ title: next });
+    setTitle(null);
   };
 
   return (
     <header className="space-y-0">
-      <TripCover seed={trip.destination.label} className="h-44 sm:h-52" />
+      <TripCover seed={trip.destination.label} className="h-44 sm:h-52">
+        <span className="sr-only">{destinationName(trip.destination, lang, places)}</span>
+      </TripCover>
       <div className="relative mx-4 -mt-20 space-y-4 rounded-3xl bg-surface p-5 shadow-[var(--shadow-card)] ring-1 ring-hairline sm:mx-6 sm:p-6">
         <div className="flex items-center gap-3">
           {flag(trip.destination.country_code) && (
@@ -36,7 +50,7 @@ export function TripHeader({ trip, google }: { trip: TripDetail; google?: ReactN
             </span>
           )}
           <input
-            value={title}
+            value={title ?? shown}
             onChange={(e) => setTitle(e.target.value)}
             onBlur={rename}
             onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
@@ -93,27 +107,14 @@ function DatesForm({ trip, onDone }: { trip: TripDetail; onDone: () => void }) {
 
   return (
     <div className="space-y-3 rounded-2xl bg-soft p-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2">
-          <span className="text-[14px] font-semibold">{t.trips.start}</span>
-          <input
-            type="date"
-            value={start}
-            onChange={(e) => setStart(e.target.value)}
-            className="h-10 rounded-xl bg-surface px-3 ring-1 ring-hairline"
-          />
-        </label>
-        <label className="flex items-center gap-2">
-          <span className="text-[14px] font-semibold">{t.trips.end}</span>
-          <input
-            type="date"
-            value={end}
-            min={start || undefined}
-            onChange={(e) => setEnd(e.target.value)}
-            className="h-10 rounded-xl bg-surface px-3 ring-1 ring-hairline"
-          />
-        </label>
-      </div>
+      <DateRangeField
+        start={start}
+        end={end}
+        onChange={(from, to) => {
+          setStart(from);
+          setEnd(to);
+        }}
+      />
       {trip.stops.some((s) => s.day !== null && s.day >= shorter) && (
         <p className="text-[14px] text-secondary">{t.trips.shorter}</p>
       )}

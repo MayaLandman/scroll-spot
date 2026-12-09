@@ -35,6 +35,8 @@ class Destination(Schema):
     label: str = Field(min_length=1, max_length=120)
     city: str | None = None
     country_code: str | None = None
+    lat: float | None = Field(default=None, description="Where to centre the map")
+    lon: float | None = None
 
     def includes(self, place: SavedPlace) -> bool:
         if self.city:
@@ -84,7 +86,9 @@ class Layout(Schema):
 
 class Trip(Dates):
     id: str = Field(default_factory=new_id)
-    title: str
+    title: str | None = Field(
+        default=None, description="A name the user gave; none: named after the destination"
+    )
     destination: Destination
     notes: str = ""
     stops: list[Stop] = Field(default_factory=list)

@@ -7,7 +7,7 @@ import { useId, useMemo, useState, type KeyboardEvent } from "react";
 import { useAnalyze, usePlaces } from "../../api/hooks";
 import { CategoryIcon } from "../../components/CategoryIcon";
 import { useI18n } from "../../i18n/context";
-import { flag } from "../../lib/places";
+import { flag, nameOf } from "../../lib/places";
 import { suggest, type Suggestion } from "../../lib/search";
 
 type Option = Suggestion | { kind: "all"; q: string };
@@ -144,7 +144,7 @@ export function SearchBar({ className }: { className?: string }) {
 }
 
 function OptionRow({ option }: { option: Option }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const lead = "grid size-7 shrink-0 place-items-center rounded-full bg-tile text-[15px]";
   switch (option.kind) {
     case "link":
@@ -171,7 +171,9 @@ function OptionRow({ option }: { option: Option }) {
           <span className={lead}>
             <CategoryIcon category={option.place.category} />
           </span>
-          <span className="min-w-0 flex-1 truncate font-semibold">{option.place.name}</span>
+          <span className="min-w-0 flex-1 truncate font-semibold">
+            {nameOf(option.place, lang)}
+          </span>
           {option.city && (
             <span className="shrink-0 text-[13px] text-secondary">{option.city}</span>
           )}

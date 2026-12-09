@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from typing import Annotated
 
-from scrollspot.api.deps import Owner, Places
+import httpx
+from fastapi import APIRouter, HTTPException, Query
+
+from scrollspot.api.deps import Geocoding, Owner, Places
 from scrollspot.api.schemas import PlacePatch, SavePlaces
-from scrollspot.domain.library import SavedPlace
+from scrollspot.domain.library import NewPlace, SavedPlace
 
 router = APIRouter(prefix="/api/places", tags=["places"])
 
@@ -14,6 +17,20 @@ router = APIRouter(prefix="/api/places", tags=["places"])
 @router.get("", summary="All saved places, newest first")
 def list_places(places: Places, owner: Owner) -> list[SavedPlace]:
     return places.all(owner)
+
+
+@router.get("/search", summary="Find any place by name, the ones near a point first")
+def search_places(
+    q: Annotated[str, Query(min_length=2, max_length=200)],
+    geocoder: Geocoding,
+    lat: float | None = None,
+    lon: float | None = None,
+) -> list[NewPlace]:
+    near = (lat, lon) if lat is not None and lon is not None else None
+    try:
+        return geocoder.search(q, near)
+    except httpx.HTTPError as e:
+        raise HTTPException(502, "map search is unavailable") from e
 
 
 @router.post("", status_code=201, summary="Save places (the same name + city is merged)")

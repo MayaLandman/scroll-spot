@@ -43,7 +43,9 @@ class Removed(Schema):
 
 
 class NewTrip(Dates):
-    title: str = Field(min_length=1, max_length=120)
+    title: str | None = Field(
+        default=None, max_length=120, description="Leave out to name it after the destination"
+    )
     destination: Destination
 
 

@@ -4,7 +4,8 @@ import { Link } from "react-router";
 import { useTrips, type Trip } from "../../api/trips";
 import { useI18n } from "../../i18n/context";
 import { flag } from "../../lib/places";
-import { formatRange } from "../../lib/trips";
+import { usePlaces } from "../../api/hooks";
+import { destinationName, formatRange, tripTitle } from "../../lib/trips";
 import { TripCover } from "./TripCover";
 
 const newTrip =
@@ -52,6 +53,7 @@ export function TripsPage() {
 
 function TripCard({ trip }: { trip: Trip }) {
   const { t, lang } = useI18n();
+  const places = usePlaces().data;
   const when =
     trip.start_date && trip.end_date
       ? formatRange(trip.start_date, trip.end_date, lang)
@@ -63,7 +65,7 @@ function TripCard({ trip }: { trip: Trip }) {
         className="flex h-40 items-end rounded-3xl p-5 transition-transform duration-300 group-hover:scale-[1.015]"
       >
         <span className="relative font-[family-name:var(--font-display)] text-[30px] font-semibold leading-none">
-          {trip.destination.label}
+          {destinationName(trip.destination, lang, places)}
         </span>
       </TripCover>
       <div className="px-1">
@@ -71,7 +73,7 @@ function TripCard({ trip }: { trip: Trip }) {
           {flag(trip.destination.country_code) && (
             <span aria-hidden>{flag(trip.destination.country_code)}</span>
           )}
-          {trip.title}
+          {tripTitle(trip, lang, places)}
         </h2>
         <p className="text-[15px] text-secondary">
           {when} · {t.trips.places(trip.stops.length)}

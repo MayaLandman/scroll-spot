@@ -42,7 +42,7 @@ export function categoriesOf(places: { category: string }[]): string[] {
 }
 
 /** What to send when saving a place found in a video. */
-export function toNewPlace(place: ResolvedPlace, source: string) {
+export function toNewPlace(place: ResolvedPlace, source: string, language: string | null = null) {
   return {
     name: place.name,
     category: place.category,
@@ -53,6 +53,7 @@ export function toNewPlace(place: ResolvedPlace, source: string) {
     address: place.geo?.address ?? place.venue ?? place.address_hint ?? null,
     why: place.why ?? "",
     quote: place.quote ?? null,
+    language,
     maps_url: place.maps_url,
     lat: place.geo?.lat ?? null,
     lon: place.geo?.lon ?? null,
@@ -75,6 +76,8 @@ export interface MapPoint {
   mapsUrl?: string | null;
   address?: string | null;
   placeId?: string | null;
+  /** Directions by address alone (an event at a venue). */
+  byAddress?: boolean;
   videos?: string[];
   flagged?: boolean;
   approximate?: boolean;
@@ -109,10 +112,16 @@ export function directionsUrl(place: {
   address?: string | null;
   city?: string | null;
   placeId?: string | null;
+  /** An event or pop-up: Google Maps has no place by its name, only its address. */
+  byAddress?: boolean;
 }): string {
   const where = place.address || place.city;
   const destination =
-    where && !where.startsWith(place.name) ? `${place.name}, ${where}` : (where ?? place.name);
+    place.byAddress && where
+      ? where.replace(/\s*\([^)]*\)/g, "")
+      : where && !where.startsWith(place.name)
+        ? `${place.name}, ${where}`
+        : (where ?? place.name);
   const params = new URLSearchParams({ api: "1", destination });
   if (place.placeId) params.set("destination_place_id", place.placeId);
   return `https://www.google.com/maps/dir/?${params}`;
@@ -184,4 +193,19 @@ export function googleMapsUrl(place: {
     query_place_id: place.google_place_id,
   });
   return `https://www.google.com/maps/search/?${params}`;
+}
+
+/** Why a saved place is recommended, in the app's language when it has been translated. */
+export function whyOf(
+  place: { why: string; language?: string | null; translations?: Record<string, string> },
+  lang: string,
+): string {
+  if (place.language === lang) return place.why;
+  return place.translations?.[lang] ?? place.why;
+}
+
+/** A saved place's name in the app's language: its English name for a Hebrew one read in
+ * English (כיכר הבימה: Habima Square); otherwise as saved. */
+export function nameOf(place: { name: string; names?: Record<string, string> }, lang: string) {
+  return place.names?.[lang] ?? place.name;
 }

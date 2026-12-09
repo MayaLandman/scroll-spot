@@ -336,7 +336,8 @@ def test_linked_lists_mark_saved_places_and_stay_in_sync(setup) -> None:
     state = client.post("/api/google/lists/L1/import").json()
     assert state["lists"][0]["missing"] == 0
     bonci = next(p for p in client.get("/api/places").json() if p["name"] == "Pizzarium Bonci")
-    assert (bonci["city"], bonci["country_code"], bonci["in_google"]) == ("Roma", "IT", True)
+    # Named like the saved places nearby ("Rome", not the address's "Roma").
+    assert (bonci["city"], bonci["country_code"], bonci["in_google"]) == ("Rome", "IT", True)
 
     # A list that can't be read is named, and its last copy is kept.
     del google.reader.lists[url]

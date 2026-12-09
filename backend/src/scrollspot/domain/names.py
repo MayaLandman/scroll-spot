@@ -15,3 +15,14 @@ def place_key(name: str) -> str:
     text = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
     text = _GENERIC.sub(" ", text)
     return re.sub(r"[^a-z0-9]+", "", text) or name.strip().lower()
+
+
+def city_country(address: str | None) -> tuple[str | None, str | None]:
+    """The city and country at the end of a one-line address:
+    "Via dei Giubbonari 21, 00186 Roma RM, Italy" -> ("Roma", "Italy"). Postcodes and
+    region codes are dropped."""
+    parts = [p.strip() for p in (address or "").split(",") if p.strip()]
+    if len(parts) < 2:
+        return None, None
+    words = [w for w in parts[-2].split() if not re.search(r"\d", w) and not w.isupper()]
+    return (" ".join(words) or None), parts[-1]

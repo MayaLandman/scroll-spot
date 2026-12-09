@@ -126,6 +126,8 @@ class SqlJobRepository(_Repo):
             JobRow.summary,
             JobRow.place_count,
             JobRow.cached,
+            JobRow.options,
+            JobRow.translations,
         ).order_by(JobRow.created_at.desc())
         if owner is not None:
             query = query.where(JobRow.owner == owner)
@@ -140,9 +142,15 @@ class SqlJobRepository(_Repo):
                 summary=r.summary or "",
                 places=r.place_count or 0,
                 cached=bool(r.cached),
+                language=(r.options or {}).get("language") or "en",
+                translations=r.translations or {},
             )
             for r in rows
         ]
+
+    def set_translations(self, job_id: str, translations: dict[str, str]) -> None:
+        with self.session() as s, s.begin():
+            s.execute(update(JobRow).where(JobRow.id == job_id).values(translations=translations))
 
     def fail_interrupted(self) -> int:
         """Jobs left queued or running by a stopped in-process worker will never finish."""

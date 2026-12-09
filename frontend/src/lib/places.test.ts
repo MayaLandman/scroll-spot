@@ -28,6 +28,9 @@ const place = (name: string, city: string | null, category = "cafe", code = "IT"
   why: "",
   quote: null,
   google_place_id: null,
+  language: null,
+  translations: {},
+  names: {},
 });
 
 describe("groupByCity", () => {
@@ -138,5 +141,16 @@ describe("googleMapsUrl", () => {
     expect(googleMapsUrl({ name: "Roscioli", maps_url: "m", google_place_id: "ChIJros" })).toBe(
       "https://www.google.com/maps/search/?api=1&query=Roscioli&query_place_id=ChIJros",
     );
+  });
+});
+
+describe("directions to an event", () => {
+  it("go to its address, not its name", () => {
+    const url = directionsUrl({
+      name: "יריד חנוכה",
+      address: "זרחין 13, רעננה (ליד Augie's)",
+      byAddress: true,
+    });
+    expect(new URL(url).searchParams.get("destination")).toBe("זרחין 13, רעננה");
   });
 });

@@ -9,7 +9,6 @@ one is marked as added, on every sync, with no box to tick.
 from __future__ import annotations
 
 import logging
-import re
 import time
 from collections.abc import Iterator
 from typing import Protocol
@@ -25,9 +24,11 @@ from scrollspot.domain.google import (
     MapsListLink,
     SaveToMaps,
     found_in,
+    metres,
     same_place,
 )
 from scrollspot.domain.library import NewPlace, SavedPlace
+from scrollspot.domain.names import city_country
 from scrollspot.domain.ports import GoogleListRepository, PlaceRepository
 
 log = logging.getLogger(__name__)
@@ -69,13 +70,14 @@ def _maps_url(place: GooglePlace) -> str:
     return url + (f"&query_place_id={place.place_id}" if place.place_id else "")
 
 
-def _city_country(address: str | None) -> tuple[str | None, str | None]:
-    """ "Via dei Giubbonari 21, 00186 Roma RM, Italy" -> ("Roma", "Italy")."""
-    parts = [p.strip() for p in (address or "").split(",") if p.strip()]
-    if len(parts) < 2:
-        return None, None
-    words = [w for w in parts[-2].split() if not re.search(r"\d", w) and not w.isupper()]
-    return (" ".join(words) or None), parts[-1]
+def _nearest(saved: list[SavedPlace], g: GooglePlace, km: float = 25) -> SavedPlace | None:
+    if g.lat is None or g.lon is None:
+        return None
+    pinned = [p for p in saved if p.lat is not None and p.lon is not None and p.city]
+    best = min(pinned, key=lambda p: metres((p.lat, p.lon), (g.lat, g.lon)), default=None)  # type: ignore[arg-type]
+    if best and metres((best.lat, best.lon), (g.lat, g.lon)) <= km * 1000:  # type: ignore[arg-type]
+        return best
+    return None
 
 
 class GoogleService:
@@ -171,13 +173,21 @@ class GoogleService:
         missing = [g for g in lst.places if not any(same_place(p, g) for p in saved)]
         new = []
         for g in missing:
-            city, country = _city_country(g.address)
+            city, country = city_country(g.address)
+            # A saved place nearby names the city the way the lists already do ("Rome",
+            # not the "Roma" of a local address), so both land in one city.
+            near = _nearest(saved, g)
+            if near:
+                city, country = near.city, near.country
             new.append(
                 NewPlace(
                     name=g.name,
                     city=city,
                     country=country,
-                    country_code=codes.get((country or "").casefold()),
+                    country_code=near.country_code
+                    if near
+                    else codes.get((country or "").casefold()),
+                    city_local=near.city_local if near else None,
                     address=g.address,
                     maps_url=_maps_url(g),
                     lat=g.lat,

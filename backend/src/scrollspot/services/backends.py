@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from scrollspot.adapters.llm.base import Extractor
 from scrollspot.adapters.llm.claude_api import ClaudeExtractor
+from scrollspot.adapters.llm.translate import Translator
 from scrollspot.core.config import Settings
 from scrollspot.domain.ports import PlaceResearcher
 
@@ -74,3 +75,17 @@ def make_extractor(settings: Settings, *, fast: bool = False) -> Extractor:
                 language=s.output_language,
             )
     raise ValueError(f"unknown backend {backend!r}; use api, claude-code, ollama or auto")
+
+
+def make_translator(settings: Settings) -> Translator | None:
+    """The fast model of the chosen backend, for translating saved places' texts. None
+    when the backend can't (a local Ollama model is too weak to trust with this)."""
+    from scrollspot.adapters.llm.claude_code import claude_cli
+    from scrollspot.adapters.llm.translate import ClaudeApiTranslator, ClaudeCodeTranslator
+
+    match resolve_backend(settings):
+        case "api" if settings.anthropic_api_key:
+            return ClaudeApiTranslator(settings.anthropic_api_key, settings.fast_model)
+        case "claude-code" if cli := claude_cli():
+            return ClaudeCodeTranslator(cli, settings.claude_code_fast_model)
+    return None

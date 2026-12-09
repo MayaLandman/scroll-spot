@@ -1,5 +1,6 @@
 import type { SavedPlace } from "../api/client";
 import type { Stop, TripDetail } from "../api/trips";
+import { strings, type Lang } from "../i18n/strings";
 import { cityName, countryName } from "./places";
 
 /** One colour per day, as on the map: distinct, calm, and white text reads on each. */
@@ -203,4 +204,65 @@ export function atDestination(place: SavedPlace, destination: TripDetail["destin
   return [place.city, place.city_local, place.country].some((name) =>
     same(name, destination.label),
   );
+}
+
+/** The destination in the app's language: the name the saved places there go by, the
+ * country's name, or what the user typed. */
+export function destinationName(
+  destination: TripDetail["destination"],
+  lang: string,
+  places: SavedPlace[] = [],
+): string {
+  const { label, city, country_code } = destination;
+  const match = places.find(
+    (p) =>
+      (city && (same(p.city, city) || same(p.city_local, city))) ||
+      same(p.city, label) ||
+      same(p.city_local, label),
+  );
+  if (match) return cityName(match, lang) ?? label;
+  if (country_code && !city) return countryName(country_code, lang) ?? label;
+  return city && lang === "en" ? city : label;
+}
+
+/** The trip's name: the one the user gave it, or "Trip to <destination>" in the app's
+ * language (a name made that way in either language counts as not given). */
+export function tripTitle(
+  trip: Pick<TripDetail, "title" | "destination">,
+  lang: Lang,
+  places: SavedPlace[] = [],
+): string {
+  const here = destinationName(trip.destination, lang, places);
+  const names = [
+    trip.destination.label,
+    ...(["he", "en"] as const).map((l) => destinationName(trip.destination, l, places)),
+  ];
+  const made = new Set(
+    names.flatMap((n) => [strings.he.trips.titleFor(n), strings.en.trips.titleFor(n)]),
+  );
+  return !trip.title || made.has(trip.title) ? strings[lang].trips.titleFor(here) : trip.title;
+}
+
+/** A day's stops as one route in Google Maps, in order: what Wanderlog's export does.
+ * Google takes up to 9 stops between the first and the last. */
+export function dayRouteUrl(stops: SavedPlace[]): string | null {
+  const route = stops.slice(0, 11);
+  if (route.length < 2) return null;
+  const where = (p: SavedPlace) => [p.name, p.address || p.city].filter(Boolean).join(", ");
+  const legs = route.slice(1).map((p, i) => legBetween(route[i], p));
+  const params = new URLSearchParams({
+    api: "1",
+    origin: where(route[0]),
+    destination: where(route.at(-1)!),
+    travelmode: legs.every((leg) => !leg || leg.walk) ? "walking" : "driving",
+  });
+  const middle = route.slice(1, -1);
+  if (middle.length) params.set("waypoints", middle.map(where).join("|"));
+  if (route.every((p) => p.google_place_id)) {
+    params.set("origin_place_id", route[0].google_place_id!);
+    params.set("destination_place_id", route.at(-1)!.google_place_id!);
+    if (middle.length)
+      params.set("waypoint_place_ids", middle.map((p) => p.google_place_id).join("|"));
+  }
+  return `https://www.google.com/maps/dir/?${params}`;
 }

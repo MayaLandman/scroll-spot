@@ -1,5 +1,4 @@
 import { clsx } from "clsx";
-import { CalendarDays } from "lucide-react";
 import { useNavigate } from "react-router";
 
 import { useId, useMemo, useState, type FormEvent } from "react";
@@ -7,6 +6,7 @@ import { useId, useMemo, useState, type FormEvent } from "react";
 import { usePlaces } from "../../api/hooks";
 import { useCreateTrip } from "../../api/trips";
 import { Button } from "../../components/Button";
+import { DateRangeField } from "../../components/DateRangeField";
 import { useI18n } from "../../i18n/context";
 import { flag } from "../../lib/places";
 import { destinationsOf, type DestinationOption } from "../../lib/trips";
@@ -49,7 +49,6 @@ export function NewTripPage() {
     const [from, to] = [start || end, end || start].sort();
     create.mutate(
       {
-        title: t.trips.titleFor(label),
         destination: {
           label,
           city: picked?.label === label ? picked.city : null,
@@ -115,16 +114,17 @@ export function NewTripPage() {
         )}
       </div>
 
-      <fieldset className={clsx(field, "px-5 pt-2.5 pb-3")}>
-        <legend className="sr-only">{t.trips.dates}</legend>
-        <p aria-hidden className="text-[13px] font-semibold text-secondary">
-          {t.trips.dates}
-        </p>
-        <div className="mt-1 grid grid-cols-2 divide-x divide-hairline rtl:divide-x-reverse">
-          <DateField label={t.trips.start} value={start} onChange={setStart} />
-          <DateField label={t.trips.end} value={end} onChange={setEnd} min={start} />
-        </div>
-      </fieldset>
+      <div className="space-y-1.5">
+        <p className="px-1 text-[13px] font-semibold text-secondary">{t.trips.dates}</p>
+        <DateRangeField
+          start={start}
+          end={end}
+          onChange={(from, to) => {
+            setStart(from);
+            setEnd(to);
+          }}
+        />
+      </div>
 
       {create.isError && <p className="text-center text-[15px] text-pin">{t.errors.generic}</p>}
       <div className="flex justify-center pt-4">
@@ -138,31 +138,5 @@ export function NewTripPage() {
         </Button>
       </div>
     </form>
-  );
-}
-
-function DateField({
-  label,
-  value,
-  onChange,
-  min,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  min?: string;
-}) {
-  return (
-    <label className="flex items-center gap-2 px-3 first:ps-0 last:pe-0">
-      <CalendarDays className="size-4 shrink-0 text-tertiary" aria-hidden />
-      <span className="sr-only">{label}</span>
-      <input
-        type="date"
-        value={value}
-        min={min || undefined}
-        onChange={(e) => onChange(e.target.value)}
-        className="min-w-0 flex-1 bg-transparent text-[16px] outline-none"
-      />
-    </label>
   );
 }
