@@ -116,7 +116,14 @@ class DemoPipeline:
     ):
         """Walks the real stages, and like a real run shows places before it finishes:
         three "from the description" during transcription, the rest one by one."""
-        post = Post(url=url, platform=Platform.TIKTOK, id="demo", uploader="romefood")
+        post = Post(
+            url=url,
+            platform=Platform.TIKTOK,
+            id="demo",
+            uploader="romefood",
+            description="7 places you have to eat at in Rome, in partnership with @visitrome",
+            hashtags=["rome", "food"],
+        )
         summary = (
             "7 מקומות שחייבים לאכול בהם ברומא"
             if self.language == "he"
@@ -161,6 +168,7 @@ class DemoPipeline:
             evidence=["on_screen_text", "speech"],
             confidence=0.92,
             timestamp=float(i * 4),
+            quote=f"{i + 1}. {name}",
             geo=GeoMatch(
                 provider="google",
                 name=name,

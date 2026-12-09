@@ -224,6 +224,7 @@ def reset_account(
             container.jobs,
             container.places,
             container.trips,
+            container.google_lists,
             verifier=None,  # type: ignore[arg-type]
         )
         done = service.reset(email)
@@ -236,6 +237,33 @@ def reset_account(
     console.print(
         f"[green]{user.email}[/] starts fresh: {jobs} searches and {places} saved places moved out"
     )
+
+
+@app.command("google-check")
+def google_check(
+    names: Annotated[
+        list[str] | None,
+        typer.Argument(help='Places to look up, e.g. "Roscioli, Rome". Default: three in Rome.'),
+    ] = None,
+) -> None:
+    """Check that saving to Google Maps works with this server's GOOGLE_MAPS_API_KEY: looks
+    the places up and prints the link that saves them as a list in Google Maps."""
+    from scrollspot.adapters.google_maps import MapsTools, NameQuery
+    from scrollspot.core.config import get_settings
+
+    key = get_settings().google_maps_api_key
+    if not key:
+        console.print("[red]GOOGLE_MAPS_API_KEY is not set in backend/.env[/]")
+        raise typer.Exit(1)
+    queries = names or ["Roscioli, Rome", "Giolitti, Rome", "Pantheon, Rome"]
+    answer = MapsTools(key).resolve([NameQuery(q) for q in queries])
+    for query, place_id in zip(queries, answer.place_ids, strict=True):
+        console.print(
+            f"{'[green]found[/]' if place_id else '[red]not found[/]'}  {query}  {place_id or ''}"
+        )
+    if answer.save_url:
+        console.print("\nOpen this on your phone to save them as a list in Google Maps:")
+        print(answer.save_url)
 
 
 @app.command()

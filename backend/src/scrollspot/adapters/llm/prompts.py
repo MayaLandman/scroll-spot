@@ -38,6 +38,10 @@ English (they are used for geocoding), give country_code as the ISO 3166-1 alpha
 partial evidence; below 0.5 when you are unsure it is even a real place.
 - evidence lists which sources support the place.
 - timestamp: the second in the video where the place is shown, if known.
+- quote: the exact words in the post that name or describe the place (a line of the \
+caption, of the speech or of on-screen text), as written or said, at most 20 words, in \
+their original language. It shows the user why you found this place. Null if only the \
+images show it.
 - why: one or two concrete sentences on why it is recommended (the dish, the view, the \
 price), written in {language}.
 Report the result by calling the report_places tool exactly once.
@@ -78,6 +82,7 @@ PLACE_SCHEMA = {
         },
         "confidence": {"type": "number", "minimum": 0, "maximum": 1},
         "timestamp": {"type": ["number", "null"]},
+        "quote": {"type": ["string", "null"]},
     },
     "required": ["name", "category", "why", "evidence", "confidence"],
 }

@@ -1,5 +1,5 @@
 import { clsx } from "clsx";
-import { AlertTriangle, Check, Globe, Info } from "lucide-react";
+import { AlertTriangle, Check, Globe, Info, Play } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { useI18n } from "../i18n/context";
@@ -23,6 +23,9 @@ export interface PlaceRowData {
   hideCategory?: boolean;
   /** Links of the videos that recommended it. */
   videos?: string[];
+  /** The words in the video that name it, and when it shows. */
+  quote?: string | null;
+  moment?: { label: string; href?: string | null } | null;
 }
 
 /** One place in an inset grouped list: number or icon, name, details, actions. */
@@ -69,6 +72,32 @@ export function PlaceRow({ data, actions }: { data: PlaceRowData; actions?: Reac
           </p>
         )}
         {data.why && <p className="mt-1 text-[15px] leading-relaxed text-secondary">{data.why}</p>}
+        {(data.quote || data.moment) && (
+          <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2 text-[14px] text-secondary">
+            {data.quote && (
+              <q dir="auto" className="italic">
+                {data.quote}
+              </q>
+            )}
+            {data.moment &&
+              (data.moment.href ? (
+                <a
+                  href={data.moment.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 font-semibold text-accent hover:underline"
+                >
+                  <Play className="size-3" fill="currentColor" aria-hidden />
+                  {data.moment.label}
+                </a>
+              ) : (
+                <span className="inline-flex items-center gap-1">
+                  <Play className="size-3" aria-hidden />
+                  {data.moment.label}
+                </span>
+              ))}
+          </p>
+        )}
         {data.videos && <VideoSource urls={data.videos} />}
         {data.webSource && (
           <a

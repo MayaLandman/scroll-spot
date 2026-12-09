@@ -133,6 +133,48 @@ const he = {
     close: "סגירה",
   },
   share: { working: "פותח את הסרטון ששיתפתם", none: "השיתוף לא כלל קישור לסרטון." },
+  google: {
+    save: "שמירה כרשימה בגוגל מפות",
+    saving: "מכין את הרשימה…",
+    readyTitle: "הרשימה מוכנה בגוגל מפות",
+    readyBody: "פתחו אותה ולחצו על שמירה. היא תחכה לכם בגוגל מפות, ברשימות השמורות.",
+    noneFound: "גוגל מפות לא מצא את המקומות האלה",
+    open: "פתיחה בגוגל מפות",
+    part: (i: number, n: number, count: number) => `חלק ${i} מתוך ${n}, ${count} מקומות`,
+    unresolved: (n: number) =>
+      n === 1 ? "מקום אחד לא נמצא בגוגל מפות:" : `${n} מקומות לא נמצאו בגוגל מפות:`,
+    linkHint:
+      "רוצים שנסמן לבד מה כבר שמור? אחרי השמירה שתפו את הרשימה מגוגל מפות ל-ScrollSpot, או הדביקו כאן את הקישור שלה.",
+    panelTitle: "הרשימות שלי בגוגל מפות",
+    panelBody:
+      "חברו את הרשימות שלכם בגוגל מפות. כל מקום שכבר נמצא באחת מהן יסומן כאן לבד, וגם מה שתוסיפו שם בהמשך.",
+    notLinked: "לא מחובר",
+    linkedCount: (n: number) => (n === 1 ? "רשימה אחת מחוברת" : `${n} רשימות מחוברות`),
+    linkPlaceholder: "קישור לרשימה בגוגל מפות",
+    link: "חיבור",
+    linked: "הרשימה חוברה",
+    unreadable: "לא הצלחתי לקרוא את הרשימה. בגוגל מפות פתחו אותה, לחצו שיתוף והעתיקו את הקישור.",
+    takeout: "העלאת קבצים מ-Google Takeout",
+    takeoutHelp: "איך מורידים אותם?",
+    fromTakeout: "מקובץ Takeout",
+    listMeta: (count: number, matched: number) =>
+      `${count === 1 ? "מקום אחד" : `${count} מקומות`}, ${matched} מהם גם כאן`,
+    importMissing: (n: number) => (n === 1 ? "הוספת המקום החסר" : `הוספת ${n} החסרים`),
+    sync: "רענון",
+    synced: (ago: string) => `עודכן ${ago}`,
+    unlink: "ניתוק",
+    marked: (n: number) =>
+      n === 1 ? "מקום אחד סומן כנמצא בגוגל מפות" : `${n} מקומות סומנו כנמצאים בגוגל מפות`,
+    errors: (names: string) => `לא הצלחתי לרענן: ${names}`,
+    sharing: "מחבר את הרשימה מגוגל מפות",
+    saveTrip: "שמירת הטיול בגוגל מפות",
+    saveDay: "היום הזה בגוגל מפות",
+  },
+  evidence: {
+    sponsored: "ממומן",
+    sponsoredHint: "היוצר סימן את הסרטון כשיתוף פעולה או מתנה",
+    at: (time: string) => `בדקה ${time} בסרטון`,
+  },
   search: {
     placeholder: "מקום, עיר, מדינה או קישור לסרטון",
     analyze: (n: number) => (n === 1 ? "מצאו את המקומות בסרטון" : `מצאו את המקומות ב-${n} סרטונים`),
@@ -351,6 +393,50 @@ const en: Strings = {
     doneBody: (n) =>
       n === 1 ? "1 place was added to your lists." : `${n} places were added to your lists.`,
     close: "Close",
+  },
+  google: {
+    save: "Save as a Google Maps list",
+    saving: "Making the list…",
+    readyTitle: "Your list is ready in Google Maps",
+    readyBody: "Open it and tap Save. It will wait for you in Google Maps, under your saved lists.",
+    noneFound: "Google Maps couldn't find these places",
+    open: "Open in Google Maps",
+    part: (i, n, count) => `part ${i} of ${n}, ${count} places`,
+    unresolved: (n) =>
+      n === 1
+        ? "1 place wasn't found in Google Maps:"
+        : `${n} places weren't found in Google Maps:`,
+    linkHint:
+      "Want what's already saved marked for you? After saving, share the list from Google Maps to ScrollSpot, or paste its link here.",
+    panelTitle: "My Google Maps lists",
+    panelBody:
+      "Link your Google Maps lists. Every place already in one is marked here by itself, and so is whatever you add there later.",
+    notLinked: "Not linked",
+    linkedCount: (n) => (n === 1 ? "1 list linked" : `${n} lists linked`),
+    linkPlaceholder: "Link to a Google Maps list",
+    link: "Link",
+    linked: "List linked",
+    unreadable: "Couldn't read that list. In Google Maps, open it, tap Share and copy the link.",
+    takeout: "Upload files from Google Takeout",
+    takeoutHelp: "How do I get them?",
+    fromTakeout: "From a Takeout file",
+    listMeta: (count, matched) =>
+      `${count === 1 ? "1 place" : `${count} places`}, ${matched} also here`,
+    importMissing: (n) => (n === 1 ? "Add the missing place" : `Add the ${n} missing`),
+    sync: "Refresh",
+    synced: (ago) => `updated ${ago}`,
+    unlink: "Unlink",
+    marked: (n) =>
+      n === 1 ? "1 place marked as in Google Maps" : `${n} places marked as in Google Maps`,
+    errors: (names) => `Couldn't refresh: ${names}`,
+    sharing: "Linking your Google Maps list",
+    saveTrip: "Save the trip in Google Maps",
+    saveDay: "This day in Google Maps",
+  },
+  evidence: {
+    sponsored: "Sponsored",
+    sponsoredHint: "The creator marked this video as a paid or gifted collaboration",
+    at: (time) => `at ${time} in the video`,
   },
   search: {
     placeholder: "Place, city, country or video link",

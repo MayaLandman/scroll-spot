@@ -19,7 +19,7 @@ import { useDeleteTrip, useTrip, useTripChanges, type TripDetail } from "../../a
 import { MapView } from "../../components/MapView";
 import { useI18n } from "../../i18n/context";
 import { useMediaQuery } from "../../lib/media";
-import { cityName, type MapPoint } from "../../lib/places";
+import { cityName, googleMapsUrl, type MapPoint } from "../../lib/places";
 import {
   dayColor,
   formatDay,
@@ -34,6 +34,7 @@ import {
   type Plan,
   type SectionKey,
 } from "../../lib/trips";
+import { SaveToGoogleButton } from "../google/SaveToGoogle";
 import { PlacePicker } from "./PlacePicker";
 import { PlanSection, type SectionChoice } from "./PlanSection";
 import { TripHeader } from "./TripHeader";
@@ -126,8 +127,9 @@ function Planner({ trip }: { trip: TripDetail }) {
                   category: place.category,
                   city: cityName(place, lang),
                   why: place.why,
-                  mapsUrl: place.maps_url,
+                  mapsUrl: googleMapsUrl(place),
                   address: place.address,
+                  placeId: place.google_place_id,
                   videos: place.sources,
                   badge:
                     section === 0
@@ -160,7 +162,16 @@ function Planner({ trip }: { trip: TripDetail }) {
               {t.trips.back}
             </Link>
           </div>
-          <TripHeader trip={trip} />
+          <TripHeader
+            trip={trip}
+            google={
+              <SaveToGoogleButton
+                variant="secondary"
+                label={t.google.saveTrip}
+                ids={[...plan.days.flat(), ...plan.shortlist].map((s) => s.place.id)}
+              />
+            }
+          />
           <div className="space-y-8 px-5">
             <TripNotes trip={trip} />
             <DndContext
@@ -205,6 +216,15 @@ function Planner({ trip }: { trip: TripDetail }) {
                     stops={plan.days[i] ?? []}
                     empty={t.trips.dayEmpty}
                     choices={choices}
+                    extra={
+                      plan.days[i]?.length ? (
+                        <SaveToGoogleButton
+                          variant="plain"
+                          label={t.google.saveDay}
+                          ids={plan.days[i].map((s) => s.place.id)}
+                        />
+                      ) : null
+                    }
                     onAdd={() => setAdding(i)}
                     onMove={move}
                     onRemove={(stopId) => remove.mutate(stopId)}

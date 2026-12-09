@@ -1,6 +1,6 @@
 import { CalendarDays } from "lucide-react";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import type { TripDetail } from "../../api/trips";
 import { useTripChanges } from "../../api/trips";
@@ -12,7 +12,7 @@ import { TripCover } from "./TripCover";
 
 /** The cover with the trip's name on a card over it, its dates, and a chip per day that
  * jumps to it. */
-export function TripHeader({ trip }: { trip: TripDetail }) {
+export function TripHeader({ trip, google }: { trip: TripDetail; google?: ReactNode }) {
   const { t, lang } = useI18n();
   const { patch } = useTripChanges(trip.id);
   const [title, setTitle] = useState(trip.title);
@@ -61,6 +61,7 @@ export function TripHeader({ trip }: { trip: TripDetail }) {
           <span>{t.trips.places(trip.stops.length)}</span>
         </div>
         {editing && <DatesForm trip={trip} onDone={() => setEditing(false)} />}
+        {google && <div className="flex flex-wrap gap-2">{google}</div>}
         {days.length > 1 && (
           <nav className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5">
             {days.map((date, i) => (

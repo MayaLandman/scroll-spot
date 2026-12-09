@@ -24,6 +24,7 @@ def health(c: ContainerDep) -> Health:
         database=c.engine.dialect.name,
         queue=c.settings.queue,
         demo=c.settings.demo,
+        google_maps=c.google.tools is not None,
     )
 
 

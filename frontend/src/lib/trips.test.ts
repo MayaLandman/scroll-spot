@@ -28,6 +28,8 @@ const place = (id: string, city = "Rome", lat = 41.9, lon = 12.48): SavedPlace =
   in_google: false,
   saved_at: 1,
   why: "",
+  quote: null,
+  google_place_id: null,
 });
 
 const trip: TripDetail = {

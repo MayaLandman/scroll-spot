@@ -1,4 +1,11 @@
-import { Bookmark, BookmarkCheck, Download, ExternalLink, MapPinned } from "lucide-react";
+import {
+  BadgeDollarSign,
+  Bookmark,
+  BookmarkCheck,
+  Download,
+  ExternalLink,
+  MapPinned,
+} from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 
 import type { Job, ResolvedPlace } from "../../api/client";
@@ -8,8 +15,11 @@ import { CopyNote } from "../../components/CopyNote";
 import { Group } from "../../components/Group";
 import { MapView } from "../../components/MapView";
 import { PlaceRow } from "../../components/PlaceRow";
+import { useGoogleEnabled } from "../../api/google";
 import { useI18n } from "../../i18n/context";
+import { atMoment, clock } from "../../lib/links";
 import { cityName, placeNote, toNewPlace, type MapPoint } from "../../lib/places";
+import { SaveToGoogleButton } from "../google/SaveToGoogle";
 import { GuidedAdd, type GuidedItem } from "../guided/GuidedAdd";
 
 const key = (name: string, city?: string | null) => `${name}|${city ?? ""}`.toLowerCase();
@@ -25,6 +35,10 @@ export function ResultView({ job }: { job: Job }) {
   const save = useSavePlaces();
   const update = useUpdatePlace();
   const [guided, setGuided] = useState(false);
+  const google = useGoogleEnabled();
+  // Out to Google Maps: the places are saved here first, so Google's ids land on them.
+  const saveAll = async () =>
+    (await save.mutateAsync(places.map((p) => toNewPlace(p, job.url)))).map((p) => p.id);
 
   const savedKeys = useMemo(
     () => new Set((saved.data ?? []).map((p) => key(p.name, p.city))),
@@ -94,17 +108,31 @@ export function ResultView({ job }: { job: Job }) {
           {result.summary && (
             <h2 className="mt-1 text-[32px] font-semibold leading-tight">{result.summary}</h2>
           )}
+          {result.post.sponsored && (
+            <p
+              className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-warning-soft px-3 py-1 text-[13px] font-semibold"
+              title={t.evidence.sponsoredHint}
+            >
+              <BadgeDollarSign className="size-4 text-warning" aria-hidden />
+              {t.evidence.sponsored}
+              <span className="font-normal text-secondary">{t.evidence.sponsoredHint}</span>
+            </p>
+          )}
         </header>
 
         <div className="grid gap-2 sm:flex">
-          <Button
-            size="lg"
-            disabled={live}
-            icon={<MapPinned className="size-5" aria-hidden />}
-            onClick={() => setGuided(true)}
-          >
-            {t.result.addToGoogle}
-          </Button>
+          {google ? (
+            <SaveToGoogleButton size="lg" disabled={live} prepare={saveAll} />
+          ) : (
+            <Button
+              size="lg"
+              disabled={live}
+              icon={<MapPinned className="size-5" aria-hidden />}
+              onClick={() => setGuided(true)}
+            >
+              {t.result.addToGoogle}
+            </Button>
+          )}
           <Button
             size="lg"
             variant="secondary"
@@ -138,6 +166,14 @@ export function ResultView({ job }: { job: Job }) {
                   review: place.needs_review ? (place.review_reason ?? "check") : null,
                   webSource: place.web_source,
                   videos: [job.url],
+                  quote: place.quote,
+                  moment:
+                    place.timestamp != null
+                      ? {
+                          label: t.evidence.at(clock(place.timestamp)),
+                          href: atMoment(job.url, place.timestamp),
+                        }
+                      : null,
                 }}
                 actions={
                   <>

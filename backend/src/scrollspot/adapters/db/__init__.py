@@ -2,6 +2,7 @@
 
 from scrollspot.adapters.db.engine import make_engine, migrate
 from scrollspot.adapters.db.repositories import (
+    SqlGoogleListRepository,
     SqlJobRepository,
     SqlPlaceRepository,
     SqlResultCache,
@@ -10,6 +11,7 @@ from scrollspot.adapters.db.repositories import (
 )
 
 __all__ = [
+    "SqlGoogleListRepository",
     "SqlJobRepository",
     "SqlPlaceRepository",
     "SqlResultCache",

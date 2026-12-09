@@ -19,13 +19,17 @@ import {
   flag,
   groupByCategory,
   groupByCity,
+  googleMapsUrl,
   groupByCountry,
   placeNote,
   type CityGroup,
   type CountryGroup,
 } from "../../lib/places";
 import { placeMatches } from "../../lib/search";
+import { useGoogleEnabled } from "../../api/google";
 import { SignInPanel } from "../account/AccountSheet";
+import { GooglePanel } from "../google/GooglePanel";
+import { SaveToGoogleButton } from "../google/SaveToGoogle";
 import { GuidedAdd } from "../guided/GuidedAdd";
 
 export function ListsPage() {
@@ -112,6 +116,7 @@ export function ListsPage() {
           </div>
         )}
       </header>
+      <GooglePanel />
       {guest && (
         <div className="rounded-3xl bg-accent-soft p-6">
           <SignInPanel onSignedIn={() => undefined} message={t.account.guestPrompt} />
@@ -162,6 +167,7 @@ function CitySection({ group, open }: { group: CityGroup; open: boolean }) {
   const update = useUpdatePlace();
   const [showMap, setShowMap] = useState(false);
   const [guided, setGuided] = useState(false);
+  const google = useGoogleEnabled();
   const done = group.places.filter((p) => p.in_google).length;
   const pending = group.places.filter((p) => !p.in_google);
   const categories = groupByCategory(group.places);
@@ -178,8 +184,9 @@ function CitySection({ group, open }: { group: CityGroup; open: boolean }) {
             category: p.category,
             city: cityName(p, lang),
             why: p.why,
-            mapsUrl: p.maps_url,
+            mapsUrl: googleMapsUrl(p),
             address: p.address,
+            placeId: p.google_place_id,
             videos: p.sources,
           },
         ]
@@ -199,13 +206,17 @@ function CitySection({ group, open }: { group: CityGroup; open: boolean }) {
       }
     >
       <div className="flex flex-wrap gap-2 px-1">
-        {pending.length > 0 && (
-          <Button
-            icon={<MapPinned className="size-4" aria-hidden />}
-            onClick={() => setGuided(true)}
-          >
-            {t.lists.addCity}
-          </Button>
+        {google ? (
+          <SaveToGoogleButton ids={group.places.map((p) => p.id)} />
+        ) : (
+          pending.length > 0 && (
+            <Button
+              icon={<MapPinned className="size-4" aria-hidden />}
+              onClick={() => setGuided(true)}
+            >
+              {t.lists.addCity}
+            </Button>
+          )
         )}
         {points.length > 0 && (
           <Button
@@ -271,10 +282,14 @@ function SavedRow({ place }: { place: SavedPlace }) {
         done: place.in_google,
         hideCategory: true,
         videos: place.sources,
+        quote: place.quote,
       }}
       actions={
         <>
-          <LinkButton href={place.maps_url} icon={<ExternalLink className="size-4" aria-hidden />}>
+          <LinkButton
+            href={googleMapsUrl(place)}
+            icon={<ExternalLink className="size-4" aria-hidden />}
+          >
             {t.result.openInMaps}
           </LinkButton>
           <CopyNote note={placeNote(place.why, place.sources[0])} />

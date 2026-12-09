@@ -7,6 +7,7 @@ import json
 import httpx
 
 from scrollspot.adapters.geocoding import (
+    FallbackGeocoder,
     GooglePlacesGeocoder,
     NominatimGeocoder,
     _queries,
@@ -146,7 +147,11 @@ def test_google_places_parses_response(place) -> None:
 def test_make_geocoder_prefers_google(settings) -> None:
     assert isinstance(make_geocoder(settings), NominatimGeocoder)
     settings.google_maps_api_key = "k"
-    assert isinstance(make_geocoder(settings), GooglePlacesGeocoder)
+    geocoder = make_geocoder(settings)
+    # Google first, OpenStreetMap when Google refuses the key.
+    assert isinstance(geocoder, FallbackGeocoder)
+    assert isinstance(geocoder.first, GooglePlacesGeocoder)
+    assert isinstance(geocoder.second, NominatimGeocoder)
 
 
 def _result(post, place) -> ExtractionResult:

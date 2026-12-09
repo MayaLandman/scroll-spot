@@ -31,9 +31,13 @@ class PlaceFields(Schema):
     city_local: str | None = None
     address: str | None = None
     why: str = ""
+    quote: str | None = Field(default=None, description="The words in the video that name it")
     maps_url: str
     lat: float | None = None
     lon: float | None = None
+    google_place_id: str | None = Field(
+        default=None, description="Google's id for the place, once Google has resolved it"
+    )
 
 
 class NewPlace(PlaceFields):

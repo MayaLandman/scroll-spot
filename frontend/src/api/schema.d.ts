@@ -299,6 +299,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Linked Google Maps lists and whether saving to Google is set up */
+        get: operations["google_state_api_google_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Links that save these places as a list in Google Maps */
+        post: operations["save_to_maps_api_google_save_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google/lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Link a Google Maps list by its share link */
+        post: operations["link_list_api_google_lists_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google/takeout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lists from a Google Takeout export (Saved/*.csv, *.json) */
+        post: operations["upload_takeout_api_google_takeout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read the linked lists again and mark what is in them */
+        post: operations["sync_api_google_sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google/lists/{list_id}/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save the list's places that aren't saved yet */
+        post: operations["import_missing_api_google_lists__list_id__import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google/lists/{list_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Unlink a list (nothing in Google Maps changes) */
+        delete: operations["unlink_api_google_lists__list_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -459,10 +578,49 @@ export interface components {
              */
             approximate: boolean;
         };
+        /** GoogleListSummary */
+        GoogleListSummary: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "link" | "takeout";
+            /** Count */
+            count: number;
+            /** Synced At */
+            synced_at: number;
+        };
         /** GoogleSignIn */
         GoogleSignIn: {
             /** Credential */
             credential: string;
+        };
+        /** GoogleState */
+        GoogleState: {
+            /**
+             * Enabled
+             * @description Saving to Google Maps is set up on this server
+             */
+            enabled: boolean;
+            /** Lists */
+            lists: components["schemas"]["LinkedList"][];
+            /**
+             * Marked
+             * @description Places just marked as in Google Maps
+             * @default 0
+             */
+            marked: number;
+            /**
+             * Errors
+             * @description Lists that could not be read
+             */
+            errors: string[];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -484,6 +642,12 @@ export interface components {
              * @default false
              */
             demo: boolean;
+            /**
+             * Google Maps
+             * @description Saving lists to Google Maps is set up
+             * @default false
+             */
+            google_maps: boolean;
         };
         /** Job */
         Job: {
@@ -667,6 +831,41 @@ export interface components {
             /** Days */
             days?: string[][];
         };
+        /** LinkRequest */
+        LinkRequest: {
+            /** Url */
+            url: string;
+        };
+        /**
+         * LinkedList
+         * @description A linked list, and how it lines up with the saved places.
+         */
+        LinkedList: {
+            list: components["schemas"]["GoogleListSummary"];
+            /**
+             * Matched
+             * @description Saved places found in this list
+             */
+            matched: number;
+            /**
+             * Missing
+             * @description Places in this list that are not saved here yet
+             */
+            missing: number;
+        };
+        /** MapsListLink */
+        MapsListLink: {
+            /**
+             * Url
+             * @description Opens these places in Google Maps, ready to save as a list
+             */
+            url: string;
+            /**
+             * Place Ids
+             * @description The saved places in it
+             */
+            place_ids: string[];
+        };
         /** Me */
         Me: {
             user: components["schemas"]["User"] | null;
@@ -701,12 +900,22 @@ export interface components {
              * @default
              */
             why?: string;
+            /**
+             * Quote
+             * @description The words in the video that name it
+             */
+            quote?: string | null;
             /** Maps Url */
             maps_url: string;
             /** Lat */
             lat?: number | null;
             /** Lon */
             lon?: number | null;
+            /**
+             * Google Place Id
+             * @description Google's id for the place, once Google has resolved it
+             */
+            google_place_id?: string | null;
             /**
              * Source
              * @description Link of the video it came from
@@ -766,6 +975,11 @@ export interface components {
             video_path: string | null;
             /** Image Paths */
             image_paths: string[];
+            /**
+             * Sponsored
+             * @description The creator marked the post as paid or gifted (#ad, שת"פ, paid partnership).
+             */
+            readonly sponsored: boolean;
         };
         /** Removed */
         Removed: {
@@ -818,6 +1032,11 @@ export interface components {
              * @description Second in the video where it appears
              */
             timestamp: number | null;
+            /**
+             * Quote
+             * @description The words in the post that name the place: caption, speech or on-screen text, as written or said
+             */
+            quote: string | null;
             geo: components["schemas"]["GeoMatch"] | null;
             /**
              * Match Score
@@ -852,6 +1071,24 @@ export interface components {
             /** Places */
             places: components["schemas"]["NewPlace"][];
         };
+        /** SaveRequest */
+        SaveRequest: {
+            /** Place Ids */
+            place_ids: string[];
+        };
+        /** SaveToMaps */
+        SaveToMaps: {
+            /**
+             * Links
+             * @description One link per 20 places: Google takes up to 20 at a time
+             */
+            links: components["schemas"]["MapsListLink"][];
+            /**
+             * Unresolved
+             * @description Saved places Google could not find
+             */
+            unresolved: string[];
+        };
         /** SavedPlace */
         SavedPlace: {
             /** Name */
@@ -876,12 +1113,22 @@ export interface components {
              * @default
              */
             why: string;
+            /**
+             * Quote
+             * @description The words in the video that name it
+             */
+            quote: string | null;
             /** Maps Url */
             maps_url: string;
             /** Lat */
             lat: number | null;
             /** Lon */
             lon: number | null;
+            /**
+             * Google Place Id
+             * @description Google's id for the place, once Google has resolved it
+             */
+            google_place_id: string | null;
             /** Id */
             id: string;
             /** Sources */
@@ -924,6 +1171,18 @@ export interface components {
              * @description Day index from the start date; null: places to visit
              */
             day: number | null;
+        };
+        /** TakeoutFile */
+        TakeoutFile: {
+            /** Name */
+            name: string;
+            /** Text */
+            text: string;
+        };
+        /** TakeoutUpload */
+        TakeoutUpload: {
+            /** Files */
+            files: components["schemas"]["TakeoutFile"][];
         };
         /** Transcript */
         Transcript: {
@@ -1698,6 +1957,218 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TripDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    google_state_api_google_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleState"];
+                };
+            };
+        };
+    };
+    save_to_maps_api_google_save_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaveToMaps"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    link_list_api_google_lists_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_takeout_api_google_takeout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TakeoutUpload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_api_google_sync_post: {
+        parameters: {
+            query?: {
+                force?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_missing_api_google_lists__list_id__import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unlink_api_google_lists__list_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleState"];
                 };
             };
             /** @description Validation Error */

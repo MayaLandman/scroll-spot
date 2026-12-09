@@ -14,6 +14,7 @@ from pathlib import Path
 from sqlalchemy import Engine
 
 from scrollspot.adapters.db import (
+    SqlGoogleListRepository,
     SqlJobRepository,
     SqlPlaceRepository,
     SqlResultCache,
@@ -22,11 +23,13 @@ from scrollspot.adapters.db import (
     make_engine,
     migrate,
 )
+from scrollspot.adapters.google_maps import GoogleListReader, MapsTools
 from scrollspot.adapters.queue import RedisQueue, ThreadQueue
 from scrollspot.core.config import LEGACY_DATA_DIR, Settings, get_settings
 from scrollspot.domain.library import NewPlace, SavedPlace
 from scrollspot.domain.ports import IdentityVerifier, JobQueue
 from scrollspot.services.accounts import AccountService
+from scrollspot.services.google import GoogleService
 from scrollspot.services.jobs import JobService, PipelineFactory
 from scrollspot.services.pipeline import Pipeline
 from scrollspot.services.trips import TripService
@@ -45,6 +48,8 @@ class Container:
     users: SqlUserRepository
     trips: SqlTripRepository
     trip_service: TripService
+    google_lists: SqlGoogleListRepository
+    google: GoogleService
     accounts: AccountService | None = None
     queue: JobQueue | None = field(default=None)
 
@@ -80,15 +85,28 @@ def build_container(
     service = JobService(jobs, pipelines or default_pipelines)
     users = SqlUserRepository(engine)
     trips = SqlTripRepository(engine)
+    google_lists = SqlGoogleListRepository(engine)
+    tools = MapsTools(settings.google_maps_api_key) if settings.google_maps_api_key else None
+    google = GoogleService(places, google_lists, tools, GoogleListReader())
     container = Container(
-        settings, engine, jobs, places, cache, service, users, trips, TripService(trips, places)
+        settings,
+        engine,
+        jobs,
+        places,
+        cache,
+        service,
+        users,
+        trips,
+        TripService(trips, places),
+        google_lists,
+        google,
     )
     if verifier is None and settings.google_client_id:
         from scrollspot.adapters.identity import GoogleIdentityVerifier
 
         verifier = GoogleIdentityVerifier(settings.google_client_id)
     if verifier is not None:
-        container.accounts = AccountService(users, jobs, places, trips, verifier)
+        container.accounts = AccountService(users, jobs, places, trips, google_lists, verifier)
     if queue:
         container.queue = (
             RedisQueue(settings.redis_url)

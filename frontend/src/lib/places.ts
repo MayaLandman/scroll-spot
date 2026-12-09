@@ -52,9 +52,11 @@ export function toNewPlace(place: ResolvedPlace, source: string) {
     city_local: place.city_local ?? null,
     address: place.geo?.address ?? place.venue ?? place.address_hint ?? null,
     why: place.why ?? "",
+    quote: place.quote ?? null,
     maps_url: place.maps_url,
     lat: place.geo?.lat ?? null,
     lon: place.geo?.lon ?? null,
+    google_place_id: place.geo?.provider === "google" ? (place.geo.place_id ?? null) : null,
     source,
   };
 }
@@ -166,4 +168,20 @@ export function groupByCountry(cities: CityGroup[], lang: string, unknown: strin
     (a, b) =>
       Number(!a.code) - Number(!b.code) || b.count - a.count || a.name.localeCompare(b.name),
   );
+}
+
+/** A saved place in Google Maps: exactly it, once Google has given its id; otherwise the
+ * link saved with it (the match or a search). */
+export function googleMapsUrl(place: {
+  name: string;
+  maps_url: string;
+  google_place_id?: string | null;
+}): string {
+  if (!place.google_place_id) return place.maps_url;
+  const params = new URLSearchParams({
+    api: "1",
+    query: place.name,
+    query_place_id: place.google_place_id,
+  });
+  return `https://www.google.com/maps/search/?${params}`;
 }

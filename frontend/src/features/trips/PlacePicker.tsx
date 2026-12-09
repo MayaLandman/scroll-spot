@@ -63,10 +63,7 @@ export function PlacePicker({
       closeLabel={t.guided.close}
     >
       <div className="space-y-4">
-        <div>
-          <h2 className="text-[22px] font-semibold">{t.trips.pickerTitle}</h2>
-          <p className="text-[15px] text-secondary">{targetLabel}</p>
-        </div>
+        <p className="-mt-2 text-[15px] text-secondary">{targetLabel}</p>
         <label className="flex h-11 items-center gap-2 rounded-full bg-soft px-4 focus-within:ring-2 focus-within:ring-accent/40">
           <Search className="size-4 text-tertiary" aria-hidden />
           <input

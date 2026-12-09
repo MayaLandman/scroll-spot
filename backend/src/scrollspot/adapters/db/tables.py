@@ -80,3 +80,14 @@ class TripRow(Base):
     data: Mapped[dict[str, Any]] = mapped_column(JsonType)
 
     __table_args__ = (Index("ix_trips_owner_updated", "owner", "updated_at"),)
+
+
+class GoogleListRow(Base):
+    """A Google Maps list the user linked (or uploaded from Takeout), as last read."""
+
+    __tablename__ = "google_lists"
+
+    owner: Mapped[str] = mapped_column(String(64), primary_key=True, default="local")
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    synced_at: Mapped[float] = mapped_column(Float)
+    data: Mapped[dict[str, Any]] = mapped_column(JsonType)

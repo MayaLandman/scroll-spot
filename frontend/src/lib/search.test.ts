@@ -19,6 +19,8 @@ const place = (name: string, city: string, cityHe: string, code: string): SavedP
   in_google: false,
   saved_at: 1,
   why: "",
+  quote: null,
+  google_place_id: null,
 });
 
 const saved = [

@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
 from scrollspot import __version__
-from scrollspot.api.routers import auth, jobs, places, system, trips
+from scrollspot.api.routers import auth, google, jobs, places, system, trips
 from scrollspot.bootstrap import Container, build_container
 from scrollspot.core.config import Settings, get_settings, session_secret
 from scrollspot.domain.ports import IdentityVerifier
@@ -85,6 +85,7 @@ def create_app(
     app.include_router(jobs.router)
     app.include_router(places.router)
     app.include_router(trips.router)
+    app.include_router(google.router)
     _mount_web(app, settings.web_dist or (BUNDLED_WEB if BUNDLED_WEB.exists() else REPO_WEB))
     return app
 

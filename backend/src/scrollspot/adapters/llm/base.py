@@ -71,7 +71,7 @@ def merge_places(groups: Sequence[Sequence[Place]]) -> list[Place]:
             best = place if place.confidence > current.confidence else current
             other = current if best is place else place
             combined = best.model_copy(deep=True)
-            for attr in ("city", "country", "address_hint", "timestamp"):
+            for attr in ("city", "country", "address_hint", "timestamp", "quote"):
                 if getattr(combined, attr) is None:
                     setattr(combined, attr, getattr(other, attr))
             if len(other.why) > len(combined.why):

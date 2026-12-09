@@ -903,6 +903,277 @@
           }
         }
       }
+    },
+    "/api/google": {
+      "get": {
+        "tags": [
+          "google"
+        ],
+        "summary": "Linked Google Maps lists and whether saving to Google is set up",
+        "operationId": "google_state_api_google_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleState"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/google/save": {
+      "post": {
+        "tags": [
+          "google"
+        ],
+        "summary": "Links that save these places as a list in Google Maps",
+        "operationId": "save_to_maps_api_google_save_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveToMaps"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/google/lists": {
+      "post": {
+        "tags": [
+          "google"
+        ],
+        "summary": "Link a Google Maps list by its share link",
+        "operationId": "link_list_api_google_lists_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/google/takeout": {
+      "post": {
+        "tags": [
+          "google"
+        ],
+        "summary": "Lists from a Google Takeout export (Saved/*.csv, *.json)",
+        "operationId": "upload_takeout_api_google_takeout_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TakeoutUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/google/sync": {
+      "post": {
+        "tags": [
+          "google"
+        ],
+        "summary": "Read the linked lists again and mark what is in them",
+        "operationId": "sync_api_google_sync_post",
+        "parameters": [
+          {
+            "name": "force",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Force"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/google/lists/{list_id}/import": {
+      "post": {
+        "tags": [
+          "google"
+        ],
+        "summary": "Save the list's places that aren't saved yet",
+        "operationId": "import_missing_api_google_lists__list_id__import_post",
+        "parameters": [
+          {
+            "name": "list_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "List Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/google/lists/{list_id}": {
+      "delete": {
+        "tags": [
+          "google"
+        ],
+        "summary": "Unlink a list (nothing in Google Maps changes)",
+        "operationId": "unlink_api_google_lists__list_id__delete",
+        "parameters": [
+          {
+            "name": "list_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "List Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1299,6 +1570,55 @@
         ],
         "title": "GeoMatch"
       },
+      "GoogleListSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "link",
+              "takeout"
+            ],
+            "title": "Source"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "synced_at": {
+            "type": "number",
+            "title": "Synced At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "url",
+          "source",
+          "count",
+          "synced_at"
+        ],
+        "title": "GoogleListSummary"
+      },
       "GoogleSignIn": {
         "properties": {
           "credential": {
@@ -1311,6 +1631,44 @@
           "credential"
         ],
         "title": "GoogleSignIn"
+      },
+      "GoogleState": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "description": "Saving to Google Maps is set up on this server"
+          },
+          "lists": {
+            "items": {
+              "$ref": "#/components/schemas/LinkedList"
+            },
+            "type": "array",
+            "title": "Lists"
+          },
+          "marked": {
+            "type": "integer",
+            "title": "Marked",
+            "description": "Places just marked as in Google Maps",
+            "default": 0
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Errors",
+            "description": "Lists that could not be read"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "lists",
+          "marked",
+          "errors"
+        ],
+        "title": "GoogleState"
       },
       "HTTPValidationError": {
         "properties": {
@@ -1347,6 +1705,12 @@
             "type": "boolean",
             "title": "Demo",
             "default": false
+          },
+          "google_maps": {
+            "type": "boolean",
+            "title": "Google Maps",
+            "description": "Saving lists to Google Maps is set up",
+            "default": false
           }
         },
         "type": "object",
@@ -1355,7 +1719,8 @@
           "version",
           "database",
           "queue",
-          "demo"
+          "demo",
+          "google_maps"
         ],
         "title": "Health"
       },
@@ -1672,6 +2037,69 @@
         "title": "Layout",
         "description": "Every stop of a trip, in order: the shortlist, then one list per day."
       },
+      "LinkRequest": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 8,
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "LinkRequest"
+      },
+      "LinkedList": {
+        "properties": {
+          "list": {
+            "$ref": "#/components/schemas/GoogleListSummary"
+          },
+          "matched": {
+            "type": "integer",
+            "title": "Matched",
+            "description": "Saved places found in this list"
+          },
+          "missing": {
+            "type": "integer",
+            "title": "Missing",
+            "description": "Places in this list that are not saved here yet"
+          }
+        },
+        "type": "object",
+        "required": [
+          "list",
+          "matched",
+          "missing"
+        ],
+        "title": "LinkedList",
+        "description": "A linked list, and how it lines up with the saved places."
+      },
+      "MapsListLink": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Opens these places in Google Maps, ready to save as a list"
+          },
+          "place_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Place Ids",
+            "description": "The saved places in it"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "place_ids"
+        ],
+        "title": "MapsListLink"
+      },
       "Me": {
         "properties": {
           "user": {
@@ -1784,6 +2212,18 @@
             "title": "Why",
             "default": ""
           },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote",
+            "description": "The words in the video that name it"
+          },
           "maps_url": {
             "type": "string",
             "title": "Maps Url"
@@ -1809,6 +2249,18 @@
               }
             ],
             "title": "Lon"
+          },
+          "google_place_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Place Id",
+            "description": "Google's id for the place, once Google has resolved it"
           },
           "source": {
             "anyOf": [
@@ -2006,6 +2458,12 @@
             },
             "type": "array",
             "title": "Image Paths"
+          },
+          "sponsored": {
+            "type": "boolean",
+            "title": "Sponsored",
+            "description": "The creator marked the post as paid or gifted (#ad, שת\"פ, paid partnership).",
+            "readOnly": true
           }
         },
         "type": "object",
@@ -2021,7 +2479,8 @@
           "duration",
           "comments",
           "video_path",
-          "image_paths"
+          "image_paths",
+          "sponsored"
         ],
         "title": "Post",
         "description": "Everything scraped from the post itself, before any media analysis."
@@ -2149,6 +2608,18 @@
             "title": "Timestamp",
             "description": "Second in the video where it appears"
           },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote",
+            "description": "The words in the post that name the place: caption, speech or on-screen text, as written or said"
+          },
           "geo": {
             "anyOf": [
               {
@@ -2231,6 +2702,7 @@
           "evidence",
           "confidence",
           "timestamp",
+          "quote",
           "geo",
           "match_score",
           "needs_review",
@@ -2256,6 +2728,50 @@
           "places"
         ],
         "title": "SavePlaces"
+      },
+      "SaveRequest": {
+        "properties": {
+          "place_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Place Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "place_ids"
+        ],
+        "title": "SaveRequest"
+      },
+      "SaveToMaps": {
+        "properties": {
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/MapsListLink"
+            },
+            "type": "array",
+            "title": "Links",
+            "description": "One link per 20 places: Google takes up to 20 at a time"
+          },
+          "unresolved": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unresolved",
+            "description": "Saved places Google could not find"
+          }
+        },
+        "type": "object",
+        "required": [
+          "links",
+          "unresolved"
+        ],
+        "title": "SaveToMaps"
       },
       "SavedPlace": {
         "properties": {
@@ -2328,6 +2844,18 @@
             "title": "Why",
             "default": ""
           },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote",
+            "description": "The words in the video that name it"
+          },
           "maps_url": {
             "type": "string",
             "title": "Maps Url"
@@ -2353,6 +2881,18 @@
               }
             ],
             "title": "Lon"
+          },
+          "google_place_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Place Id",
+            "description": "Google's id for the place, once Google has resolved it"
           },
           "id": {
             "type": "string",
@@ -2385,9 +2925,11 @@
           "city_local",
           "address",
           "why",
+          "quote",
           "maps_url",
           "lat",
           "lon",
+          "google_place_id",
           "id",
           "sources",
           "in_google",
@@ -2475,6 +3017,44 @@
           "day"
         ],
         "title": "Stop"
+      },
+      "TakeoutFile": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Name"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 5000000,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "text"
+        ],
+        "title": "TakeoutFile"
+      },
+      "TakeoutUpload": {
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/TakeoutFile"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Files"
+          }
+        },
+        "type": "object",
+        "required": [
+          "files"
+        ],
+        "title": "TakeoutUpload"
       },
       "Transcript": {
         "properties": {

@@ -32,6 +32,7 @@ export function PlanSection({
   stops,
   empty,
   choices,
+  extra,
   onAdd,
   onMove,
   onRemove,
@@ -42,6 +43,8 @@ export function PlanSection({
   stops: PlannedStop[];
   empty: string;
   choices: SectionChoice[];
+  /** More actions beside "Add a place", e.g. saving the day in Google Maps. */
+  extra?: ReactNode;
   onAdd: () => void;
   onMove: (stopId: string, to: SectionKey) => void;
   onRemove: (stopId: string) => void;
@@ -83,14 +86,17 @@ export function PlanSection({
             ))}
           </ol>
         </SortableContext>
-        <button
-          type="button"
-          onClick={onAdd}
-          className="flex h-10 items-center gap-2 rounded-full px-4 text-[15px] font-semibold text-accent hover:bg-accent-soft"
-        >
-          <Plus className="size-4" aria-hidden />
-          {t.trips.addPlace}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onAdd}
+            className="flex h-10 items-center gap-2 rounded-full px-4 text-[15px] font-semibold text-accent hover:bg-accent-soft"
+          >
+            <Plus className="size-4" aria-hidden />
+            {t.trips.addPlace}
+          </button>
+          {extra}
+        </div>
       </Fold>
     </section>
   );

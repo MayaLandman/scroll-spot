@@ -29,3 +29,35 @@ export function shortLink(url: string): string {
     return url;
   }
 }
+
+/** "0:12" for second 12 of a video. */
+export function clock(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** The video at a given second, where the platform's links can say so (YouTube). */
+export function atMoment(url: string, seconds: number): string | null {
+  if (platformOf(url) !== "youtube") return null;
+  try {
+    const u = new URL(url);
+    u.searchParams.set("t", `${Math.max(0, Math.round(seconds))}s`);
+    return u.toString();
+  } catch {
+    return null;
+  }
+}
+
+/** A link that opens Google Maps (a shared list, most often), not a video. */
+export function isGoogleMapsLink(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return (
+      u.hostname === "maps.app.goo.gl" ||
+      (u.hostname === "goo.gl" && u.pathname.startsWith("/maps")) ||
+      (/(^|\.)google\.[a-z.]+$/.test(u.hostname) && u.pathname.startsWith("/maps"))
+    );
+  } catch {
+    return false;
+  }
+}

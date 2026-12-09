@@ -35,6 +35,7 @@ class Health(Schema):
     database: str
     queue: str
     demo: bool = False
+    google_maps: bool = Field(default=False, description="Saving lists to Google Maps is set up")
 
 
 class Removed(Schema):

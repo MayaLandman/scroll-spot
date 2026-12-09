@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import type { SavedPlace } from "../api/client";
-import { categoriesOf, directionsUrl, flag, groupByCity, groupByCountry } from "./places";
+import {
+  categoriesOf,
+  directionsUrl,
+  flag,
+  googleMapsUrl,
+  groupByCity,
+  groupByCountry,
+} from "./places";
 
 const place = (name: string, city: string | null, category = "cafe", code = "IT"): SavedPlace => ({
   id: name,
@@ -19,6 +26,8 @@ const place = (name: string, city: string | null, category = "cafe", code = "IT"
   in_google: false,
   saved_at: 1,
   why: "",
+  quote: null,
+  google_place_id: null,
 });
 
 describe("groupByCity", () => {
@@ -118,5 +127,16 @@ describe("groupByCountry", () => {
       ["Unknown", 1, ["Somewhere"]],
     ]);
     expect(groupByCountry(cities, "he", "?")[0].name).toBe("איטליה");
+  });
+});
+
+describe("googleMapsUrl", () => {
+  it("opens exactly the place once Google has given its id", () => {
+    expect(googleMapsUrl({ name: "Roscioli", maps_url: "https://maps.example/x" })).toBe(
+      "https://maps.example/x",
+    );
+    expect(googleMapsUrl({ name: "Roscioli", maps_url: "m", google_place_id: "ChIJros" })).toBe(
+      "https://www.google.com/maps/search/?api=1&query=Roscioli&query_place_id=ChIJros",
+    );
   });
 });

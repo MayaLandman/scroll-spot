@@ -9,6 +9,7 @@ from typing import Literal
 from pydantic import Field, computed_field
 
 from scrollspot.domain.base import Schema
+from scrollspot.domain.sponsor import is_sponsored
 
 
 class Platform(StrEnum):
@@ -37,6 +38,12 @@ class Post(Schema):
     @property
     def is_slideshow(self) -> bool:
         return self.video_path is None and bool(self.image_paths)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def sponsored(self) -> bool:
+        """The creator marked the post as paid or gifted (#ad, שת"פ, paid partnership)."""
+        return is_sponsored(" ".join(filter(None, (self.title, self.description))), self.hashtags)
 
 
 class TranscriptSegment(Schema):
@@ -85,6 +92,11 @@ class Place(Schema):
     confidence: float = Field(default=0.5, ge=0.0, le=1.0)
     timestamp: float | None = Field(
         default=None, description="Second in the video where it appears"
+    )
+    quote: str | None = Field(
+        default=None,
+        description="The words in the post that name the place: caption, speech or "
+        "on-screen text, as written or said",
     )
 
 
