@@ -168,6 +168,10 @@ class ExtractionResult(Schema):
     warnings: list[str] = Field(default_factory=list)
     usage: LLMUsage | None = None
     cached: bool = False
+    complete: bool = Field(
+        default=True,
+        description="False while the job is still running and more places may come",
+    )
 
 
 class Finding(Schema):

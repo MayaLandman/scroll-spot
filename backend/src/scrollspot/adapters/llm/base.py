@@ -8,7 +8,6 @@ import io
 import json
 import logging
 import re
-import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol
@@ -16,6 +15,7 @@ from typing import Any, Protocol
 from PIL import Image
 
 from scrollspot.domain.models import Frame, LLMUsage, Place, Post, Transcript
+from scrollspot.domain.names import place_key
 
 log = logging.getLogger(__name__)
 
@@ -58,18 +58,12 @@ def encode_image(frame: Frame, max_side: int = 768) -> dict[str, Any]:
     }
 
 
-def _key(name: str) -> str:
-    text = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
-    text = re.sub(r"\b(the|ristorante|trattoria|osteria|pizzeria|bar|cafe|caffe)\b", " ", text)
-    return re.sub(r"[^a-z0-9]+", "", text) or name.strip().lower()
-
-
 def merge_places(groups: Sequence[Sequence[Place]]) -> list[Place]:
     """Merge places reported by several calls, keeping the most confident version."""
     merged: dict[str, Place] = {}
     for group in groups:
         for place in group:
-            k = _key(place.name)
+            k = place_key(place.name)
             current = merged.get(k)
             if current is None:
                 merged[k] = place.model_copy(deep=True)

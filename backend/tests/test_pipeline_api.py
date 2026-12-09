@@ -101,7 +101,7 @@ def test_pipeline_degrades_when_transcription_fails(sample_video, settings) -> N
 
 def test_api_job_lifecycle(make_app) -> None:
     class InstantPipeline:
-        def run(self, url, options, progress=None):
+        def run(self, url, options, progress=None, on_update=None):
             from scrollspot.domain.models import ExtractionResult, Platform, Post, ResolvedPlace
 
             progress and progress("extract")

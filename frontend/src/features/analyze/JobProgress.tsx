@@ -1,4 +1,4 @@
-import { Check } from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
 import { clsx } from "clsx";
 
 import type { Job } from "../../api/client";
@@ -8,11 +8,28 @@ const ORDER = ["queued", "download", "transcribe + frames + ocr", "extract", "ge
 const STEPS = ORDER.slice(1);
 
 /** The pipeline really is a sequence, so progress is one bar plus the list of steps. */
-export function JobProgress({ job }: { job: Job }) {
+/** `compact`: places are already showing, so just a slim line saying more are coming. */
+export function JobProgress({ job, compact = false }: { job: Job; compact?: boolean }) {
   const { t } = useI18n();
   const stage = job.status === "queued" ? "queued" : (job.stage ?? "download");
   const step = Math.max(0, ORDER.indexOf(stage));
   const fraction = (step + 0.5) / ORDER.length;
+  if (compact) {
+    return (
+      <div className="space-y-2 rounded-2xl bg-soft px-4 py-3" aria-live="polite">
+        <p className="flex items-center gap-2 text-[15px] text-secondary">
+          <Loader2 className="size-4 animate-spin text-accent" aria-hidden />
+          {t.progress.more}
+        </p>
+        <div className="h-1.5 overflow-hidden rounded-full bg-surface">
+          <div
+            className="h-full rounded-full bg-accent transition-[width] duration-700 ease-out"
+            style={{ width: `${fraction * 100}%` }}
+          />
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="mx-auto max-w-xl space-y-5" aria-live="polite">
       <div className="rounded-3xl bg-soft p-6">

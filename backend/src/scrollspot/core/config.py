@@ -38,6 +38,11 @@ class Settings(BaseSettings):
     )
     model: str = "claude-sonnet-5-5"
     claude_code_model: str = "sonnet"
+    fast_model: str = Field(
+        default="claude-haiku-5-5",
+        description="Reads the video's description while the media is still being analysed.",
+    )
+    claude_code_fast_model: str = "haiku"
     ollama_model: str = "gemma3:4b"
     ollama_url: str = "http://localhost:11434"
     ollama_max_images: int = 6
@@ -67,6 +72,7 @@ class Settings(BaseSettings):
         description="Places per video to look up on the web when the map lookup cannot pin "
         "them (0 turns research off).",
     )
+    research_parallel: int = Field(default=6, description="Web lookups running at once.")
 
     # --- Storage and jobs ---
     cache_dir: Path = Path.home() / ".cache" / "scrollspot"

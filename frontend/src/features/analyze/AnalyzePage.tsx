@@ -31,6 +31,9 @@ export function AnalyzePage() {
     analyze.mutate({ urls, language: lang }, { onSuccess: (jobs) => open(jobs[0]?.id ?? null) });
 
   const current = job.data;
+  const finished = current?.status === "done" || current?.status === "failed";
+  // Places appear while the job runs: the description is read first, then each pin lands.
+  const hasPlaces = !finished && (current?.result?.places.length ?? 0) > 0;
 
   // Everything follows the app's language, results included: switching language (or
   // opening an older search in the other one) runs the same link again in the language
@@ -93,9 +96,7 @@ export function AnalyzePage() {
             {t.result.newSearch}
           </Button>
           {job.isError && <p className="text-pin">{t.errors.generic}</p>}
-          {current && (current.status === "queued" || current.status === "running") && (
-            <JobProgress job={current} />
-          )}
+          {current && !finished && <JobProgress job={current} compact={hasPlaces} />}
           {current?.status === "failed" && (
             <div className="space-y-3 rounded-2xl bg-surface p-5">
               <p className="flex items-center gap-2 font-semibold">
@@ -106,7 +107,7 @@ export function AnalyzePage() {
               <Button onClick={() => start([current.url])}>{t.result.tryAgain}</Button>
             </div>
           )}
-          {current?.status === "done" && <ResultView job={current} />}
+          {current && (current.status === "done" || hasPlaces) && <ResultView job={current} />}
         </section>
       )}
 

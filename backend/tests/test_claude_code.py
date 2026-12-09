@@ -16,7 +16,7 @@ from scrollspot.adapters.llm.claude_code import (
     parse_json_object,
 )
 from scrollspot.domain.models import Frame
-from scrollspot.services.pipeline import make_extractor
+from scrollspot.services.backends import make_extractor
 
 
 def _frames(tmp_path: Path, n: int = 3) -> list[Frame]:

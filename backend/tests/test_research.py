@@ -15,6 +15,7 @@ from scrollspot.adapters.llm.research import (
 )
 from scrollspot.domain.models import Finding, LLMUsage, Place, Platform, Post
 from scrollspot.services.pipeline import Options, Pipeline
+from scrollspot.services.research import WebResearch
 
 TALIA = Place(
     name="Palazzo Italia",  # how the model heard it
@@ -187,20 +188,20 @@ def test_an_event_is_pinned_at_its_venue() -> None:
         address="Via Luigi Pierantoni 2, 00146 Roma, Italy",
     )
     geo = Geo({"L'Opificio Italiacamp, Rome, Italy": (41.866, 12.471)})
-    point = Pipeline._pin(finding, _place(), geo, anchor=(41.9, 12.48))
+    point = WebResearch.pin(finding, _place(), geo, anchor=(41.9, 12.48))
     assert point == (41.866, 12.471)
     assert geo.asked[0] == "Via Luigi Pierantoni 2, 00146 Roma, Italy"  # address tried first
 
 
 def test_coordinates_from_the_page_are_used_when_map_data_has_nothing() -> None:
     finding = Finding(name="Balagan", address="", lat=41.95, lon=12.6)
-    assert Pipeline._pin(finding, _place(), Geo({}), anchor=(41.9, 12.48)) == (41.95, 12.6)
+    assert WebResearch.pin(finding, _place(), Geo({}), anchor=(41.9, 12.48)) == (41.95, 12.6)
 
 
 def test_a_pin_in_the_wrong_city_is_refused() -> None:
     finding = Finding(name="Balagan", address="Tel Aviv", lat=32.08, lon=34.78)
     geo = Geo({"Tel Aviv": (32.08, 34.78)})
-    assert Pipeline._pin(finding, _place(), geo, anchor=(41.9, 12.48)) is None
+    assert WebResearch.pin(finding, _place(), geo, anchor=(41.9, 12.48)) is None
 
 
 def test_research_reads_venue_and_coordinates() -> None:

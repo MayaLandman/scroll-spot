@@ -79,7 +79,7 @@ def test_json_log_formatter_keeps_extra_fields() -> None:
 
 def test_batch_metrics_and_history(make_app) -> None:
     class Instant:
-        def run(self, url, options, progress=None):
+        def run(self, url, options, progress=None, on_update=None):
             return ExtractionResult(
                 post=Post(url=url, platform=Platform.TIKTOK, id="1"),
                 places=[ResolvedPlace(name="Roscioli", category="restaurant", confidence=0.9)],

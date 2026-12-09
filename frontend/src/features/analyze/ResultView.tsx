@@ -18,6 +18,9 @@ export function ResultView({ job }: { job: Job }) {
   const { t, lang } = useI18n();
   const result = job.result!;
   const places = result.places;
+  // Still running: more places may come and a guess from the description may go, so the
+  // actions on the whole list wait for the final one.
+  const live = !result.complete;
   const saved = usePlaces();
   const save = useSavePlaces();
   const update = useUpdatePlace();
@@ -92,6 +95,7 @@ export function ResultView({ job }: { job: Job }) {
         <div className="grid gap-2 sm:flex">
           <Button
             size="lg"
+            disabled={live}
             icon={<MapPinned className="size-5" aria-hidden />}
             onClick={() => setGuided(true)}
           >
@@ -101,7 +105,7 @@ export function ResultView({ job }: { job: Job }) {
             size="lg"
             variant="secondary"
             done={allSaved}
-            disabled={save.isPending}
+            disabled={live || save.isPending}
             icon={
               allSaved ? (
                 <BookmarkCheck className="size-5" aria-hidden />

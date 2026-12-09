@@ -20,7 +20,7 @@ const STYLE = import.meta.env.VITE_MAP_STYLE ?? "https://tiles.openfreemap.org/s
 // Within this distance of the nearest place, the user is on the trip: show them in the view.
 const NEARBY_KM = 25;
 
-function pinElement(point: MapPoint, index: number): HTMLElement {
+function pinElement(point: MapPoint, delay: number | null): HTMLElement {
   // MapLibre positions the outer element with a transform, so the drop animation runs on
   // an inner element instead of fighting it.
   const outer = document.createElement("button");
@@ -30,8 +30,8 @@ function pinElement(point: MapPoint, index: number): HTMLElement {
   // Like a saved place in Google Maps: the category's emoji in a white circle, and the
   // place's name beside it on the map.
   const pin = document.createElement("div");
-  pin.className = point.flagged ? "pin pin-flagged" : "pin";
-  pin.style.animationDelay = `${index * 90}ms`;
+  pin.className = clsx("pin", point.flagged && "pin-flagged", delay === null && "pin-still");
+  if (delay !== null) pin.style.animationDelay = `${delay}ms`;
   if (point.approximate) pin.style.opacity = "0.6";
   const dot = document.createElement("span");
   dot.className = "pin-dot";
@@ -145,6 +145,9 @@ export function MapView({
   const map = useRef<maplibregl.Map | null>(null);
   const me = useRef<maplibregl.Marker | null>(null);
   const [position, setPosition] = useState<[number, number] | null>(null);
+  // Places already on the map: while a job is running the points grow, and only the new
+  // pins should drop in. The first framing is instant; later ones glide.
+  const shown = useRef(new Set<string>());
 
   useEffect(() => {
     if (!container.current || points.length === 0) return;
@@ -194,14 +197,16 @@ export function MapView({
     const instance = map.current;
     if (!instance || points.length === 0) return;
     const wide = window.matchMedia("(min-width: 1024px)");
-    const markers = points.map((point, i) => {
+    let fresh = 0;
+    const markers = points.map((point) => {
       const popup = new maplibregl.Popup({
         offset: 20,
         maxWidth: "270px",
         className: "map-popup-frame",
         focusAfterOpen: false,
       }).setDOMContent(popupContent(point, { t, dir }));
-      const element = pinElement(point, i);
+      const isNew = !shown.current.has(point.name);
+      const element = pinElement(point, isNew ? fresh++ * 90 : null);
       // On a wide screen the list sits beside the map, so also bring the card into view.
       element.addEventListener("click", () => wide.matches && onSelect?.(point.id));
       // The circle's centre sits on the spot; the name hangs off to the side.
@@ -212,7 +217,12 @@ export function MapView({
     });
     const bounds = new maplibregl.LngLatBounds();
     points.forEach((p) => bounds.extend([p.lon, p.lat]));
-    instance.fitBounds(bounds, { padding: 64, maxZoom: 15, duration: 0 });
+    instance.fitBounds(bounds, {
+      padding: 64,
+      maxZoom: 15,
+      duration: shown.current.size ? 500 : 0,
+    });
+    points.forEach((p) => shown.current.add(p.name));
     // Like Google Maps, a name that would run into another is hidden until you zoom in.
     const declutter = () => hideCollidingNames(markers.map((m) => m.getElement()));
     declutter();

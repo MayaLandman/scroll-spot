@@ -18,7 +18,7 @@ class FakePipeline:
     def __init__(self, settings, **kwargs):
         self.settings = settings
 
-    def run(self, url, options, workdir=None, progress=None):
+    def run(self, url, options, workdir=None, progress=None, on_update=None):
         FakePipeline.calls.append(url)
         if "broken" in url:
             raise RuntimeError("private video")

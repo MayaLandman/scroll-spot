@@ -152,3 +152,18 @@ def test_migration_carries_over_a_reel2map_database(tmp_path: Path) -> None:
     tables = set(inspect(engine).get_table_names())
     assert {"jobs", "places", "results"}.isdisjoint(tables)
     assert {"extraction_jobs", "saved_places", "result_cache"} <= tables
+
+
+def test_a_late_preview_never_replaces_a_finished_result(engine: Engine) -> None:
+    post = Post(url="https://x/1", platform=Platform.TIKTOK, id="1")
+    jobs = SqlJobRepository(engine)
+    jobs.add(Job(id="p", url=post.url))
+    jobs.set_status("p", JobStatus.RUNNING)
+    jobs.set_preview("p", ExtractionResult(post=post, summary="so far", complete=False))
+    running = jobs.get("p")
+    assert running and running.result and running.result.summary == "so far"
+
+    jobs.set_status("p", JobStatus.DONE, result=ExtractionResult(post=post, summary="final"))
+    jobs.set_preview("p", ExtractionResult(post=post, summary="late", complete=False))
+    done = jobs.get("p")
+    assert done and done.result and done.result.summary == "final" and done.result.complete

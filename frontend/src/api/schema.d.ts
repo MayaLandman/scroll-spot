@@ -261,6 +261,12 @@ export interface components {
              * @default false
              */
             cached: boolean;
+            /**
+             * Complete
+             * @description False while the job is still running and more places may come
+             * @default true
+             */
+            complete: boolean;
         };
         /** Frame */
         Frame: {

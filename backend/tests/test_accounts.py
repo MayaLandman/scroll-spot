@@ -23,7 +23,7 @@ class FakeGoogle:
 
 
 class Instant:
-    def run(self, url, options, progress=None):
+    def run(self, url, options, progress=None, on_update=None):
         return ExtractionResult(
             post=Post(url=url, platform=Platform.TIKTOK, id="1"),
             places=[ResolvedPlace(name="Giolitti", category="gelato", confidence=0.9)],

@@ -15,6 +15,7 @@ from scrollspot.domain.models import (
     Post,
     ResolvedPlace,
 )
+from scrollspot.services.draft import Publish
 from scrollspot.services.pipeline import Options
 
 STAGES = ["download", "transcribe + frames + ocr", "extract", "geocode"]
@@ -104,43 +105,72 @@ class DemoPipeline:
         self.language = language
         self.delay = delay
 
-    def run(self, url: str, options: Options | None = None, *, workdir=None, progress=None):
+    def run(
+        self,
+        url: str,
+        options: Options | None = None,
+        *,
+        workdir=None,
+        progress=None,
+        on_update: Publish | None = None,
+    ):
+        """Walks the real stages, and like a real run shows places before it finishes:
+        three "from the description" during transcription, the rest one by one."""
+        post = Post(url=url, platform=Platform.TIKTOK, id="demo", uploader="romefood")
+        summary = (
+            "7 מקומות שחייבים לאכול בהם ברומא"
+            if self.language == "he"
+            else "7 places you have to eat at in Rome"
+        )
+        places = [self._place(i, *row) for i, row in enumerate(ROME)]
+
+        def show(count: int) -> None:
+            if on_update:
+                on_update(
+                    ExtractionResult(
+                        post=post, summary=summary, places=places[:count], complete=False
+                    )
+                )
+
         for stage in STAGES:
             if progress:
                 progress(stage)
+            if stage == "transcribe + frames + ocr":
+                show(3)
+            if stage == "geocode":
+                for count in range(4, len(places) + 1):
+                    time.sleep(self.delay / 4)
+                    show(count)
             time.sleep(self.delay)
-        places = [
-            ResolvedPlace(
-                name=name,
-                category=category,
-                city="Rome",
-                city_local="רומא" if self.language == "he" else "Rome",
-                country="Italy",
-                country_code="IT",
-                why=why if self.language == "he" else WHY_EN.get(name, why),
-                evidence=["on_screen_text", "speech"],
-                confidence=0.92,
-                timestamp=float(i * 4),
-                geo=GeoMatch(
-                    provider="google",
-                    name=name,
-                    address=f"{address}, Roma",
-                    lat=lat,
-                    lon=lon,
-                    maps_url="https://www.google.com/maps/search/?api=1&query="
-                    + quote_plus(f"{name}, {address}, Roma"),
-                ),
-                match_score=0.55 if review else 1.0,
-                needs_review=review is not None,
-                review_reason=review,
-            )
-            for i, (name, category, why, address, lat, lon, review) in enumerate(ROME)
-        ]
         return ExtractionResult(
-            post=Post(url=url, platform=Platform.TIKTOK, id="demo", uploader="romefood"),
-            summary="7 מקומות שחייבים לאכול בהם ברומא"
-            if self.language == "he"
-            else "7 places you have to eat at in Rome",
+            post=post,
+            summary=summary,
             places=places,
             usage=LLMUsage(backend="demo", calls=1, input_tokens=0, output_tokens=0, cost_usd=0.0),
+        )
+
+    def _place(self, i, name, category, why, address, lat, lon, review) -> ResolvedPlace:
+        return ResolvedPlace(
+            name=name,
+            category=category,
+            city="Rome",
+            city_local="רומא" if self.language == "he" else "Rome",
+            country="Italy",
+            country_code="IT",
+            why=why if self.language == "he" else WHY_EN.get(name, why),
+            evidence=["on_screen_text", "speech"],
+            confidence=0.92,
+            timestamp=float(i * 4),
+            geo=GeoMatch(
+                provider="google",
+                name=name,
+                address=f"{address}, Roma",
+                lat=lat,
+                lon=lon,
+                maps_url="https://www.google.com/maps/search/?api=1&query="
+                + quote_plus(f"{name}, {address}, Roma"),
+            ),
+            match_score=0.55 if review else 1.0,
+            needs_review=review is not None,
+            review_reason=review,
         )

@@ -18,7 +18,7 @@ class Instant:
         self.fail = fail
         self.languages: list[str] = []
 
-    def run(self, url, options, progress=None):
+    def run(self, url, options, progress=None, on_update=None):
         if self.fail:
             raise RuntimeError("download refused")
         progress and progress("extract")

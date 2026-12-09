@@ -629,6 +629,12 @@
             "type": "boolean",
             "title": "Cached",
             "default": false
+          },
+          "complete": {
+            "type": "boolean",
+            "title": "Complete",
+            "description": "False while the job is still running and more places may come",
+            "default": true
           }
         },
         "type": "object",
@@ -641,7 +647,8 @@
           "timings",
           "warnings",
           "usage",
-          "cached"
+          "cached",
+          "complete"
         ],
         "title": "ExtractionResult"
       },

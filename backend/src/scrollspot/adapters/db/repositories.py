@@ -93,6 +93,21 @@ class SqlJobRepository(_Repo):
                 update(JobRow).where(JobRow.id == job_id).values(stage=stage, updated_at=_now())
             )
 
+    def set_preview(self, job_id: str, result: ExtractionResult) -> None:
+        """The result so far, while the job is still running. Never overwrites a finished
+        job's result: a late update from a worker thread must not replace the final one."""
+        with self.session() as s, s.begin():
+            s.execute(
+                update(JobRow)
+                .where(JobRow.id == job_id, JobRow.status == JobStatus.RUNNING.value)
+                .values(
+                    result=result.model_dump(mode="json"),
+                    summary=result.summary,
+                    place_count=len(result.places),
+                    updated_at=_now(),
+                )
+            )
+
     def recent(self, limit: int = 20, owner: str | None = None) -> list[JobSummary]:
         query = select(
             JobRow.id,

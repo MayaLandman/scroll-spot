@@ -1,26 +1,27 @@
-"""Orchestrates the stages: download -> transcribe + frames/OCR -> LLM -> geocode.
+"""Orchestrates the stages: download -> (description | transcribe + frames/OCR) -> LLM ->
+geocode -> web research.
 
-Every stage is injected, so tests (and alternative backends) can swap any of them.
-Optional stages degrade gracefully: a missing extra or a failed transcription becomes a
-warning on the result instead of a crash.
+Places show up as soon as they are known: the description is read by a fast model while
+the video is still being transcribed, each place is published the moment it is pinned,
+and research keeps pinning the rest. Every stage is injected, so tests (and alternative
+backends) can swap any of them. Optional stages degrade gracefully: a missing extra or a
+failed transcription becomes a warning on the result instead of a crash.
 """
 
 from __future__ import annotations
 
 import logging
-import statistics
+import re
 import tempfile
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import quote_plus
 
 from scrollspot.adapters.geocoding import Geocoder, make_geocoder
-from scrollspot.adapters.llm.base import Extractor
-from scrollspot.adapters.llm.claude_api import ClaudeExtractor
+from scrollspot.adapters.llm.base import Extraction, Extractor
 from scrollspot.adapters.media import ffmpeg
 from scrollspot.adapters.media.frames import extract_frames, frames_from_images
 from scrollspot.adapters.scraper.download import download_post
@@ -28,10 +29,9 @@ from scrollspot.core import metrics
 from scrollspot.core.config import Settings
 from scrollspot.domain.models import (
     ExtractionResult,
-    Finding,
     Frame,
-    GeoMatch,
     LLMUsage,
+    Place,
     Post,
     ResolvedPlace,
     StageTiming,
@@ -39,7 +39,10 @@ from scrollspot.domain.models import (
 )
 from scrollspot.domain.ports import PlaceResearcher, ResultCache
 from scrollspot.domain.urls import cache_key
-from scrollspot.domain.verify import FAR_KM, haversine_km, review
+from scrollspot.domain.verify import review
+from scrollspot.services.backends import make_extractor, make_researcher
+from scrollspot.services.draft import Draft, Publish
+from scrollspot.services.research import WebResearch
 
 log = logging.getLogger(__name__)
 
@@ -53,6 +56,7 @@ class Options:
     geocode: bool = True
     comments: bool = False
     research: bool = True
+    read_description: bool = True
     min_confidence: float = 0.35
     use_cache: bool = True
 
@@ -66,6 +70,7 @@ class Pipeline:
         transcriber: Callable[[Path, str], Transcript] | None = None,
         ocr: Callable[[list[Frame]], list[Frame]] | None = None,
         extractor: Extractor | None = None,
+        fast_extractor: Extractor | None = None,
         geocoder: Geocoder | None = None,
         cache: ResultCache | None = None,
         researcher: PlaceResearcher | None = None,
@@ -75,6 +80,7 @@ class Pipeline:
         self._transcriber = transcriber
         self._ocr = ocr
         self._extractor = extractor
+        self._fast_extractor = fast_extractor
         self._geocoder = geocoder
         self._researcher = researcher
         self.cache = cache
@@ -103,6 +109,18 @@ class Pipeline:
         return self._extractor
 
     @property
+    def fast_extractor(self) -> Extractor:
+        """Reads descriptions. An injected extractor stands in for it, so a pipeline built
+        around one model never reaches for another."""
+        if self._fast_extractor is None:
+            self._fast_extractor = (
+                self._extractor
+                if self._extractor is not None
+                else make_extractor(self.settings, fast=True)
+            )
+        return self._fast_extractor
+
+    @property
     def researcher(self) -> PlaceResearcher | None:
         if self._researcher is None:
             self._researcher = make_researcher(self.settings)
@@ -121,7 +139,10 @@ class Pipeline:
         *,
         workdir: Path | None = None,
         progress: Progress | None = None,
+        on_update: Publish | None = None,
     ) -> ExtractionResult:
+        """Analyse one post. `progress` hears each stage's name as it starts; `on_update`
+        gets the result so far (`complete=False`) every time a place appears or is pinned."""
         options = options or Options()
         say = progress or (lambda msg: log.info(msg))
         timings: list[StageTiming] = []
@@ -162,50 +183,56 @@ class Pipeline:
                 post = self.downloader(
                     url, wd / "media", self.settings, with_comments=options.comments
                 )
+            draft = Draft(_shareable(post), on_update)
 
-            transcript, frames = self._analyse_media(post, wd, options, stage, warnings)
+            # The description often lists the places outright: show them while the video
+            # itself is still being transcribed and read.
+            with ThreadPoolExecutor(max_workers=1) as early:
+                described = early.submit(self._read_description, post, draft, options)
+                transcript, frames = self._analyse_media(post, wd, options, stage, warnings)
+                usage = described.result()
 
             with stage("extract"):
-                extraction = extractor.extract(post, transcript, frames)
+                extraction = self._extract(extractor, post, transcript, frames, draft, warnings)
+            usage = _add(usage, extraction.usage)
+            draft.summary = extraction.summary or draft.summary
+            unpinned = draft.settle(_resolved(extraction.places, options.min_confidence))
+            places = draft.places
 
-            places = [
-                ResolvedPlace(**p.model_dump())
-                for p in extraction.places
-                if p.confidence >= options.min_confidence
-            ]
-            if options.geocode and places:
+            if options.geocode and unpinned:
                 with stage("geocode"):
-                    self._geocode(places, warnings)
-                unpinned = [p for p in places if p.geo is None or p.geo.approximate]
-                if options.research and unpinned and self.settings.research_max > 0:
+                    self._geocode(unpinned, warnings, draft.publish)
+            if options.geocode and options.research and self.settings.research_max > 0:
+                lost = [p for p in places if p.geo is None or p.geo.approximate]
+                if lost:
                     with stage("research"):
-                        usage = self._research(
-                            unpinned[: self.settings.research_max],
-                            places,
-                            post,
-                            extraction.summary,
-                            warnings,
-                        )
-                    if usage:
-                        extraction.usage = (
-                            usage if extraction.usage is None else extraction.usage.add(usage)
+                        context = draft.summary or (post.description or "")[:300]
+                        usage = _add(
+                            usage,
+                            self._research(
+                                lost[: self.settings.research_max],
+                                places,
+                                context,
+                                warnings,
+                                draft.publish,
+                            ),
                         )
             review(places, geocoded=options.geocode)
 
             # Paths point into a temp dir that is about to be deleted.
             if workdir is None:
-                post = post.model_copy(update={"video_path": None, "image_paths": []})
+                post = _shareable(post)
                 frames = [f.model_copy(update={"path": Path(f.path.name)}) for f in frames]
 
         result = ExtractionResult(
             post=post,
             transcript=transcript,
             frames=frames,
-            summary=extraction.summary,
+            summary=draft.summary,
             places=places,
             timings=timings,
             warnings=warnings,
-            usage=extraction.usage,
+            usage=usage,
         )
         metrics.record_result(result)
         if self.cache and not result.warnings:
@@ -213,9 +240,50 @@ class Pipeline:
             self.cache.put(key, url, result)
         return result
 
-    def _geocode(self, places: list[ResolvedPlace], warnings: list[str]) -> None:
+    def _read_description(self, post: Post, draft: Draft, options: Options) -> LLMUsage | None:
+        """A fast first pass over the title and description alone. Best effort: whatever it
+        misses or gets wrong, the full analysis settles."""
+        if not (options.read_description and _describes_places(post)):
+            return None
+        try:
+            extraction = self.fast_extractor.extract(post, None, [])
+        except Exception as exc:
+            log.info("description pass skipped: %s", exc)
+            return None
+        draft.summary = extraction.summary
+        found = draft.add(_resolved(extraction.places, options.min_confidence))
+        if options.geocode and found:
+            # Its own warnings list: a miss here is retried after the full analysis.
+            self._geocode(found, [], draft.publish)
+        return extraction.usage
+
+    @staticmethod
+    def _extract(
+        extractor: Extractor,
+        post: Post,
+        transcript: Transcript | None,
+        frames: list[Frame],
+        draft: Draft,
+        warnings: list[str],
+    ) -> Extraction:
+        try:
+            return extractor.extract(post, transcript, frames)
+        except Exception as exc:
+            if not draft.places:
+                raise
+            # The description already gave the places: keep them rather than fail the job.
+            warnings.append(f"full analysis failed, places from the description only: {exc}")
+            return Extraction(summary=draft.summary, places=list(draft.places))
+
+    def _geocode(
+        self,
+        places: list[ResolvedPlace],
+        warnings: list[str],
+        on_located: Callable[[], None] = lambda: None,
+    ) -> None:
         """Look places up concurrently when the backend allows it (Google does,
-        the public Nominatim instance asks for one request per second)."""
+        the public Nominatim instance asks for one request per second), reporting each
+        one as soon as it is on the map."""
         geocoder = self.geocoder
 
         def locate(place: ResolvedPlace) -> None:
@@ -223,6 +291,9 @@ class Pipeline:
                 place.geo = geocoder.locate(place)
             except Exception as exc:
                 warnings.append(f"geocoding failed for {place.name}: {exc}")
+            else:
+                if place.geo is not None:
+                    on_located()
 
         workers = max(1, getattr(geocoder, "max_parallel", 1))
         with ThreadPoolExecutor(max_workers=workers) as pool:
@@ -232,11 +303,10 @@ class Pipeline:
         self,
         places: list[ResolvedPlace],
         all_places: list[ResolvedPlace],
-        post: Post,
-        summary: str,
+        context: str,
         warnings: list[str],
+        on_pinned: Callable[[], None],
     ) -> LLMUsage | None:
-        """Look up on the web the places the map could not pin, then pin them by address."""
         try:
             researcher = self.researcher
         except Exception as exc:
@@ -244,89 +314,8 @@ class Pipeline:
             return None
         if researcher is None:
             return None
-        geocoder = self.geocoder
-        context = summary or (post.description or "")[:300]
-        pinned = [p.geo for p in all_places if p.geo and not p.geo.approximate]
-        anchor = (
-            (statistics.median(g.lat for g in pinned), statistics.median(g.lon for g in pinned))
-            if pinned
-            else None
-        )
-        usages: list[LLMUsage] = []
-
-        def one(place: ResolvedPlace) -> None:
-            try:
-                finding, usage = researcher.research(place, context)
-                if usage:
-                    usages.append(usage)
-                if finding is None:
-                    return
-                place.name = finding.name
-                place.venue = finding.venue
-                place.web_source = finding.source_url
-                # Look the confirmed name up again: with Google this brings the exact place
-                # link and its pin. Otherwise pin by address, venue or page coordinates.
-                named = place.model_copy(
-                    update={"name": finding.venue or finding.name, "address_hint": finding.address}
-                )
-                match = geocoder.locate(named)
-                if (
-                    match
-                    and not match.approximate
-                    and (anchor is None or haversine_km(*anchor, match.lat, match.lon) <= FAR_KM)
-                ):
-                    place.geo = match.model_copy(update={"provider": "web"})
-                    return
-                point = self._pin(finding, place, geocoder, anchor)
-                if point is None:
-                    log.info("could not pin %s from %s", place.name, finding.address)
-                    return
-                label = f"{finding.name} ({finding.venue})" if finding.venue else finding.name
-                where = ", ".join(x for x in (finding.venue, finding.address) if x)
-                place.geo = GeoMatch(
-                    provider="web",
-                    name=label,
-                    address=where or None,
-                    lat=point[0],
-                    lon=point[1],
-                    maps_url="https://www.google.com/maps/search/?api=1&query="
-                    + quote_plus(f"{finding.venue or finding.name}, {finding.address}"),
-                )
-            except Exception as exc:
-                log.warning("web research failed for %s: %s", place.name, exc)
-
-        with ThreadPoolExecutor(max_workers=3) as pool:
-            list(pool.map(one, places))
-        total: LLMUsage | None = None
-        for u in usages:
-            total = u if total is None else total.add(u)
-        return total
-
-    @staticmethod
-    def _pin(
-        finding: Finding,
-        place: ResolvedPlace,
-        geocoder: Geocoder,
-        anchor: tuple[float, float] | None,
-    ) -> tuple[float, float] | None:
-        """Address first (most precise in map data), then the venue by name, then the
-        coordinates the research read off a page, as long as they are in the right area."""
-        city = ", ".join(x for x in (place.city, place.country) if x)
-        queries = [finding.address]
-        if finding.venue:
-            queries.append(f"{finding.venue}, {city}")
-        street = finding.address.split(",")[0].strip() if finding.address else ""
-        if street:
-            queries.append(f"{street}, {city}")
-        for query in dict.fromkeys(q for q in queries if q):
-            point = geocoder.locate_address(query)
-            if point and (anchor is None or haversine_km(*anchor, *point) <= FAR_KM):
-                return point
-        if finding.lat is not None and finding.lon is not None:
-            point = (finding.lat, finding.lon)
-            if anchor is None or haversine_km(*anchor, *point) <= FAR_KM:
-                return point
-        return None
+        research = WebResearch(researcher, self.geocoder, parallel=self.settings.research_parallel)
+        return research.run(places, all_places, context, on_pinned)
 
     def _analyse_media(self, post, wd, options, stage, warnings):
         """Speech and pictures are independent, so run them side by side."""
@@ -368,68 +357,6 @@ class Pipeline:
             return t.result(), f.result()
 
 
-def resolve_backend(settings: Settings) -> str:
-    """`auto` tries, in order: the Claude API (if a key is set), Claude Code signed in with
-    a Claude plan, then a free local model in Ollama."""
-    from scrollspot.adapters.llm.claude_code import claude_cli
-    from scrollspot.adapters.llm.ollama import ollama_running
-
-    if settings.backend != "auto":
-        return settings.backend
-    if settings.anthropic_api_key:
-        return "api"
-    if claude_cli():
-        return "claude-code"
-    if ollama_running(settings.ollama_url):
-        return "ollama"
-    raise ValueError(
-        "No LLM backend available. Use one of: ANTHROPIC_API_KEY in .env (api), "
-        "Claude Code signed in with a Claude plan (claude-code), or a free local "
-        "model with Ollama (ollama). See the README."
-    )
-
-
-def make_researcher(settings: Settings) -> PlaceResearcher | None:
-    """Web research needs a model with web search: the Claude API or Claude Code."""
-    from scrollspot.adapters.llm.claude_code import claude_cli
-    from scrollspot.adapters.llm.research import ClaudeApiResearcher, ClaudeCodeResearcher
-
-    match resolve_backend(settings):
-        case "api" if settings.anthropic_api_key:
-            return ClaudeApiResearcher(settings.anthropic_api_key, settings.model)
-        case "claude-code" if cli := claude_cli():
-            return ClaudeCodeResearcher(cli, settings.claude_code_model)
-    return None
-
-
-def make_extractor(settings: Settings) -> Extractor:
-    """Pick the LLM backend (see `resolve_backend`)."""
-    from scrollspot.adapters.llm.claude_code import ClaudeCodeExtractor
-    from scrollspot.adapters.llm.ollama import OllamaExtractor
-
-    s = settings
-    backend = resolve_backend(s)
-    match backend:
-        case "api":
-            if not s.anthropic_api_key:
-                raise ValueError("ANTHROPIC_API_KEY is not set; add it to .env")
-            return ClaudeExtractor(
-                s.anthropic_api_key, s.model, max_images=s.max_images, language=s.output_language
-            )
-        case "claude-code":
-            return ClaudeCodeExtractor(
-                s.claude_code_model, max_images=s.max_images, language=s.output_language
-            )
-        case "ollama":
-            return OllamaExtractor(
-                s.ollama_model,
-                base_url=s.ollama_url,
-                max_images=s.ollama_max_images,
-                language=s.output_language,
-            )
-    raise ValueError(f"unknown backend {backend!r}; use api, claude-code, ollama or auto")
-
-
 @contextmanager
 def _workdir(path: Path | None) -> Iterator[Path]:
     if path is not None:
@@ -438,3 +365,29 @@ def _workdir(path: Path | None) -> Iterator[Path]:
         return
     with tempfile.TemporaryDirectory(prefix="scrollspot_") as tmp:
         yield Path(tmp)
+
+
+_NOISE = re.compile(r"[#@]\S+|https?://\S+")
+
+
+def _describes_places(post: Post) -> bool:
+    """Worth a description pass: real words in the title or description, not only hashtags."""
+    text = _NOISE.sub(" ", f"{post.title or ''} {post.description or ''}")
+    return sum(ch.isalpha() for ch in text) >= 20
+
+
+def _resolved(places: Iterable[Place], min_confidence: float) -> list[ResolvedPlace]:
+    return [
+        p if isinstance(p, ResolvedPlace) else ResolvedPlace(**p.model_dump())
+        for p in places
+        if p.confidence >= min_confidence
+    ]
+
+
+def _shareable(post: Post) -> Post:
+    """The post without its paths into the job's temporary folder."""
+    return post.model_copy(update={"video_path": None, "image_paths": []})
+
+
+def _add(a: LLMUsage | None, b: LLMUsage | None) -> LLMUsage | None:
+    return b if a is None else a if b is None else a.add(b)

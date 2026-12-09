@@ -54,6 +54,7 @@ class JobService:
                     use_cache=opts.use_cache,
                 ),
                 progress=lambda stage: self.jobs.set_stage(job.id, stage),
+                on_update=lambda partial: self.jobs.set_preview(job.id, partial),
             )
         except Exception as exc:
             self.jobs.set_status(job.id, JobStatus.FAILED, error=str(exc))

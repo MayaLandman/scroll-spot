@@ -10,7 +10,7 @@ from PIL import Image
 from scrollspot.adapters.llm import claude_code, ollama
 from scrollspot.adapters.llm.ollama import OllamaError, OllamaExtractor
 from scrollspot.domain.models import Frame
-from scrollspot.services.pipeline import make_extractor
+from scrollspot.services.backends import make_extractor
 
 
 def _frames(tmp_path: Path, n: int = 10) -> list[Frame]:

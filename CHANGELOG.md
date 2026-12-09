@@ -4,7 +4,12 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+- Places appear while a video is still being analysed. A fast model (Haiku) reads the title and description as soon as the video is downloaded, in parallel with transcription and OCR, so places listed there are on the map within seconds. Each place is published the moment it is pinned, and web research keeps pinning the rest in the background, 6 at a time.
+- The full analysis has the final word: its places and reasons replace the description's guesses, keeping pins already found. If it fails, the description's places are kept with a warning instead of failing the job.
+
 ### Changed
+- The pipeline is split into focused modules: `services/backends.py` (choosing the LLM), `services/research.py` (web research and pinning), `services/draft.py` (the result while it is built), and `domain/names.py` (one place-name key for the whole app).
 - The map looks and feels more like Google Maps: a colourful map style (OpenFreeMap Liberty), each place as its emoji in a white circle with its name beside it, names that would collide hidden until you zoom in, and no numbers.
 - Tapping a pin opens what the app saved about the place: category, city, why, the video it came from, and buttons for directions and Google Maps.
 - The user's location shows as a blue dot, with a button to jump to it; when they're near the places, the map frames both.

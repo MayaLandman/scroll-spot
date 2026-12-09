@@ -170,6 +170,9 @@ details.fold[open] > summary .fold-chevron {
   font-size: 19px;
   line-height: 1;
 }
+.pin-still {
+  animation: none;
+}
 .pin-flagged .pin-dot {
   box-shadow:
     0 0 0 3px var(--warning),

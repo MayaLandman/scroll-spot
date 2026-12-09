@@ -29,7 +29,11 @@ const he = {
     geocode: "מאתר אותם במפה",
     research: "מחפש ברשת מקומות שלא נמצאו במפה",
   } as Record<string, string>,
-  progress: { title: "מחפש מקומות בסרטון", note: "זה לוקח בדרך כלל חצי דקה עד דקה." },
+  progress: {
+    title: "מחפש מקומות בסרטון",
+    note: "זה לוקח בדרך כלל חצי דקה עד דקה.",
+    more: "מוצא עוד מקומות ומדייק את המפה…",
+  },
   result: {
     count: (n: number) => (n === 1 ? "מקום אחד" : `${n} מקומות`),
     none: "לא מצאתי בסרטון הזה מקומות שאפשר לשים על מפה. נסו סרטון אחר, או סרטון שבו שמות המקומות כתובים על המסך.",
@@ -177,6 +181,7 @@ const en: Strings = {
   progress: {
     title: "Looking for places in the video",
     note: "This usually takes 30 to 60 seconds.",
+    more: "Finding more places and refining the map…",
   },
   result: {
     count: (n) => (n === 1 ? "1 place" : `${n} places`),
