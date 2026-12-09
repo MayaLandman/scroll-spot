@@ -8,7 +8,8 @@
 /* ScrollSpot design tokens: light, warm and natural. Linen and cream grounds, a deep
    sage for actions and pins' focus, green-black ink, a handwritten face for headings.
    Every category keeps its own colour (lib/categories); the hibiscus pin lives on in
-   the logo. Every text pair here passes 4.5:1. */
+   the logo. Every text pair here passes 4.5:1. One light theme, whatever the system's
+   setting: the warm palette is the app's look. */
 :root {
   --canvas: #f7f2e9;
   --soft: #efe8db;
@@ -25,26 +26,6 @@
   --warning: #c98a1e;
   --warning-soft: #f8ecd2;
   color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --canvas: #1c221d;
-    --soft: #222a23;
-    --surface: #252d26;
-    --ink: #eef0e6;
-    --secondary: #a9b0a0;
-    --tertiary: #6d7568;
-    --hairline: #343d34;
-    --fill: #2f382f;
-    --accent: #a3bd97;
-    --accent-ink: #1c221d;
-    --accent-soft: #2f3a2d;
-    --success: #7fc29d;
-    --warning: #e8b45a;
-    --warning-soft: #3a3018;
-    color-scheme: dark;
-  }
 }
 
 @theme inline {
