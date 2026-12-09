@@ -1,0 +1,92 @@
+import type { SavedPlace } from "../api/client";
+import { cityName, countryName } from "./localize";
+
+/** My lists' structure: places by country, city and category. */
+
+export interface CityGroup {
+  key: string;
+  city: string;
+  countryCode: string | null;
+  places: SavedPlace[];
+}
+
+/** Saved places grouped by city, biggest city first, places newest first. */
+export function groupByCity(places: SavedPlace[], unknown: string, lang = "he"): CityGroup[] {
+  const groups = new Map<string, CityGroup>();
+  for (const place of places) {
+    // Grouped by the English name, so "Roma" from a map and "Rome" from a video, or a
+    // city saved in Hebrew and in English, land in one list.
+    const city = cityName(place, lang) || unknown;
+    const key = `${place.country_code ?? ""}|${(cityName(place, "en") || city).toLowerCase()}`;
+    const group = groups.get(key) ?? {
+      key,
+      city,
+      countryCode: place.country_code ?? null,
+      places: [],
+    };
+    group.places.push(place);
+    groups.set(key, group);
+  }
+  return [...groups.values()].sort(
+    (a, b) => b.places.length - a.places.length || a.city.localeCompare(b.city),
+  );
+}
+
+/** The categories people look for first, in this order, before the rest by size. */
+const FIRST = ["cafe", "restaurant", "bar", "market"];
+
+/** The categories of some places: cafés, restaurants, bars and markets first, then the
+ * rest from the biggest, and "other" always last. */
+export function categoriesOf(places: { category: string }[]): string[] {
+  const counts = new Map<string, number>();
+  for (const p of places) counts.set(p.category, (counts.get(p.category) ?? 0) + 1);
+  const rank = (c: string) =>
+    c === "other" ? Infinity : FIRST.includes(c) ? FIRST.indexOf(c) - FIRST.length : 0;
+  return [...counts.keys()].sort(
+    (a, b) => rank(a) - rank(b) || counts.get(b)! - counts.get(a)! || a.localeCompare(b),
+  );
+}
+
+export interface CategoryGroup<T> {
+  category: string;
+  places: T[];
+}
+
+/** Places split by category, the biggest group first. */
+export function groupByCategory<T extends { category: string }>(places: T[]): CategoryGroup<T>[] {
+  return categoriesOf(places).map((category) => ({
+    category,
+    places: places.filter((p) => p.category === category),
+  }));
+}
+
+export interface CountryGroup {
+  key: string;
+  code: string | null;
+  name: string;
+  cities: CityGroup[];
+  count: number;
+}
+
+/** City groups under their country, the country with most places first. Cities whose
+ * country is unknown share one group, last. */
+export function groupByCountry(cities: CityGroup[], lang: string, unknown: string): CountryGroup[] {
+  const groups = new Map<string, CountryGroup>();
+  for (const city of cities) {
+    const key = city.countryCode?.toUpperCase() ?? "";
+    const group = groups.get(key) ?? {
+      key: key || "unknown",
+      code: key || null,
+      name: countryName(key, lang) ?? unknown,
+      cities: [],
+      count: 0,
+    };
+    group.cities.push(city);
+    group.count += city.places.length;
+    groups.set(key, group);
+  }
+  return [...groups.values()].sort(
+    (a, b) =>
+      Number(!a.code) - Number(!b.code) || b.count - a.count || a.name.localeCompare(b.name),
+  );
+}

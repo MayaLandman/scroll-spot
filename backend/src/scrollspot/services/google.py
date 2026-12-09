@@ -14,22 +14,27 @@ from collections.abc import Iterator
 from typing import Protocol
 from urllib.parse import quote_plus
 
-from scrollspot.adapters.google_maps import ListUnavailable, MapsTools, NameQuery
+import httpx
+
+from scrollspot.adapters.maps.maps_tools import MapsTools, NameQuery
+from scrollspot.adapters.maps.shared_lists import ListUnavailable
+from scrollspot.domain.categories import guess_category
+from scrollspot.domain.geo import metres
 from scrollspot.domain.google import (
     GoogleList,
     GoogleListSummary,
     GooglePlace,
     GoogleState,
     LinkedList,
+    ListEntry,
     MapsListLink,
     SaveToMaps,
     found_in,
-    metres,
     same_place,
 )
-from scrollspot.domain.library import NewPlace, SavedPlace
+from scrollspot.domain.library import NewPlace, SavedPlace, has_hebrew
 from scrollspot.domain.names import city_country
-from scrollspot.domain.ports import GoogleListRepository, PlaceRepository
+from scrollspot.domain.ports import GoogleListRepository, PlaceRepository, Regions
 
 log = logging.getLogger(__name__)
 
@@ -71,13 +76,48 @@ def _maps_url(place: GooglePlace) -> str:
 
 
 def _nearest(saved: list[SavedPlace], g: GooglePlace, km: float = 25) -> SavedPlace | None:
+    """The saved place with a city closest to a list's place, within `km`."""
     if g.lat is None or g.lon is None:
         return None
-    pinned = [p for p in saved if p.lat is not None and p.lon is not None and p.city]
-    best = min(pinned, key=lambda p: metres((p.lat, p.lon), (g.lat, g.lon)), default=None)  # type: ignore[arg-type]
-    if best and metres((best.lat, best.lon), (g.lat, g.lon)) <= km * 1000:  # type: ignore[arg-type]
-        return best
-    return None
+    here = (g.lat, g.lon)
+    best: tuple[float, SavedPlace] | None = None
+    for p in saved:
+        if p.lat is None or p.lon is None or not p.city:
+            continue
+        distance = metres((p.lat, p.lon), here)
+        if distance <= km * 1000 and (best is None or distance < best[0]):
+            best = (distance, p)
+    return best[1] if best else None
+
+
+SUGGEST_KM = 15
+SUGGEST_MAX = 20
+
+
+def _fitting(
+    lst: GoogleList, inside: list[SavedPlace], saved: list[SavedPlace]
+) -> list[SavedPlace]:
+    """Saved places that belong in a list but aren't in it: near its places and of its
+    kind (named in its title, "Street food", or shared by most of its places). A list of
+    no one kind gets no suggestions: anything nearby would fit, so nothing does."""
+    pins = [(g.lat, g.lon) for g in lst.places if g.lat is not None and g.lon is not None]
+    if not pins:
+        return []
+    kind = guess_category(lst.title)
+    if kind is None and inside:
+        top = max({p.category for p in inside}, key=[p.category for p in inside].count)
+        if [p.category for p in inside].count(top) >= 0.6 * len(inside) and top != "other":
+            kind = top
+    ids = {p.id for p in inside}
+
+    def near(p: SavedPlace) -> bool:
+        if p.lat is None or p.lon is None:
+            return False
+        return any(metres((p.lat, p.lon), pin) <= SUGGEST_KM * 1000 for pin in pins)
+
+    if kind is None:
+        return []
+    return [p for p in saved if p.id not in ids and near(p) and p.category == kind][:SUGGEST_MAX]
 
 
 class GoogleService:
@@ -87,11 +127,13 @@ class GoogleService:
         lists: GoogleListRepository,
         tools: MapsTools | None,
         reader: ListReader,
+        regions: Regions | None = None,
     ) -> None:
         self.places = places
         self.lists = lists
         self.tools = tools
         self.reader = reader
+        self.regions = regions
 
     # --- out -------------------------------------------------------------------------
 
@@ -118,25 +160,32 @@ class GoogleService:
 
     # --- back ------------------------------------------------------------------------
 
-    def state(self, owner: str, marked: int = 0, errors: list[str] | None = None) -> GoogleState:
+    def state(
+        self, owner: str, marked: int = 0, errors: list[str] | None = None, added: int = 0
+    ) -> GoogleState:
         saved = self.places.all(owner)
         return GoogleState(
             enabled=self.tools is not None,
             lists=[self._linked(lst, saved) for lst in self.lists.all(owner)],
             marked=marked,
+            added=added,
             errors=errors or [],
         )
 
     def link(self, owner: str, url: str) -> GoogleState:
-        """Link a list by its share link. `ListUnavailable` if it can't be read."""
-        self.lists.save(self.reader.read(url), owner)
-        return self.state(owner, marked=self._mark(owner))
+        """Link a list by its share link, and save its places to My lists.
+        `ListUnavailable` if it can't be read."""
+        lst = self.lists.save(self.reader.read(url), owner)
+        added = self._import(owner, lst)
+        return self.state(owner, marked=self._mark(owner), added=added)
 
     def sync(self, owner: str, force: bool = False) -> GoogleState:
-        """Read linked lists again (those not read in the last few minutes) and mark what
-        the user has added in Google Maps since. A list that can't be read keeps its last
-        copy and is named in `errors`."""
+        """Read linked lists again (those not read in the last few minutes): places added
+        to them in Google Maps since are saved to My lists, and saved places found in them
+        are marked. A list that can't be read keeps its last copy and is named in
+        `errors`."""
         errors = []
+        added = 0
         for lst in self.lists.all(owner):
             if lst.source != "link" or not lst.url:
                 continue
@@ -148,50 +197,105 @@ class GoogleService:
                 log.warning("google list unreadable", extra={"list": lst.id, "error": str(e)})
                 errors.append(lst.title)
                 continue
-            self.lists.save(fresh, owner)
-        return self.state(owner, marked=self._mark(owner), errors=errors)
+            fresh = self.lists.save(fresh.model_copy(update={"imported": lst.imported}), owner)
+            added += self._import(owner, fresh)
+        self._fill_gaps(owner)
+        return self.state(owner, marked=self._mark(owner), errors=errors, added=added)
 
     def unlink(self, owner: str, list_id: str) -> bool:
         return self.lists.delete(list_id, owner)
 
     def import_missing(self, owner: str, list_id: str) -> int:
-        """Save the places in a Google list that aren't saved here yet, so they show on the
-        map and can go into trips. They are marked as in Google Maps already."""
+        """Save every place in a Google list that isn't saved here, including ones removed
+        from My lists since they were first imported."""
         lst = next((x for x in self.lists.all(owner) if x.id == list_id), None)
         if lst is None:
             raise KeyError(list_id)
+        return self._import(owner, lst, again=True)
+
+    def _import(self, owner: str, lst: GoogleList, again: bool = False) -> int:
+        """Save a list's new places to My lists, with the note the list keeps for each as
+        why it was saved, its category from its name or the list's title, and the city
+        and country the lists already use nearby. They are marked as in Google Maps."""
         saved = self.places.all(owner)
-        codes = {p.country.casefold(): p.country_code for p in saved if p.country}
-        missing = [g for g in lst.places if not any(same_place(p, g) for p in saved)]
-        new = []
-        for g in missing:
-            city, country = city_country(g.address)
-            # A saved place nearby names the city the way the lists already do ("Rome",
-            # not the "Roma" of a local address), so both land in one city.
-            near = _nearest(saved, g)
-            if near:
-                city, country = near.city, near.country
-            new.append(
-                NewPlace(
-                    name=g.name,
-                    city=city,
-                    country=country,
-                    country_code=near.country_code
-                    if near
-                    else codes.get((country or "").casefold()),
-                    city_local=near.city_local if near else None,
-                    address=g.address,
-                    maps_url=_maps_url(g),
-                    lat=g.lat,
-                    lon=g.lon,
-                    google_place_id=g.place_id,
-                    source=lst.url,
-                )
-            )
-        added = self.places.add(new, owner) if new else []
+        new = [
+            g
+            for g in lst.places
+            if (again or g.key not in lst.imported) and not any(same_place(p, g) for p in saved)
+        ]
+        added = self.places.add([self._new_place(g, lst, saved) for g in new], owner) if new else []
         for p in added:
             self.places.update(p.id, owner, in_google=True)
+        imported = sorted({*lst.imported, *(g.key for g in lst.places)})
+        if imported != lst.imported:
+            self.lists.save(lst.model_copy(update={"imported": imported}), owner)
         return len(added)
+
+    def _new_place(self, g: GooglePlace, lst: GoogleList, saved: list[SavedPlace]) -> NewPlace:
+        city, country = city_country(g.address)
+        code = None
+        near = _nearest(saved, g)
+        if near:
+            # A saved place nearby names the city the way the lists already do ("Rome",
+            # not the "Roma" of a local address), so both land in one city.
+            city, country, code = near.city, near.country, near.country_code
+        elif g.lat is not None and g.lon is not None:
+            found = self._country_at(g.lat, g.lon)
+            if found:
+                code, country = found
+        return NewPlace(
+            name=g.name,
+            category=guess_category(g.name, g.note, lst.title) or "other",
+            city=city,
+            country=country,
+            country_code=code,
+            city_local=near.city_local if near else None,
+            address=g.address,
+            why=g.note or "",
+            language=("he" if has_hebrew(g.note) else "en") if g.note else None,
+            maps_url=_maps_url(g),
+            lat=g.lat,
+            lon=g.lon,
+            google_place_id=g.place_id,
+            source=lst.url,
+        )
+
+    def _country_at(self, lat: float, lon: float) -> tuple[str, str] | None:
+        if self.regions is None:
+            return None
+        try:
+            return self.regions.country_at(lat, lon)
+        except httpx.HTTPError as e:
+            log.warning("country lookup failed", extra={"error": str(e)})
+            return None
+
+    def _fill_gaps(self, owner: str) -> None:
+        """Places saved without a country or a category get them: the country of a saved
+        place nearby or of the point, the category from the name or the list's title."""
+        saved = self.places.all(owner)
+        titles = {lst.url: lst.title for lst in self.lists.all(owner) if lst.url}
+        for place in saved:
+            update: dict[str, object] = {}
+            if place.category == "other":
+                category = guess_category(
+                    place.name, place.why, *(titles.get(s) for s in place.sources)
+                )
+                if category:
+                    update["category"] = category
+            if not place.country_code and place.lat is not None and place.lon is not None:
+                near = _nearest(
+                    [p for p in saved if p.country_code and p.id != place.id],
+                    GooglePlace(name=place.name, lat=place.lat, lon=place.lon),
+                )
+                found = (
+                    (near.country_code, near.country)
+                    if near and near.country_code and near.country
+                    else self._country_at(place.lat, place.lon)
+                )
+                if found:
+                    update["country_code"], update["country"] = found
+            if update:
+                self.places.update(place.id, owner, **update)
 
     def _mark(self, owner: str) -> int:
         lists = self.lists.all(owner)
@@ -212,6 +316,20 @@ class GoogleService:
 
     @staticmethod
     def _linked(lst: GoogleList, saved: list[SavedPlace]) -> LinkedList:
-        matched = sum(1 for p in saved if any(same_place(p, g) for g in lst.places))
+        inside = [p for p in saved if any(same_place(p, g) for g in lst.places)]
         missing = sum(1 for g in lst.places if not any(same_place(p, g) for p in saved))
-        return LinkedList(list=GoogleListSummary.of(lst), matched=matched, missing=missing)
+        return LinkedList(
+            list=GoogleListSummary.of(lst),
+            matched=len(inside),
+            missing=missing,
+            entries=[
+                ListEntry(
+                    name=g.name,
+                    address=g.address,
+                    note=g.note,
+                    saved_id=next((p.id for p in saved if same_place(p, g)), None),
+                )
+                for g in lst.places
+            ],
+            suggested=[p.id for p in _fitting(lst, inside, saved)],
+        )

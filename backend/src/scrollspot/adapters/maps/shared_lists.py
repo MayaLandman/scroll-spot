@@ -1,70 +1,30 @@
-"""Google Maps beyond geocoding: saving places as a list, and reading the user's lists.
+"""Reading a Google Maps list the user shared, from its share link.
 
-- `MapsTools` is Google's official Resolution API (Maps Tools). Up to 20 place names in,
-  Google place ids and one "save these places as a list in Google Maps" link out. Free.
-- `GoogleListReader` reads a list the user shared, from its share link. Google has no API
-  for lists, so this uses the request the list page itself makes. It is undocumented and
-  can change: everything that depends on it fails softly with `ListUnavailable`.
+Google has no API for lists, so this uses the request the list page itself makes. It is
+undocumented and can change: everything that depends on it fails softly with
+`ListUnavailable`.
 """
 
 from __future__ import annotations
 
 import json
+import logging
 import re
 import secrets
-from dataclasses import dataclass
+import unicodedata
 from urllib.parse import parse_qs, quote, unquote, urlencode, urlparse
 
 import httpx
 
 from scrollspot.domain.google import GoogleList, GooglePlace
 
+log = logging.getLogger(__name__)
+
 
 class ListUnavailable(Exception):
     """The link is not a Google Maps list we can read (private, deleted, or Google
     changed the page)."""
 
-
-@dataclass(frozen=True)
-class NameQuery:
-    text: str
-    region: str | None = None
-
-
-@dataclass(frozen=True)
-class Resolution:
-    place_ids: list[str | None]
-    """Google's place id for each query, by index; None where it was not found."""
-    save_url: str | None
-    """Opens the found places as a list to save in Google Maps."""
-
-
-class MapsTools:
-    URL = "https://mapstools.googleapis.com/v1:resolveNames"
-    BATCH = 20
-
-    def __init__(self, api_key: str, client: httpx.Client | None = None) -> None:
-        self.client = client or httpx.Client(timeout=20)
-        self.headers = {"X-Goog-Api-Key": api_key}
-
-    def resolve(self, queries: list[NameQuery], region: str | None = None) -> Resolution:
-        if not 0 < len(queries) <= self.BATCH:
-            raise ValueError(f"1 to {self.BATCH} names per call")
-        body: dict[str, object] = {"queries": [{"text": q.text} for q in queries]}
-        if region:
-            body["regionCode"] = region
-        resp = self.client.post(self.URL, headers=self.headers, json=body)
-        resp.raise_for_status()
-        data = resp.json()
-        ids = [
-            ((r.get("entity") or {}).get("place") or "").removeprefix("places/") or None
-            for r in data.get("results", [])
-        ]
-        ids += [None] * (len(queries) - len(ids))
-        return Resolution(place_ids=ids, save_url=data.get("saveToMapsUrl"))
-
-
-# --- Shared lists -------------------------------------------------------------------
 
 # The short-link redirector answers a bare user agent with a plain redirect; a full
 # browser one gets a script page instead.
@@ -111,6 +71,8 @@ def _place(raw: list) -> GooglePlace | None:
 
     latlng, cid = at(5), at(6)
     pin = latlng if isinstance(latlng, list) and len(latlng) >= 4 else None
+    # The note the list's owner wrote for the place, when there is one.
+    note = raw[3] if len(raw) > 3 and isinstance(raw[3], str) and raw[3].strip() else None
     return GooglePlace(
         name=name,
         address=text(4),
@@ -118,21 +80,62 @@ def _place(raw: list) -> GooglePlace | None:
         lon=pin[3] if pin else None,
         cid=f"{cid[0]}:{cid[1]}" if isinstance(cid, list) and len(cid) >= 2 else None,
         place_id=text(7),
+        note=note.strip() if note else None,
     )
+
+
+def _is_emoji(text: str) -> bool:
+    """A list's icon: one emoji (maybe with modifiers), nothing else."""
+    text = text.strip()
+    return 0 < len(text) <= 8 and all(
+        unicodedata.category(c) in ("So", "Sk", "Mn", "Cf") or c == "\u200d" for c in text
+    )
+
+
+def _is_place(node: object) -> bool:
+    """[_, [.., .., .., .., address, [_, _, lat, lon], ...], name, note?]: a list entry."""
+    if not (isinstance(node, list) and len(node) > 2 and isinstance(node[2], str)):
+        return False
+    info = node[1]
+    if not (isinstance(info, list) and len(info) > 5 and isinstance(info[5], list)):
+        return False
+    pin = info[5]
+    return len(pin) >= 4 and all(isinstance(x, (int, float)) for x in pin[2:4])
+
+
+def _entries(node: object, depth: int = 0) -> list[list]:
+    """Every place entry anywhere in the answer. Lists don't all come in the same shape
+    (the places are not always at [0][8]), so the entries are found by what they look
+    like, not where they are."""
+    if depth > 8 or not isinstance(node, list):
+        return []
+    if _is_place(node):
+        return [node]
+    return [e for child in node for e in _entries(child, depth + 1)]
 
 
 def parse_list_payload(text: str, list_id: str, url: str) -> GoogleList:
     """The answer of the list page's own request: anti-XSSI prefix, then nested arrays
-    (title at [0][4], places at [0][8])."""
+    (title at [0][4], places usually at [0][8])."""
     text = text.removeprefix(")]}'").lstrip()
     try:
         data = json.loads(text)[0]
-        raw = data[8] or []
     except (ValueError, IndexError, TypeError) as e:
         raise ListUnavailable("Google returned no list") from e
-    title = data[4] if len(data) > 4 and isinstance(data[4], str) else "Google Maps"
-    places = [p for p in (_place(r) for r in raw) if p]
-    return GoogleList(id=list_id, title=title, url=url, source="link", places=places)
+    if not isinstance(data, list) or len(data) < 5:
+        raise ListUnavailable("Google returned no list")
+    title = data[4] if isinstance(data[4], str) else "Google Maps"
+    icon = next((x for x in data if isinstance(x, str) and _is_emoji(x)), None)
+    places: list[GooglePlace] = []
+    seen: set[str] = set()
+    for entry in _entries(data):
+        place = _place(entry)
+        if place and place.key not in seen:
+            seen.add(place.key)
+            places.append(place)
+    if not places:
+        log.warning("google list read with no places", extra={"list": list_id, "size": len(text)})
+    return GoogleList(id=list_id, title=title, url=url, source="link", places=places, icon=icon)
 
 
 class GoogleListReader:

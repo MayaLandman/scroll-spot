@@ -1,0 +1,265 @@
+"""Finding new places: nearby ideas, search, details for a place's card, and routes."""
+
+from __future__ import annotations
+
+import httpx
+import pytest
+
+from scrollspot.adapters.maps.google_places import GooglePlacesGeocoder
+from scrollspot.adapters.maps.maps_tools import Resolution
+from scrollspot.adapters.maps.nominatim import NominatimGeocoder
+from scrollspot.adapters.maps.routes import OsrmRouter
+from scrollspot.domain.discovery import FoundPlace
+from scrollspot.domain.hours import parse_osm_hours
+from scrollspot.services.discovery import Discovery
+from scrollspot.services.routes import Routes
+
+
+def _nominatim(settings, answer) -> NominatimGeocoder:
+    geo = NominatimGeocoder(settings, client=httpx.Client(transport=httpx.MockTransport(answer)))
+    geo._throttle = lambda: None  # type: ignore[method-assign]
+    return geo
+
+
+def test_osm_hours_cover_the_common_cases() -> None:
+    hours = parse_osm_hours("Mo-Fr 09:00-18:00; Sa 10:00-14:00; PH off")
+    assert hours and [(p.day, p.opens, p.closes) for p in hours.periods][-2:] == [
+        (5, "09:00", "18:00"),
+        (6, "10:00", "14:00"),
+    ]
+    assert parse_osm_hours("24/7").always_open  # type: ignore[union-attr]
+    late = parse_osm_hours("Tu-Su 18:00-02:00; Mo off")
+    assert late and {p.day for p in late.periods} == {0, 2, 3, 4, 5, 6}
+    # Richer rules give no hours rather than wrong ones.
+    assert parse_osm_hours("Jan-Mar Mo-Fr 10:00-16:00") is None
+    assert parse_osm_hours(None) is None
+
+
+def test_osm_lists_the_best_known_places_of_a_kind(settings) -> None:
+    asked: list[dict] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(dict(request.url.params))
+        phrase = request.url.params["q"]
+        hits = {
+            "[attraction]": [("Trevi Fountain", 1, 0.6), ("Little Square", 2, 0.1)],
+            "[museum]": [("Capitoline Museums", 3, 0.7), ("Trevi Fountain", 1, 0.6)],
+        }[phrase]
+        return httpx.Response(
+            200,
+            json=[
+                {
+                    "name": name,
+                    "lat": "41.9",
+                    "lon": "12.48",
+                    "osm_type": "node",
+                    "osm_id": osm_id,
+                    "importance": importance,
+                    "category": "tourism",
+                    "type": "attraction",
+                    "address": {"road": "Via X", "city": "Roma", "country_code": "it"},
+                }
+                for name, osm_id, importance in hits
+            ],
+        )
+
+    found = _nominatim(settings, answer).nearby("sights", (41.9, 12.48), "he")
+    assert [f.name for f in found] == ["Capitoline Museums", "Trevi Fountain", "Little Square"]
+    assert all(a["bounded"] == "1" and a["accept-language"] == "he" for a in asked)
+    assert found[0].ref == "osm:node/3" and found[0].address == "Via X, Roma"
+
+
+def test_osm_details_read_hours_phone_and_website(settings) -> None:
+    def answer(request: httpx.Request) -> httpx.Response:
+        assert request.url.path.endswith("/lookup") and request.url.params["osm_ids"] == "N42"
+        return httpx.Response(
+            200,
+            json=[
+                {
+                    "name": "Da Enzo",
+                    "lat": "41.88",
+                    "lon": "12.47",
+                    "osm_type": "node",
+                    "osm_id": 42,
+                    "category": "amenity",
+                    "type": "restaurant",
+                    "address": {"road": "Via dei Vascellari", "house_number": "29"},
+                    "extratags": {
+                        "opening_hours": "Mo-Sa 12:30-15:00,19:00-23:00",
+                        "phone": "+39 06 581 2260; +39 06 000",
+                        "website": "https://daenzoal29.com",
+                        "reservation": "yes",
+                    },
+                }
+            ],
+        )
+
+    details = _nominatim(settings, answer).details("osm:node/42", "en")
+    assert details and details.source == "osm" and details.category == "restaurant"
+    assert details.phone == "+39 06 581 2260" and details.reservable is True
+    assert details.hours and len(details.hours.periods) == 12
+    assert _nominatim(settings, answer).details("google:abc") is None
+
+
+def _google(answer) -> GooglePlacesGeocoder:
+    return GooglePlacesGeocoder("k", client=httpx.Client(transport=httpx.MockTransport(answer)))
+
+
+GOOGLE_PLACE = {
+    "id": "ChIJ1",
+    "displayName": {"text": "Roscioli"},
+    "formattedAddress": "Via dei Giubbonari, 21, 00186 Roma RM, Italia",
+    "shortFormattedAddress": "Via dei Giubbonari, 21, Roma",
+    "location": {"latitude": 41.894, "longitude": 12.474},
+    "types": ["restaurant", "food"],
+    "addressComponents": [
+        {"longText": "Roma", "shortText": "Roma", "types": ["locality"]},
+        {"longText": "Italia", "shortText": "IT", "types": ["country"]},
+    ],
+    "rating": 4.6,
+    "userRatingCount": 5210,
+    "priceLevel": "PRICE_LEVEL_EXPENSIVE",
+    "currentOpeningHours": {"openNow": True},
+}
+
+
+def test_google_ranks_nearby_places_by_popularity() -> None:
+    sent = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(200, json={"places": [GOOGLE_PLACE, {"id": "x"}]})
+
+    [found] = _google(answer).nearby("restaurants", (41.9, 12.48), "he")
+    body = sent[0].read().decode()
+    assert '"rankPreference":"POPULARITY"' in body.replace(" ", "")
+    assert "places.rating" in sent[0].headers["X-Goog-FieldMask"]
+    assert (found.ref, found.city, found.country_code) == ("google:ChIJ1", "Roma", "IT")
+    assert (found.rating, found.rating_count, found.price_level, found.open_now) == (
+        4.6,
+        5210,
+        3,
+        True,
+    )
+
+
+def test_google_details_with_hours_and_a_photo() -> None:
+    place = GOOGLE_PLACE | {
+        "primaryTypeDisplayName": {"text": "Restaurant"},
+        "nationalPhoneNumber": "06 687 5287",
+        "internationalPhoneNumber": "+39 06 687 5287",
+        "websiteUri": "https://www.salumeriaroscioli.com/",
+        "reservable": True,
+        "utcOffsetMinutes": 60,
+        "priceRange": {
+            "startPrice": {"currencyCode": "EUR", "units": "40"},
+            "endPrice": {"currencyCode": "EUR", "units": "60"},
+        },
+        "regularOpeningHours": {
+            "periods": [
+                {"open": {"day": 1, "hour": 12, "minute": 30}, "close": {"day": 1, "hour": 16}}
+            ],
+            "weekdayDescriptions": ["Monday: 12:30 – 4:00 PM"] + ["Closed"] * 6,
+        },
+        "photos": [
+            {"name": "places/ChIJ1/photos/p1", "authorAttributions": [{"displayName": "Ana"}]}
+        ],
+    }
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/media"):
+            assert request.url.params["skipHttpRedirect"] == "true"
+            return httpx.Response(200, json={"photoUri": "https://lh3.example/p1"})
+        assert request.url.params["languageCode"] == "he"
+        return httpx.Response(200, json=place)
+
+    details = _google(answer).details("google:ChIJ1", "he")
+    assert details and details.kind == "Restaurant" and details.reservable
+    assert details.hours and details.hours.periods[0].opens == "12:30"
+    assert details.hours.utc_offset_minutes == 60 and details.hours.open_now is True
+    assert details.price_range and (details.price_range.low, details.price_range.high) == (40, 60)
+    assert details.photo and (details.photo.url, details.photo.credit) == (
+        "https://lh3.example/p1",
+        "Ana",
+    )
+    assert _google(answer).details("osm:node/1") is None
+
+
+class _Geo:
+    def __init__(self, by_query: dict[str, list[FoundPlace]]) -> None:
+        self.by_query = by_query
+        self.asked: list[str] = []
+
+    def search(self, query, near=None, language="en", limit=10):
+        self.asked.append(query)
+        return self.by_query.get(query, [])
+
+
+def _found(name: str, **extra) -> FoundPlace:
+    fields = {"ref": "osm:node/1", "name": name, "maps_url": "m", "lat": 41.9024, "lon": 12.4539}
+    return FoundPlace(**(fields | extra))
+
+
+def test_hebrew_names_are_searched_in_english_when_the_map_finds_nothing(make_app) -> None:
+    class Translator:
+        def translate(self, texts, language, names=False):
+            return ["Vatican"]
+
+    geo = _Geo({"Vatican": [_found("Vatican City", address="Vatican")]})
+
+    class Tools:
+        def resolve(self, queries, region=None):
+            assert queries[0].text == "Vatican City, Vatican"
+            return Resolution(place_ids=["ChIJvatican"], save_url=None)
+
+    app = make_app()
+    discovery: Discovery = app.state.container.discovery
+    discovery.geocoder, discovery.translator, discovery.tools = geo, Translator(), Tools()  # type: ignore[assignment]
+    [found] = discovery.search("הותיקן", (41.9, 12.5), "he", "local")
+    assert geo.asked == ["הותיקן", "Vatican"]
+    # Google's own id, from the free Maps Tools, so the link opens exactly it.
+    assert found.google_place_id == "ChIJvatican" and "query_place_id=ChIJvatican" in found.maps_url
+
+
+def test_found_places_know_when_they_are_already_saved(make_app) -> None:
+    from fastapi.testclient import TestClient
+
+    app = make_app()
+    client = TestClient(app)
+    [saved] = client.post(
+        "/api/places",
+        json={
+            "places": [
+                {"name": "St. Peter's Basilica", "lat": 41.9022, "lon": 12.4539, "maps_url": "m"}
+            ]
+        },
+    ).json()
+    discovery: Discovery = app.state.container.discovery
+    discovery.geocoder = _Geo(
+        {"basilica": [_found("St Peter's Basilica"), _found("Elsewhere", lat=1.0)]}
+    )  # type: ignore[assignment]
+    found = client.get("/api/places/search", params={"q": "basilica"}).json()
+    assert [f["saved_id"] for f in found] == [saved["id"], None]
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_routes_follow_the_streets_or_fall_back_to_straight_lines(settings, fails) -> None:
+    calls = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        if fails:
+            return httpx.Response(503)
+        line = [[12.47, 41.89], [12.475, 41.895], [12.48, 41.9]]
+        return httpx.Response(200, json={"routes": [{"geometry": {"coordinates": line}}]})
+
+    router = OsrmRouter(settings, client=httpx.Client(transport=httpx.MockTransport(answer)))
+    routes = Routes(router)
+    route = routes.through([(41.89, 12.47), (41.9, 12.48)], "walk")
+    assert calls[0].startswith("/routed-foot/route/v1/driving/12.470000,41.890000;")
+    if fails:
+        assert not route.exact and route.path == [(41.89, 12.47), (41.9, 12.48)]
+    else:
+        assert route.exact and route.path[1] == (41.895, 12.475)
+        routes.through([(41.89, 12.47), (41.9, 12.48)], "walk")
+        assert len(calls) == 1  # kept

@@ -6,24 +6,36 @@ import hashlib
 import re
 import time
 import unicodedata
+from typing import Any
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from scrollspot.domain.base import Schema
+from scrollspot.domain.categories import Category, CategoryName
+from scrollspot.domain.geo import metres
 
 
-def place_id(name: str, city: str | None) -> str:
-    """Stable id from name + city, so saving the same place twice updates one entry."""
+def has_hebrew(text: str | None) -> bool:
+    return any("\u0590" <= c <= "\u05ff" for c in text or "")
+
+
+def place_id(name: str, city: str | None, branch: str | None = None) -> str:
+    """Stable id from name + city, so saving the same place twice updates one entry. A
+    second branch of a chain in the same city (another "Zara") adds where it is."""
 
     def norm(text: str | None) -> str:
         text = unicodedata.normalize("NFKC", text or "").casefold()
         return re.sub(r"\W+", "", text)
 
-    return hashlib.sha1(f"{norm(name)}|{norm(city)}".encode()).hexdigest()[:12]
+    key = f"{norm(name)}|{norm(city)}" + (f"|{branch}" if branch else "")
+    return hashlib.sha1(key.encode()).hexdigest()[:12]
+
+
+BRANCH_METRES = 250
 
 
 # What map services call a place, in the app's categories (the extraction's own list).
-_KINDS = {
+_KINDS: dict[str, CategoryName] = {
     "restaurant": "restaurant",
     "food": "restaurant",
     "pizza_restaurant": "pizzeria",
@@ -59,14 +71,23 @@ _KINDS = {
 }
 
 
-def category_of(kinds: list[str]) -> str:
+def category_of(kinds: list[str]) -> Category:
     """The first kind a map service gives that the app has a category for."""
     return next((_KINDS[k] for k in kinds if k in _KINDS), "other")
 
 
+class Localized(Schema):
+    """A place's words in one language, for the ones saved in another."""
+
+    name: str | None = None
+    why: str | None = None
+    city: str | None = None
+    address: str | None = None
+
+
 class PlaceFields(Schema):
     name: str
-    category: str = "other"
+    category: Category = "other"
     city: str | None = None
     country: str | None = None
     country_code: str | None = None
@@ -75,12 +96,10 @@ class PlaceFields(Schema):
     why: str = ""
     quote: str | None = Field(default=None, description="The words in the video that name it")
     language: str | None = Field(default=None, description="Language `why` is written in")
-    translations: dict[str, str] = Field(
-        default_factory=dict, description="`why` in other languages, by language code"
-    )
-    names: dict[str, str] = Field(
+    localized: dict[str, Localized] = Field(
         default_factory=dict,
-        description="The name in another script, by language code (כיכר הבימה: Habima Square)",
+        description="Name, why, city and address in other languages, by language code "
+        "(כיכר הבימה: Habima Square)",
     )
     maps_url: str
     lat: float | None = None
@@ -89,9 +108,78 @@ class PlaceFields(Schema):
         default=None, description="Google's id for the place, once Google has resolved it"
     )
 
+    @model_validator(mode="before")
+    @classmethod
+    def _legacy_translations(cls, data: Any) -> Any:
+        """Places saved before `localized` kept `translations` (why) and `names` apart."""
+        if not isinstance(data, dict) or not ({"translations", "names"} & data.keys()):
+            return data
+        data = dict(data)
+        localized: dict[str, dict[str, str]] = {
+            lang: dict(fields) for lang, fields in (data.get("localized") or {}).items()
+        }
+        for key, field in (("translations", "why"), ("names", "name")):
+            for lang, text in (data.pop(key, None) or {}).items():
+                localized.setdefault(lang, {})[field] = text
+        data["localized"] = localized
+        return data
+
+    def written_in(self) -> str:
+        """The language of `why`: as recorded, or Hebrew if it has Hebrew letters."""
+        if self.language:
+            return self.language
+        return "he" if has_hebrew(self.why) else "en"
+
+    def text_in(self, language: str) -> Localized:
+        return self.localized.get(language) or Localized()
+
+    def missing_in(self, language: str) -> dict[str, str]:
+        """The words a reader of `language` would see in another one, to translate.
+
+        A video's analysis names the city twice, in English and in the app's language;
+        any other place (found on a map, imported from Google) has its city as the map
+        wrote it ("Roma"), so the city is named in each language once. Latin names read
+        fine in Hebrew and stay as they are; Hebrew ones and Hebrew addresses get English.
+        """
+        have = self.text_in(language)
+        todo: dict[str, str] = {}
+        if self.why and self.written_in() != language and not have.why:
+            todo["why"] = self.why
+        city = self.city or self.city_local
+        if city and not have.city and not self._own_city(language):
+            todo["city"] = city
+        if language == "en":
+            if has_hebrew(self.name) and not have.name:
+                todo["name"] = self.name
+            if self.address and has_hebrew(self.address) and not have.address:
+                todo["address"] = self.address
+        return todo
+
+    def _own_city(self, language: str) -> str | None:
+        """The analysis' own name for the city in `language`: English in `city`, the
+        app's language in `city_local`."""
+        if not (self.city and self.city_local):
+            return None
+        own = self.city if language == "en" else self.city_local
+        return None if language == "en" and has_hebrew(own) else own
+
+    def city_names(self) -> set[str]:
+        """Every name the city goes by here, to tell which trip a place belongs to."""
+        names = {self.city, self.city_local, *(t.city for t in self.localized.values())}
+        return {n for n in names if n}
+
 
 class NewPlace(PlaceFields):
     source: str | None = Field(default=None, description="Link of the video it came from")
+
+    @property
+    def branch(self) -> str | None:
+        """Where this one is, to tell it from another branch with the same name."""
+        if self.google_place_id:
+            return self.google_place_id
+        if self.lat is not None and self.lon is not None:
+            return f"{self.lat:.4f},{self.lon:.4f}"
+        return None
 
 
 class SavedPlace(PlaceFields):
@@ -101,12 +189,21 @@ class SavedPlace(PlaceFields):
     saved_at: float = Field(default_factory=time.time)
 
     @classmethod
-    def from_new(cls, new: NewPlace) -> SavedPlace:
+    def from_new(cls, new: NewPlace, id: str | None = None) -> SavedPlace:
         return cls(
-            id=place_id(new.name, new.city),
+            id=id or place_id(new.name, new.city),
             sources=[new.source] if new.source else [],
             **new.model_dump(exclude={"source"}),
         )
+
+    def same_spot(self, new: NewPlace) -> bool:
+        """Whether a place saved again by name is this one, not another branch: unless
+        Google's ids or the pins say they are apart, it is."""
+        if self.google_place_id and new.google_place_id:
+            return self.google_place_id == new.google_place_id
+        if self.lat is None or self.lon is None or new.lat is None or new.lon is None:
+            return True
+        return metres((self.lat, self.lon), (new.lat, new.lon)) <= BRANCH_METRES
 
     def merged_with(self, new: NewPlace) -> SavedPlace:
         """The same place saved again, maybe from another video."""
@@ -120,15 +217,3 @@ class SavedPlace(PlaceFields):
                 "language": self.language or new.language,
             }
         )
-
-    def needs_name_in(self, language: str) -> bool:
-        """A Hebrew name read in English: it gets its English name. Latin names (Roscioli)
-        read fine in Hebrew and stay as they are."""
-        hebrew = any("\u0590" <= c <= "\u05ff" for c in self.name)
-        return language == "en" and hebrew and language not in self.names
-
-    def written_in(self) -> str:
-        """The language of `why`: as recorded, or Hebrew if it has Hebrew letters."""
-        if self.language:
-            return self.language
-        return "he" if any("\u0590" <= c <= "\u05ff" for c in self.why) else "en"

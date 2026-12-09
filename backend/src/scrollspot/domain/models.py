@@ -9,6 +9,7 @@ from typing import Literal
 from pydantic import Field, computed_field
 
 from scrollspot.domain.base import Schema
+from scrollspot.domain.categories import Category
 from scrollspot.domain.sponsor import is_sponsored
 
 
@@ -79,9 +80,7 @@ class Place(Schema):
     """A place recommended in the post, as understood by the LLM."""
 
     name: str
-    category: str = Field(
-        description="e.g. restaurant, cafe, bar, bakery, gelato, attraction, shop"
-    )
+    category: Category = Field(default="other", description="What kind of place it is")
     city: str | None = None
     country: str | None = None
     country_code: str | None = Field(default=None, description="ISO 3166-1 alpha-2, e.g. IT")

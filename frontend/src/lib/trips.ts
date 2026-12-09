@@ -1,7 +1,7 @@
 import type { SavedPlace } from "../api/client";
 import type { Stop, TripDetail } from "../api/trips";
 import { strings, type Lang } from "../i18n/strings";
-import { cityName, countryName } from "./places";
+import { cityName, countryName } from "./localize";
 
 /** One colour per day, as on the map: distinct, calm, and white text reads on each. */
 const DAY_COLORS = ["#4e6547", "#b5523b", "#3d6a9e", "#9a6a12", "#7a4f9a", "#2b7d76", "#a8436a"];
@@ -181,9 +181,10 @@ export function formatDay(date: Date, lang: string): string {
   );
 }
 
-/** "ג׳ 17" / "Tue 17": a day chip. */
+/** "ד׳ 16" / "Wed 16": a day chip, the weekday first in both languages. */
 export function shortDay(date: Date, lang: string): string {
-  return new Intl.DateTimeFormat(lang, { weekday: "short", day: "numeric" }).format(date);
+  const weekday = new Intl.DateTimeFormat(lang, { weekday: "short" }).format(date);
+  return `${weekday} ${date.getDate()}`;
 }
 
 /** "17–21 בנוב׳" / "Nov 17 – 21". */
@@ -195,34 +196,38 @@ export function formatRange(start: string, end: string, lang: string): string {
 const same = (a?: string | null, b?: string | null) =>
   !!a && !!b && a.normalize("NFKC").toLocaleLowerCase() === b.normalize("NFKC").toLocaleLowerCase();
 
+/** Every name a saved place's city goes by: the analysis' two and any translation. */
+function cityNames(place: SavedPlace): string[] {
+  return [
+    place.city,
+    place.city_local,
+    ...Object.values(place.localized).map((t) => t.city),
+  ].filter((name): name is string => !!name);
+}
+
 /** Is a saved place at the trip's destination? The same rule the server uses to fill a
  * new trip's shortlist. */
 export function atDestination(place: SavedPlace, destination: TripDetail["destination"]): boolean {
-  if (destination.city)
-    return same(place.city, destination.city) || same(place.city_local, destination.city);
+  const cities = cityNames(place);
+  if (destination.city) return cities.some((c) => same(c, destination.city));
   if (destination.country_code) return same(place.country_code, destination.country_code);
-  return [place.city, place.city_local, place.country].some((name) =>
-    same(name, destination.label),
-  );
+  const names = [destination.label, ...Object.values(destination.names)];
+  return [...cities, place.country].some((c) => names.some((n) => same(c, n)));
 }
 
-/** The destination in the app's language: the name the saved places there go by, the
+/** The destination in the app's language: its own name in that language (given when it
+ * was picked, or translated since), the name the saved places there go by, the
  * country's name, or what the user typed. */
 export function destinationName(
   destination: TripDetail["destination"],
   lang: string,
   places: SavedPlace[] = [],
 ): string {
-  const { label, city, country_code } = destination;
-  const match = places.find(
-    (p) =>
-      (city && (same(p.city, city) || same(p.city_local, city))) ||
-      same(p.city, label) ||
-      same(p.city_local, label),
-  );
-  if (match) return cityName(match, lang) ?? label;
+  const { label, city, country_code, names } = destination;
+  if (names[lang]) return names[lang];
   if (country_code && !city) return countryName(country_code, lang) ?? label;
-  return city && lang === "en" ? city : label;
+  const match = places.find((p) => atDestination(p, destination));
+  return (match && cityName(match, lang)) || label;
 }
 
 /** The trip's name: the one the user gave it, or "Trip to <destination>" in the app's
@@ -235,6 +240,7 @@ export function tripTitle(
   const here = destinationName(trip.destination, lang, places);
   const names = [
     trip.destination.label,
+    ...Object.values(trip.destination.names),
     ...(["he", "en"] as const).map((l) => destinationName(trip.destination, l, places)),
   ];
   const made = new Set(

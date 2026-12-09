@@ -3,7 +3,7 @@ import { AlertTriangle, Check, Globe, Info } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { useI18n } from "../i18n/context";
-import { categoryColor } from "../lib/categories";
+import { categoryColor, categoryLabel } from "../lib/categories";
 import { CategoryBadge, CategoryIcon } from "./CategoryIcon";
 import { VideoSource } from "./VideoSource";
 import { WatchButton } from "./VideoPlayer";
@@ -33,7 +33,7 @@ export interface PlaceRowData {
 /** One place in an inset grouped list: number or icon, name, details, actions. */
 export function PlaceRow({ data, actions }: { data: PlaceRowData; actions?: ReactNode }) {
   const { t } = useI18n();
-  const category = t.categories[data.category] ?? data.category;
+  const category = categoryLabel(t.categories, data.category);
   return (
     <li
       id={`place-${data.id}`}

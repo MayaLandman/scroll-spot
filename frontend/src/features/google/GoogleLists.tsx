@@ -1,0 +1,118 @@
+import { clsx } from "clsx";
+import { Plus, RefreshCw } from "lucide-react";
+import { useState } from "react";
+
+import { useGoogle, useLiveGoogleSync, type LinkedList } from "../../api/google";
+import { useI18n } from "../../i18n/context";
+import { timeAgo } from "../../lib/time";
+import { LinkListForm } from "./LinkListForm";
+import { ListSheet } from "./ListSheet";
+
+const ago = (seconds: number, lang: string) =>
+  timeAgo(new Date(seconds * 1000).toISOString(), lang);
+
+/** The user's Google Maps lists, linked and kept in step: each a card with its icon and
+ * how it lines up with My lists, opening to manage it. New places in them come into My
+ * lists by themselves, and saved places in them are marked. */
+export function GoogleLists() {
+  const { t, lang } = useI18n();
+  const lists = useGoogle().data?.lists ?? [];
+  const { last, syncing, refresh } = useLiveGoogleSync(lists.length > 0);
+  const [open, setOpen] = useState<string | null>(null);
+  const [linking, setLinking] = useState(false);
+  const current = lists.find((l) => l.list.id === open) ?? null;
+  const newest = Math.max(0, ...lists.map((l) => l.list.synced_at));
+
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1">
+        <h2 className="text-[24px] font-semibold">{t.google.panelTitle}</h2>
+        {lists.length > 0 && (
+          <button
+            type="button"
+            onClick={refresh}
+            disabled={syncing}
+            className="inline-flex items-center gap-2 rounded-full bg-surface px-3 py-1.5 text-[13px] font-semibold text-secondary ring-1 ring-hairline hover:text-ink"
+          >
+            <span className="relative flex size-2">
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-50 motion-reduce:hidden" />
+              <span className="relative inline-flex size-2 rounded-full bg-success" />
+            </span>
+            {t.google.live} · {t.google.synced(ago(newest, lang))}
+            <RefreshCw className={clsx("size-3.5", syncing && "animate-spin")} aria-hidden />
+          </button>
+        )}
+      </div>
+      {lists.length === 0 && (
+        <p className="px-1 text-[15px] text-secondary">{t.google.panelBody}</p>
+      )}
+      {last && last.added > 0 && (
+        <p className="px-1 text-[14px] font-semibold text-success">{t.google.added(last.added)}</p>
+      )}
+      {last && last.errors.length > 0 && (
+        <p className="px-1 text-[14px] text-pin">{t.google.errors(last.errors.join(", "))}</p>
+      )}
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {lists.map((item) => (
+          <li key={item.list.id}>
+            <ListCard item={item} onOpen={() => setOpen(item.list.id)} />
+          </li>
+        ))}
+        <li>
+          <button
+            type="button"
+            onClick={() => setLinking((v) => !v)}
+            aria-expanded={linking}
+            className="flex h-full min-h-32 w-full flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-hairline p-4 text-[15px] font-semibold text-secondary hover:border-accent hover:text-accent"
+          >
+            <Plus className="size-5" aria-hidden />
+            {t.google.addList}
+          </button>
+        </li>
+      </ul>
+      {linking && <LinkListForm />}
+      <ListSheet item={current} onClose={() => setOpen(null)} />
+    </section>
+  );
+}
+
+function ListCard({ item, onOpen }: { item: LinkedList; onOpen: () => void }) {
+  const { t } = useI18n();
+  const { list, matched, missing, suggested } = item;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex h-full w-full flex-col items-start gap-2 rounded-3xl bg-surface p-4 text-start ring-1 ring-hairline transition-shadow hover:shadow-[var(--shadow-card)]"
+    >
+      <span className="grid size-11 place-items-center rounded-2xl bg-soft text-[24px]" aria-hidden>
+        {list.icon ?? "📍"}
+      </span>
+      <span className="line-clamp-2 text-[16px] font-semibold leading-snug">
+        <bdi>{list.title}</bdi>
+      </span>
+      <span className="text-[13px] text-secondary">
+        {t.google.places(list.count)} · {t.google.inLists(matched)}
+      </span>
+      {(missing > 0 || suggested.length > 0 || list.count === 0) && (
+        <span className="flex flex-wrap gap-1.5">
+          {list.count === 0 && (
+            <span className="rounded-full bg-warning-soft px-2 py-0.5 text-[12px] font-semibold">
+              {t.google.places(0)}
+            </span>
+          )}
+          {missing > 0 && (
+            <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[12px] font-semibold text-accent">
+              {t.google.notSavedYet}
+            </span>
+          )}
+          {suggested.length > 0 && (
+            <span className="rounded-full bg-soft px-2 py-0.5 text-[12px] font-semibold text-secondary">
+              {t.google.toAdd(suggested.length)}
+            </span>
+          )}
+        </span>
+      )}
+    </button>
+  );
+}

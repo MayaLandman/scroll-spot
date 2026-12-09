@@ -5,6 +5,28 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- **Explore on the map, with a card before adding.** A trip's ideas (sights, restaurants, cafés, bars) and searches by name open as numbered pins on the map with "1 of 20" arrows. Each place's card shows its photo, rating and number of reviews, price, open now with today's hours and the whole week, address, phone, website and table booking; a place already in My lists shows its video and quote too. "Add to trip" adds it to the day it was looked for from, or any other. With Google, ideas are Google's most popular places of the kind; with OpenStreetMap, its best-known ones, labelled as such. The same card opens from every map: My lists, trips and video results (`/api/places/nearby`, `/api/places/details`, `/api/places/{id}/details`).
+- **A day's route on the map.** Tapping a day (its chip in the header, or "Show this day on the map") frames its stops, fades the rest and draws the walk or drive between them in the day's colour (`POST /api/routes`, OSRM; straight dashed lines when routing is down).
+- **Trip covers drawn for the destination:** one flat icon on a bold ground, like a travel book (the Colosseum for Rome, lemons for Italy, Fuji for Japan, and twenty more), the sun over hills anywhere else. A destination typed by hand gets its country, for its cover and flag.
+- **Google Maps lists, managed and live.** Linked lists are cards with their icon, how many places, how many are in My lists, and what would fit them; they are read again every few minutes while the app is open. New places in a list come into My lists by themselves, with the note saved in the list as why, a category from the place's name or the list's title, and the country; a place removed from My lists stays removed. Each list opens to see its places, save the missing ones, add fitting saved places through Google Maps, open or unlink it. A list Google shows as empty says how to share it.
+- Hebrew searches that OpenStreetMap can't match ("הותיקן") are searched again in English; found places carry Google's exact id (Maps Tools), so "Google Maps" opens that one place.
+
+### Changed
+- **Everything saved follows the language, by one rule.** Each place keeps its name, why, city and address per language (`localized`, replacing `translations` and `names`; older places are read as before), and the translation pass fills what is missing: Hebrew names and addresses in English, cities named by a map ("Roma") in both languages, trip destinations ("רומא" / "Rome"), search summaries. Cities are grouped by their English name, so "Roma" and "Rome" are one list.
+- A lint rule (`scrollspot/no-literal-text`) fails on interface text written in a component; the strings are one file per language.
+- Categories are one list on the server (adding `street_food` and `dessert`, retiring `pastry`), typed through the API, so the interface can't miss a name, emoji or colour. Category chips start with cafés, restaurants, bars and markets, then the rest by size, "Other" last.
+- An empty day says so, with an "Add a place" button; dragging into it is a hint below.
+- The top bar is the same width on every page, trips included.
+- Day chips read "Wed 16" in English.
+- Code: map services are one package (`adapters/maps`: Google Places, Nominatim, Maps Tools, shared lists, routes) behind a `Geocoder` port; repositories are a module per aggregate; the trip page is split into planner, map, exploration and drag; place helpers are split into localisation, grouping and Maps links.
+
+### Fixed
+- A second branch of a chain in the same city (another Zara) is saved as its own place instead of merging into the first, so importing a list no longer leaves it "missing".
+- Shared lists whose places sit elsewhere in Google's answer are read (places are found by their shape).
+- OpenStreetMap results showed the place's name again at the start of a long address; they show street and city now.
+- The picker's title said "Add from my lists" on the search tab.
+
+### Added
 - **Everything follows the app's language.** Switching to English (or back) translates, once and with the fast model, every saved place's "why", Hebrew place names (כיכר הבימה: Habima Square) and the summaries of recent searches; the originals are kept (`POST /api/translate`, migration 0005 for job summaries). Trips are named after their destination in the current language ("Trip to Rome" / "טיול לרומא") unless renamed, and the base map's own labels switch language too.
 - **Trips like Wanderlog's:** a range calendar (two months side by side, start and end in two taps) for the dates; "Find a new place" beside "From my lists", which searches the map near the destination (Google Places or OpenStreetMap, `GET /api/places/search`) and adds any place in a tap; "Ideas for places" cards (things to see, restaurants, cafés, bars at the destination); the map opens on the destination before any place is added; each day has "Today's route in Google Maps" (its stops in order, walking or driving) next to saving the day as a list.
 - My lists: category chips in the plural, the biggest five first and the rest under "more categories"; searching a category's name ("markets", "שווקים") filters by it and lights its chip; each city's map is open by default.

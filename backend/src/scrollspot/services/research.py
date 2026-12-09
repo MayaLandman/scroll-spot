@@ -9,10 +9,9 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import quote_plus
 
-from scrollspot.adapters.geocoding import Geocoder
 from scrollspot.domain.models import Finding, GeoMatch, LLMUsage, ResolvedPlace
 from scrollspot.domain.names import tidy_address
-from scrollspot.domain.ports import PlaceResearcher
+from scrollspot.domain.ports import Geocoder, PlaceResearcher
 from scrollspot.domain.verify import FAR_KM, haversine_km
 
 log = logging.getLogger(__name__)

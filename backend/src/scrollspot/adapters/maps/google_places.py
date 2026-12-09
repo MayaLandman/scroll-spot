@@ -1,0 +1,310 @@
+"""Google Places API (New): the best source for businesses, with ratings, hours, phone
+numbers and photos. Needs a key with the Places API (New) enabled.
+
+Pinning places from videos asks only for the basic fields (the Pro tier). Finding new
+places asks for ratings and whether a place is open too (the Enterprise tier), since they
+are what makes a list of results worth choosing from."""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+import httpx
+
+from scrollspot.adapters.maps.matching import (
+    landmark_query,
+    place_search_url,
+    place_url,
+    queries,
+    same_name,
+)
+from scrollspot.domain.discovery import (
+    FoundPlace,
+    Kind,
+    Photo,
+    PlaceDetails,
+    PriceRange,
+    google_ref,
+)
+from scrollspot.domain.hours import OpeningHours, Period
+from scrollspot.domain.library import category_of
+from scrollspot.domain.models import GeoMatch, Place
+
+log = logging.getLogger(__name__)
+
+BASE = "https://places.googleapis.com/v1"
+TYPES: dict[Kind, list[str]] = {
+    "sights": ["tourist_attraction", "museum", "historical_landmark"],
+    "restaurants": ["restaurant"],
+    "cafes": ["cafe", "coffee_shop"],
+    "bars": ["bar", "wine_bar", "pub"],
+}
+NEARBY_METRES = 5000.0
+SEARCH_METRES = 30000.0
+PRICE_LEVELS = {
+    "PRICE_LEVEL_INEXPENSIVE": 1,
+    "PRICE_LEVEL_MODERATE": 2,
+    "PRICE_LEVEL_EXPENSIVE": 3,
+    "PRICE_LEVEL_VERY_EXPENSIVE": 4,
+}
+PIN_FIELDS = ["id", "displayName", "formattedAddress", "location", "googleMapsUri", "types"]
+LIST_FIELDS = [
+    *PIN_FIELDS,
+    "shortFormattedAddress",
+    "addressComponents",
+    "rating",
+    "userRatingCount",
+    "priceLevel",
+    "currentOpeningHours.openNow",
+]
+DETAIL_FIELDS = [
+    *LIST_FIELDS,
+    "primaryTypeDisplayName",
+    "websiteUri",
+    "internationalPhoneNumber",
+    "nationalPhoneNumber",
+    "priceRange",
+    "regularOpeningHours",
+    "utcOffsetMinutes",
+    "reservable",
+    "editorialSummary",
+    "photos",
+]
+
+
+def _mask(fields: list[str], prefix: str = "places.") -> dict[str, str]:
+    return {"X-Goog-FieldMask": ",".join(prefix + f for f in fields)}
+
+
+def _text(value: Any) -> str | None:
+    return (value or {}).get("text") if isinstance(value, dict) else None
+
+
+def _component(hit: dict[str, Any], kind: str, short: bool = False) -> str | None:
+    for c in hit.get("addressComponents") or []:
+        if kind in c.get("types", []):
+            return c.get("shortText" if short else "longText")
+    return None
+
+
+def _found(hit: dict[str, Any]) -> FoundPlace | None:
+    name = _text(hit.get("displayName"))
+    loc = hit.get("location") or {}
+    if not name or not loc or not hit.get("id"):
+        return None
+    return FoundPlace(
+        ref=google_ref(hit["id"]),
+        name=name,
+        category=category_of(hit.get("types") or []),
+        city=_component(hit, "locality") or _component(hit, "postal_town"),
+        country=_component(hit, "country"),
+        country_code=_component(hit, "country", short=True),
+        address=hit.get("shortFormattedAddress") or hit.get("formattedAddress"),
+        lat=loc["latitude"],
+        lon=loc["longitude"],
+        maps_url=hit.get("googleMapsUri") or place_url(hit["id"], name),
+        google_place_id=hit["id"],
+        rating=hit.get("rating"),
+        rating_count=hit.get("userRatingCount"),
+        price_level=PRICE_LEVELS.get(hit.get("priceLevel", "")),
+        open_now=(hit.get("currentOpeningHours") or {}).get("openNow"),
+    )
+
+
+def _all_found(hits: list[dict[str, Any]]) -> list[FoundPlace]:
+    return [f for hit in hits if (f := _found(hit))]
+
+
+def _hours(hit: dict[str, Any]) -> OpeningHours | None:
+    regular = hit.get("regularOpeningHours")
+    if not regular:
+        return None
+    periods = regular.get("periods") or []
+    open_now = (hit.get("currentOpeningHours") or {}).get("openNow")
+    if len(periods) == 1 and "close" not in periods[0]:
+        return OpeningHours(always_open=True, open_now=open_now)
+
+    def clock(point: dict[str, int]) -> str:
+        return f"{point.get('hour', 0):02d}:{point.get('minute', 0):02d}"
+
+    return OpeningHours(
+        periods=[
+            Period(day=p["open"]["day"], opens=clock(p["open"]), closes=clock(p["close"]))
+            for p in periods
+            if "open" in p and "close" in p
+        ],
+        week=regular.get("weekdayDescriptions"),
+        open_now=open_now,
+        utc_offset_minutes=hit.get("utcOffsetMinutes"),
+    )
+
+
+def _price_range(hit: dict[str, Any]) -> PriceRange | None:
+    price = hit.get("priceRange") or {}
+    start, end = price.get("startPrice") or {}, price.get("endPrice") or {}
+    currency = start.get("currencyCode") or end.get("currencyCode")
+    if not currency:
+        return None
+    low, high = start.get("units"), end.get("units")
+    return PriceRange(
+        currency=currency,
+        low=int(low) if low is not None else None,
+        high=int(high) if high is not None else None,
+    )
+
+
+class GooglePlacesGeocoder:
+    max_parallel = 4
+
+    def __init__(self, api_key: str, language: str = "en", client: httpx.Client | None = None):
+        self.client = client or httpx.Client(timeout=20)
+        self.key = {"X-Goog-Api-Key": api_key}
+        self.language = language
+
+    def _post(self, path: str, body: dict[str, Any], fields: list[str]) -> list[dict[str, Any]]:
+        resp = self.client.post(f"{BASE}/{path}", headers={**self.key, **_mask(fields)}, json=body)
+        resp.raise_for_status()
+        return resp.json().get("places") or []
+
+    def _first(self, query: str) -> dict[str, Any] | None:
+        body = {"textQuery": query, "languageCode": self.language, "pageSize": 1}
+        hits = self._post("places:searchText", body, PIN_FIELDS)
+        return hits[0] if hits else None
+
+    # --- Pinning places from videos ---------------------------------------------------
+
+    def locate(self, place: Place) -> GeoMatch | None:
+        for query in queries(place):
+            hit = self._first(query)
+            if hit and same_name(place, _text(hit.get("displayName"))):
+                loc = hit.get("location") or {}
+                return GeoMatch(
+                    provider="google",
+                    name=_text(hit.get("displayName")) or place.name,
+                    address=hit.get("formattedAddress"),
+                    lat=loc.get("latitude", 0.0),
+                    lon=loc.get("longitude", 0.0),
+                    # Both open exactly this place in Google Maps, one tap from "Save".
+                    maps_url=hit.get("googleMapsUri")
+                    or (
+                        place_url(hit["id"], place.name)
+                        if hit.get("id")
+                        else place_search_url(place)
+                    ),
+                    place_id=hit.get("id"),
+                )
+        landmark = landmark_query(place)
+        hit = self._first(landmark) if landmark else None
+        if hit:
+            loc = hit.get("location") or {}
+            return GeoMatch(
+                provider="google",
+                name=_text(hit.get("displayName")) or place.address_hint or "",
+                address=hit.get("formattedAddress"),
+                lat=loc.get("latitude", 0.0),
+                lon=loc.get("longitude", 0.0),
+                maps_url=place_search_url(place),
+                approximate=True,
+            )
+        return None
+
+    def locate_address(self, address: str) -> tuple[float, float] | None:
+        loc = (self._first(address) or {}).get("location")
+        return (loc["latitude"], loc["longitude"]) if loc else None
+
+    # --- Finding new places -----------------------------------------------------------
+
+    def search(
+        self,
+        query: str,
+        near: tuple[float, float] | None = None,
+        language: str = "en",
+        limit: int = 10,
+    ) -> list[FoundPlace]:
+        body: dict[str, Any] = {"textQuery": query, "languageCode": language, "pageSize": limit}
+        if near:
+            center = {"latitude": near[0], "longitude": near[1]}
+            body["locationBias"] = {"circle": {"center": center, "radius": SEARCH_METRES}}
+        return [
+            f for hit in self._post("places:searchText", body, LIST_FIELDS) if (f := _found(hit))
+        ]
+
+    def nearby(
+        self, kind: Kind, near: tuple[float, float], language: str = "en", limit: int = 20
+    ) -> list[FoundPlace]:
+        """The most popular places of a kind around a point, as Google ranks them."""
+        center = {"latitude": near[0], "longitude": near[1]}
+        body = {
+            "includedTypes": TYPES[kind],
+            "maxResultCount": limit,
+            "rankPreference": "POPULARITY",
+            "languageCode": language,
+            "locationRestriction": {"circle": {"center": center, "radius": NEARBY_METRES}},
+        }
+        return [
+            f for hit in self._post("places:searchNearby", body, LIST_FIELDS) if (f := _found(hit))
+        ]
+
+    def details(self, ref: str, language: str = "en") -> PlaceDetails | None:
+        if not ref.startswith("google:"):
+            return None
+        place_id = ref.removeprefix("google:")
+        resp = self.client.get(
+            f"{BASE}/places/{place_id}",
+            params={"languageCode": language},
+            headers={**self.key, **_mask(DETAIL_FIELDS, prefix="")},
+        )
+        if resp.status_code == 404:
+            return None
+        resp.raise_for_status()
+        hit = resp.json()
+        found = _found(hit)
+        if not found:
+            return None
+        return PlaceDetails(
+            ref=found.ref,
+            source="google",
+            name=found.name,
+            category=found.category,
+            kind=_text(hit.get("primaryTypeDisplayName")),
+            address=hit.get("formattedAddress"),
+            lat=found.lat or 0.0,
+            lon=found.lon or 0.0,
+            rating=found.rating,
+            rating_count=found.rating_count,
+            price_level=found.price_level,
+            price_range=_price_range(hit),
+            hours=_hours(hit),
+            phone=hit.get("internationalPhoneNumber"),
+            phone_display=hit.get("nationalPhoneNumber") or hit.get("internationalPhoneNumber"),
+            website=hit.get("websiteUri"),
+            reservable=hit.get("reservable"),
+            summary=_text(hit.get("editorialSummary")),
+            photo=self._photo(hit),
+            maps_url=found.maps_url,
+            google_place_id=found.google_place_id,
+        )
+
+    def _photo(self, hit: dict[str, Any]) -> Photo | None:
+        """The place's first photo, as a link that needs no key, with who took it."""
+        photos = hit.get("photos") or []
+        if not photos:
+            return None
+        first = photos[0]
+        try:
+            resp = self.client.get(
+                f"{BASE}/{first['name']}/media",
+                params={"maxWidthPx": 800, "skipHttpRedirect": "true"},
+                headers=self.key,
+            )
+            resp.raise_for_status()
+        except httpx.HTTPError as e:
+            log.warning("place photo unavailable", extra={"error": str(e)})
+            return None
+        author = (first.get("authorAttributions") or [{}])[0]
+        return Photo(
+            url=resp.json()["photoUri"],
+            credit=author.get("displayName"),
+            credit_url=author.get("uri"),
+        )

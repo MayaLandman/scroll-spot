@@ -7,7 +7,7 @@ one of them is marked as added without anyone ticking a box.
 
 from __future__ import annotations
 
-import math
+import builtins
 import re
 import time
 import unicodedata
@@ -16,6 +16,7 @@ from typing import Literal
 from pydantic import Field
 
 from scrollspot.domain.base import Schema
+from scrollspot.domain.geo import metres
 from scrollspot.domain.library import SavedPlace
 
 # Two pins this close with similar names are the same place. Far enough to absorb an
@@ -32,6 +33,12 @@ class GooglePlace(Schema):
     lon: float | None = None
     place_id: str | None = Field(default=None, description="Google's place id (ChIJ...)")
     cid: str | None = None
+    note: str | None = Field(default=None, description="The note saved with it in the list")
+
+    @property
+    def key(self) -> str:
+        """Which place in the list this is, for remembering it was imported."""
+        return self.place_id or self.cid or f"{self.name}|{self.lat}|{self.lon}"
 
 
 class GoogleList(Schema):
@@ -41,6 +48,12 @@ class GoogleList(Schema):
     source: Literal["link"] = "link"
     places: list[GooglePlace] = Field(default_factory=list)
     synced_at: float = Field(default_factory=time.time)
+    icon: str | None = Field(default=None, description="The emoji the list has in Google Maps")
+    imported: list[str] = Field(
+        default_factory=list,
+        description="Places already saved to My lists from it once (removing one there "
+        "doesn't bring it back on the next sync)",
+    )
 
 
 class GoogleListSummary(Schema):
@@ -50,6 +63,7 @@ class GoogleListSummary(Schema):
     source: Literal["link"]
     count: int
     synced_at: float
+    icon: str | None = None
 
     @classmethod
     def of(cls, lst: GoogleList) -> GoogleListSummary:
@@ -60,6 +74,7 @@ class GoogleListSummary(Schema):
             source=lst.source,
             count=len(lst.places),
             synced_at=lst.synced_at,
+            icon=lst.icon,
         )
 
 
@@ -79,16 +94,6 @@ def similar_names(a: str, b: str) -> bool:
         return True
     tx, ty = set(x.split()), set(y.split())
     return len(tx & ty) / len(tx | ty) >= 0.5
-
-
-def metres(a: tuple[float, float], b: tuple[float, float]) -> float:
-    rad = math.pi / 180
-    dlat, dlon = (b[0] - a[0]) * rad, (b[1] - a[1]) * rad
-    h = (
-        math.sin(dlat / 2) ** 2
-        + math.cos(a[0] * rad) * math.cos(b[0] * rad) * math.sin(dlon / 2) ** 2
-    )
-    return 2 * 6_371_000 * math.asin(math.sqrt(h))
 
 
 def same_place(saved: SavedPlace, google: GooglePlace) -> bool:
@@ -119,16 +124,33 @@ class SaveToMaps(Schema):
     unresolved: list[str] = Field(description="Saved places Google could not find")
 
 
+class ListEntry(Schema):
+    """A place in a linked list, and the saved place it is, if any."""
+
+    name: str
+    address: str | None = None
+    note: str | None = None
+    saved_id: str | None = None
+
+
 class LinkedList(Schema):
     """A linked list, and how it lines up with the saved places."""
 
     list: GoogleListSummary
     matched: int = Field(description="Saved places found in this list")
     missing: int = Field(description="Places in this list that are not saved here yet")
+    entries: builtins.list[ListEntry] = Field(default_factory=builtins.list)
+    # `list` is the field above here, so the type is spelled from builtins.
+    suggested: builtins.list[str] = Field(
+        default_factory=builtins.list,
+        description="Saved places that would fit this list (same area, same kind of "
+        "place) but aren't in it, to offer adding them in Google Maps",
+    )
 
 
 class GoogleState(Schema):
     enabled: bool = Field(description="Saving to Google Maps is set up on this server")
     lists: list[LinkedList]
     marked: int = Field(default=0, description="Places just marked as in Google Maps")
+    added: int = Field(default=0, description="Places just saved to My lists from lists")
     errors: list[str] = Field(default_factory=list, description="Lists that could not be read")

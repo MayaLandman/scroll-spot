@@ -1,0 +1,253 @@
+"""OpenStreetMap through Nominatim. Free and keyless; respects the public instance's usage
+policy (one request a second, an identifying User-Agent). OpenStreetMap has no ratings, so
+places of a kind come back by prominence, not by quality."""
+
+from __future__ import annotations
+
+import threading
+import time
+from typing import Any
+
+import httpx
+
+from scrollspot.adapters.maps.matching import (
+    NOT_VENUES,
+    VENUES,
+    landmark_query,
+    place_search_url,
+    queries,
+    same_name,
+    search_url,
+)
+from scrollspot.core.config import Settings
+from scrollspot.domain.discovery import FoundPlace, Kind, PlaceDetails, osm_ref
+from scrollspot.domain.hours import parse_osm_hours
+from scrollspot.domain.library import category_of
+from scrollspot.domain.models import GeoMatch, Place
+
+# Nominatim's special phrases for each kind: "[restaurant]" in a bounded box lists the
+# restaurants inside it.
+PHRASES: dict[Kind, list[str]] = {
+    "sights": ["attraction", "museum"],
+    "restaurants": ["restaurant"],
+    "cafes": ["cafe"],
+    "bars": ["bar", "pub"],
+}
+NEARBY_DEGREES = 0.04  # about 4 km around the trip
+SEARCH_DEGREES = 0.4  # names are searched further out, the near ones first
+
+
+def _box(near: tuple[float, float], degrees: float) -> str:
+    lat, lon = near
+    return f"{lon - degrees},{lat + degrees},{lon + degrees},{lat - degrees}"
+
+
+def _city(address: dict[str, str]) -> str | None:
+    return address.get("city") or address.get("town") or address.get("village")
+
+
+def street_address(hit: dict[str, Any]) -> str | None:
+    """'Piazzale Caffarelli 4, Roma' from Nominatim's address details: enough to find the
+    place, without the district, region and postcode of its full display name."""
+    a = hit.get("address") or {}
+    road = a.get("road") or a.get("pedestrian") or a.get("square") or a.get("footway")
+    street = " ".join(x for x in (road, a.get("house_number")) if x)
+    line = ", ".join(x for x in (street, _city(a)) if x)
+    return line or None
+
+
+def _name(hit: dict[str, Any]) -> str | None:
+    return hit.get("name") or (hit.get("display_name") or "").split(",")[0] or None
+
+
+def _first_of(tags: dict[str, str], *keys: str) -> str | None:
+    """A tag's first value ("+39 06 123; +39 06 456" holds two numbers)."""
+    value = next((tags[k] for k in keys if tags.get(k)), None)
+    return value.split(";")[0].strip() if value else None
+
+
+def _plausible(place: Place, hit: dict[str, Any]) -> bool:
+    """Whether a hit can be the place: the right kind of thing, by name."""
+    if place.category in VENUES and hit.get("category") in NOT_VENUES:
+        return False
+    return same_name(place, hit.get("name"))
+
+
+def _ref(hit: dict[str, Any]) -> str:
+    return osm_ref(hit.get("osm_type", "node"), hit.get("osm_id", 0))
+
+
+def _found(hit: dict[str, Any]) -> FoundPlace | None:
+    name = _name(hit)
+    if not name:
+        return None
+    address = hit.get("address") or {}
+    short = street_address(hit)
+    return FoundPlace(
+        ref=_ref(hit),
+        name=name,
+        category=category_of([hit.get("type", ""), hit.get("category", "")]),
+        city=_city(address),
+        country=address.get("country"),
+        country_code=(address.get("country_code") or "").upper() or None,
+        address=short,
+        lat=float(hit["lat"]),
+        lon=float(hit["lon"]),
+        maps_url=search_url(name, short),
+    )
+
+
+class NominatimGeocoder:
+    max_parallel = 1  # the public instance allows one request per second
+    # Shared by every instance: the limit is per app, not per object.
+    _lock = threading.Lock()
+    _last = 0.0
+
+    def __init__(self, settings: Settings, client: httpx.Client | None = None) -> None:
+        self.base = settings.nominatim_url.rstrip("/")
+        self.client = client or httpx.Client(
+            timeout=20, headers={"User-Agent": settings.user_agent}
+        )
+        self._countries: dict[tuple[float, float], tuple[str, str] | None] = {}
+
+    def _throttle(self) -> None:
+        with NominatimGeocoder._lock:
+            wait = 1.0 - (time.monotonic() - NominatimGeocoder._last)
+            if wait > 0:
+                time.sleep(wait)
+            NominatimGeocoder._last = time.monotonic()
+
+    def country_at(self, lat: float, lon: float) -> tuple[str, str] | None:
+        """The country at a point, as (ISO code, name in English). Points about 10 km
+        apart share an answer, so a list in one city costs one request."""
+        cell = (round(lat, 1), round(lon, 1))
+        if cell not in self._countries:
+            self._throttle()
+            resp = self.client.get(
+                f"{self.base}/reverse",
+                params={
+                    "lat": lat,
+                    "lon": lon,
+                    "zoom": 3,
+                    "format": "jsonv2",
+                    "accept-language": "en",
+                },
+            )
+            resp.raise_for_status()
+            address = resp.json().get("address") or {}
+            code, name = address.get("country_code"), address.get("country")
+            self._countries[cell] = (code.upper(), name) if code and name else None
+        return self._countries[cell]
+
+    def _get(self, path: str, **params: str | int) -> list[dict[str, Any]]:
+        self._throttle()
+        resp = self.client.get(
+            f"{self.base}/{path}", params={"format": "jsonv2", "addressdetails": 1, **params}
+        )
+        resp.raise_for_status()
+        hits = resp.json()
+        return hits if isinstance(hits, list) else []
+
+    def _first(self, query: str) -> dict[str, Any] | None:
+        hits = self._get("search", q=query, limit=1)
+        return hits[0] if hits else None
+
+    # --- Pinning places from videos ---------------------------------------------------
+
+    def locate(self, place: Place) -> GeoMatch | None:
+        for query in queries(place):
+            hit = self._first(query)
+            if hit and _plausible(place, hit):
+                return GeoMatch(
+                    provider="nominatim",
+                    name=hit.get("name") or place.name,
+                    address=hit.get("display_name"),
+                    lat=float(hit["lat"]),
+                    lon=float(hit["lon"]),
+                    maps_url=place_search_url(place, street_address(hit)),
+                    place_id=_ref(hit),
+                )
+        landmark = landmark_query(place)
+        hit = self._first(landmark) if landmark else None
+        if hit:
+            return GeoMatch(
+                provider="nominatim",
+                name=hit.get("name") or place.address_hint or place.name,
+                address=hit.get("display_name"),
+                lat=float(hit["lat"]),
+                lon=float(hit["lon"]),
+                maps_url=place_search_url(place),
+                approximate=True,
+            )
+        return None
+
+    def locate_address(self, address: str) -> tuple[float, float] | None:
+        hit = self._first(address)
+        return (float(hit["lat"]), float(hit["lon"])) if hit else None
+
+    # --- Finding new places -----------------------------------------------------------
+
+    def search(
+        self,
+        query: str,
+        near: tuple[float, float] | None = None,
+        language: str = "en",
+        limit: int = 10,
+    ) -> list[FoundPlace]:
+        """Places anyone could add by name, the ones near the trip first."""
+        params: dict[str, str | int] = {"q": query, "limit": limit, "accept-language": language}
+        if near:
+            params["viewbox"] = _box(near, SEARCH_DEGREES)
+        return [f for hit in self._get("search", **params) if (f := _found(hit))]
+
+    def nearby(
+        self, kind: Kind, near: tuple[float, float], language: str = "en", limit: int = 20
+    ) -> list[FoundPlace]:
+        """The most prominent places of a kind around a point (OpenStreetMap ranks by how
+        well known a place is, from Wikipedia)."""
+        hits: dict[str, dict[str, Any]] = {}
+        for phrase in PHRASES[kind]:
+            for hit in self._get(
+                "search",
+                q=f"[{phrase}]",
+                viewbox=_box(near, NEARBY_DEGREES),
+                bounded=1,
+                limit=limit,
+                **{"accept-language": language},
+            ):
+                hits.setdefault(_ref(hit), hit)
+        ranked = sorted(hits.values(), key=lambda h: -float(h.get("importance") or 0))
+        return [f for hit in ranked[:limit] if (f := _found(hit))]
+
+    def details(self, ref: str, language: str = "en") -> PlaceDetails | None:
+        """What OpenStreetMap knows about a place: hours, phone and website when mapped."""
+        if not ref.startswith("osm:"):
+            return None
+        osm_type, _, osm_id = ref.removeprefix("osm:").partition("/")
+        if not osm_type or not osm_id:
+            return None
+        hits = self._get(
+            "lookup",
+            osm_ids=f"{osm_type[:1].upper()}{osm_id}",
+            extratags=1,
+            **{"accept-language": language},
+        )
+        found = _found(hits[0]) if hits else None
+        if not found:
+            return None
+        tags: dict[str, str] = hits[0].get("extratags") or {}
+        return PlaceDetails(
+            ref=ref,
+            source="osm",
+            name=found.name,
+            category=found.category,
+            address=found.address,
+            lat=found.lat or 0.0,
+            lon=found.lon or 0.0,
+            hours=parse_osm_hours(tags.get("opening_hours")),
+            phone=_first_of(tags, "phone", "contact:phone"),
+            phone_display=_first_of(tags, "phone", "contact:phone"),
+            website=_first_of(tags, "website", "contact:website"),
+            reservable={"yes": True, "no": False}.get(tags.get("reservation", "")),
+            maps_url=found.maps_url,
+        )

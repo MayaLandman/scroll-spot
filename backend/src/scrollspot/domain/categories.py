@@ -1,0 +1,120 @@
+"""The kinds of places the app knows, and telling a place's kind from words.
+
+`Category` is the one list: the extraction is asked for these, the API types them, and
+the interface has a name, a plural, an emoji and a colour for each (TypeScript checks
+that none is missing). `guess_category` reads a kind from a place's name ("Colom
+Restaurant", "Gelateria del Teatro") or the list it was saved in ("מסעדות ברצלונה"), in
+English, Hebrew or the local language, where no map service says what a place is.
+"""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+from typing import Annotated, Any, Literal, get_args
+
+from pydantic import BeforeValidator
+
+CategoryName = Literal[
+    "restaurant",
+    "pizzeria",
+    "street_food",
+    "cafe",
+    "bakery",
+    "dessert",
+    "gelato",
+    "bar",
+    "market",
+    "shop",
+    "hotel",
+    "attraction",
+    "museum",
+    "viewpoint",
+    "park",
+    "beach",
+    "other",
+]
+CATEGORIES: tuple[str, ...] = get_args(CategoryName)
+# Names used before the list was settled, or that models sometimes answer with.
+_ALIASES = {"pastry": "dessert", "food": "restaurant", "fast_food": "street_food"}
+
+
+def _known(value: Any) -> str:
+    """Any category in, one of the app's out ("other" for one it doesn't know)."""
+    text = str(value or "").strip().casefold().replace(" ", "_")
+    text = _ALIASES.get(text, text)
+    return text if text in CATEGORIES else "other"
+
+
+Category = Annotated[CategoryName, BeforeValidator(_known)]
+
+# The more specific kinds first: a "pizza restaurant" is a pizzeria.
+KEYWORDS: list[tuple[CategoryName, tuple[str, ...]]] = [
+    ("pizzeria", ("pizz*", "pizzería", "פיצה", "פיצות", "פיצריה")),
+    ("gelato", ("gelat*", "ice cream", "helado", "heladería", "גלידה", "גלידריה")),
+    (
+        "dessert",
+        ("dessert", "desserts", "pastry", "pasticceria", "pâtisserie", "קינוח", "קינוחים"),
+    ),
+    ("street_food", ("street food", "אוכל רחוב", "food truck", "kiosk", "דוכן", "דוכנים")),
+    (
+        "bakery",
+        ("bakery", "boulangerie", "panificio", "forno", "panadería", "מאפייה", "מאפיות"),
+    ),
+    ("cafe", ("cafe", "café", "caffè", "caffe", "coffee", "espresso", "קפה", "בית קפה")),
+    (
+        "bar",
+        ("bar", "bars", "pub", "wine bar", "cocktail", "enoteca", "bodega", "בר", "ברים", "פאב"),
+    ),
+    ("market", ("market", "mercato", "mercado", "mercat", "marché", "שוק", "שווקים")),
+    ("hotel", ("hotel", "hostel", "b&b", "albergo", "מלון", "מלונות")),
+    ("museum", ("museum", "museo", "musée", "gallery", "galleria", "מוזיאון", "מוזיאונים")),
+    ("beach", ("beach", "spiaggia", "playa", "plage", "חוף", "חופים")),
+    ("park", ("park", "parco", "parque", "garden", "giardino", "פארק", "פארקים", "גן")),
+    ("viewpoint", ("viewpoint", "belvedere", "mirador", "lookout", "תצפית", "תצפיות")),
+    ("shop", ("shop", "store", "boutique", "חנות", "חנויות")),
+    (
+        "restaurant",
+        (
+            "restaurant",
+            "restaurants",
+            "ristorante",
+            "trattoria",
+            "osteria",
+            "restaurante",
+            "bistro",
+            "brasserie",
+            "taverna",
+            "מסעדה",
+            "מסעדות",
+            "מסעדת",
+        ),
+    ),
+]
+# A keyword ending in "*" matches the start of a word: "pizz*" is pizza, pizzeria and
+# Pizzarium.
+# Hebrew joins "the", "in", "to" and "and" to the word: "המסעדה", "בשוק".
+_PREFIX = re.compile(r"^[הבלוכמש](?=[֐-׿]{2})")
+
+
+def _words(text: str) -> str:
+    """The text's words, each also without a joined Hebrew prefix ("בשוק": "שוק"), since
+    a prefix letter can also start the word itself ("מסעדה")."""
+    text = unicodedata.normalize("NFKC", text).casefold()
+    words = re.findall(r"[\w&']+", text)
+    bare = [_PREFIX.sub("", w) for w in words]
+    return f" {' '.join(words)} | {' '.join(bare)} "
+
+
+def guess_category(*texts: str | None) -> CategoryName | None:
+    """The category the first text that names one names, or None."""
+    for text in texts:
+        if not text:
+            continue
+        words = _words(text)
+        for category, keywords in KEYWORDS:
+            if any(
+                f" {k[:-1]}" in words if k.endswith("*") else f" {k} " in words for k in keywords
+            ):
+                return category
+    return None

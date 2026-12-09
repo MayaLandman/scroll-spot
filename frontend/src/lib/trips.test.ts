@@ -34,14 +34,13 @@ const place = (id: string, city = "Rome", lat = 41.9, lon = 12.48): SavedPlace =
   quote: null,
   google_place_id: null,
   language: null,
-  translations: {},
-  names: {},
+  localized: {},
 });
 
 const trip: TripDetail = {
   id: "t",
   title: "Rome",
-  destination: { label: "Rome", city: "Rome", country_code: "IT", lat: null, lon: null },
+  destination: { label: "Rome", city: "Rome", country_code: "IT", lat: null, lon: null, names: {} },
   start_date: "2026-10-30",
   end_date: "2026-11-01",
   notes: "",
@@ -119,12 +118,19 @@ describe("moving stops", () => {
 
 describe("trip names and routes", () => {
   it("names the trip after its destination in the app's language", () => {
-    const rome = { label: "רומא", city: null, country_code: null, lat: null, lon: null };
+    const rome = { label: "רומא", city: null, country_code: null, lat: null, lon: null, names: {} };
     const saved = [place("a")];
     expect(tripTitle({ title: "טיול לרומא", destination: rome }, "en", saved)).toBe("Trip to Rome");
     expect(tripTitle({ title: null, destination: rome }, "he", saved)).toBe("טיול לרומא");
     expect(tripTitle({ title: "Honeymoon", destination: rome }, "he", saved)).toBe("Honeymoon");
-    const italy = { label: "איטליה", city: null, country_code: "IT", lat: null, lon: null };
+    const italy = {
+      label: "איטליה",
+      city: null,
+      country_code: "IT",
+      lat: null,
+      lon: null,
+      names: {},
+    };
     expect(destinationName(italy, "en")).toBe("Italy");
   });
 

@@ -20,8 +20,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from scrollspot.adapters.geocoding import Geocoder, make_geocoder
 from scrollspot.adapters.llm.base import Extraction, Extractor
+from scrollspot.adapters.maps.geocoder import make_geocoder
 from scrollspot.adapters.media import ffmpeg
 from scrollspot.adapters.media.frames import extract_frames, frames_from_images
 from scrollspot.adapters.scraper.download import download_post
@@ -37,7 +37,7 @@ from scrollspot.domain.models import (
     StageTiming,
     Transcript,
 )
-from scrollspot.domain.ports import PlaceResearcher, ResultCache
+from scrollspot.domain.ports import Geocoder, PlaceResearcher, ResultCache
 from scrollspot.domain.urls import cache_key
 from scrollspot.domain.verify import review
 from scrollspot.services.backends import make_extractor, make_researcher

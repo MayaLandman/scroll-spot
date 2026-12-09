@@ -10,21 +10,21 @@ export type Stop = Schemas["Stop"];
 export type Layout = Schemas["Layout"];
 export type NewTrip = Schemas["NewTrip"];
 
-const keys = {
+export const tripKeys = {
   trips: ["trips"] as const,
   trip: (id: string) => ["trips", id] as const,
 };
 
 export function useTrips() {
   return useQuery({
-    queryKey: keys.trips,
+    queryKey: tripKeys.trips,
     queryFn: async () => unwrap(await api.GET("/api/trips")),
   });
 }
 
 export function useTrip(id: string) {
   return useQuery({
-    queryKey: keys.trip(id),
+    queryKey: tripKeys.trip(id),
     queryFn: async () =>
       unwrap(await api.GET("/api/trips/{trip_id}", { params: { path: { trip_id: id } } })),
   });
@@ -35,8 +35,8 @@ export function useCreateTrip() {
   return useMutation({
     mutationFn: async (body: NewTrip) => unwrap(await api.POST("/api/trips", { body })),
     onSuccess: (trip) => {
-      client.setQueryData(keys.trip(trip.id), trip);
-      void client.invalidateQueries({ queryKey: keys.trips, exact: true });
+      client.setQueryData(tripKeys.trip(trip.id), trip);
+      void client.invalidateQueries({ queryKey: tripKeys.trips, exact: true });
     },
   });
 }
@@ -46,8 +46,8 @@ export function useTripChanges(id: string) {
   const client = useQueryClient();
   const path = { params: { path: { trip_id: id } } };
   const onSuccess = (trip: TripDetail) => {
-    client.setQueryData(keys.trip(id), trip);
-    void client.invalidateQueries({ queryKey: keys.trips, exact: true });
+    client.setQueryData(tripKeys.trip(id), trip);
+    void client.invalidateQueries({ queryKey: tripKeys.trips, exact: true });
   };
 
   const patch = useMutation({
@@ -79,12 +79,12 @@ export function useTripChanges(id: string) {
       unwrap(await api.PUT("/api/trips/{trip_id}/layout", { ...path, body })),
     // Optimistic: a dragged stop stays where it was dropped while the server saves it.
     onMutate: async (layout) => {
-      await client.cancelQueries({ queryKey: keys.trip(id) });
-      const before = client.getQueryData<TripDetail>(keys.trip(id));
-      if (before) client.setQueryData(keys.trip(id), arranged(before, layout));
+      await client.cancelQueries({ queryKey: tripKeys.trip(id) });
+      const before = client.getQueryData<TripDetail>(tripKeys.trip(id));
+      if (before) client.setQueryData(tripKeys.trip(id), arranged(before, layout));
       return { before };
     },
-    onError: (_e, _v, context) => client.setQueryData(keys.trip(id), context?.before),
+    onError: (_e, _v, context) => client.setQueryData(tripKeys.trip(id), context?.before),
     onSuccess,
   });
   return { patch, dates, add, remove, arrange };
@@ -99,7 +99,7 @@ export function useDeleteTrip() {
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
     },
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.trips }),
+    onSuccess: () => client.invalidateQueries({ queryKey: tripKeys.trips }),
   });
 }
 
@@ -117,19 +117,4 @@ export function arranged(trip: TripDetail, layout: Layout): TripDetail {
       return stop ? [{ ...stop, day }] : [];
     }),
   };
-}
-
-/** Any place by name, near a point (a trip's destination), from the server's map search. */
-export function useFindPlaces(query: string, near: { lat: number; lon: number } | null) {
-  return useQuery({
-    queryKey: ["find-places", query, near?.lat, near?.lon],
-    enabled: query.trim().length >= 2,
-    staleTime: 5 * 60_000,
-    queryFn: async () =>
-      unwrap(
-        await api.GET("/api/places/search", {
-          params: { query: { q: query.trim(), lat: near?.lat, lon: near?.lon } },
-        }),
-      ),
-  });
 }

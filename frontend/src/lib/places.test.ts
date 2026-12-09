@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import type { SavedPlace } from "../api/client";
-import {
-  categoriesOf,
-  directionsUrl,
-  flag,
-  googleMapsUrl,
-  groupByCity,
-  groupByCountry,
-  tidyAddress,
-} from "./places";
+import { categoriesOf, groupByCity, groupByCountry } from "./grouping";
+import { directionsUrl, googleMapsUrl, tidyAddress } from "./mapsLinks";
+import { flag } from "./places";
+import type { Category } from "./categories";
 
-const place = (name: string, city: string | null, category = "cafe", code = "IT"): SavedPlace => ({
+const place = (
+  name: string,
+  city: string | null,
+  category: Category = "cafe",
+  code = "IT",
+): SavedPlace => ({
   id: name,
   name,
   category,
@@ -30,8 +30,7 @@ const place = (name: string, city: string | null, category = "cafe", code = "IT"
   quote: null,
   google_place_id: null,
   language: null,
-  translations: {},
-  names: {},
+  localized: {},
 });
 
 describe("groupByCity", () => {
@@ -54,10 +53,19 @@ describe("helpers", () => {
     expect(flag(null)).toBe("");
   });
 
-  it("orders categories by how often they appear", () => {
-    expect(categoriesOf([{ category: "bar" }, { category: "cafe" }, { category: "cafe" }])).toEqual(
-      ["cafe", "bar"],
-    );
+  it("puts cafés, restaurants, bars and markets first, the rest by size, other last", () => {
+    const of = (...categories: string[]) => categories.map((category) => ({ category }));
+    expect(categoriesOf(of("bar", "restaurant", "bar", "cafe"))).toEqual([
+      "cafe",
+      "restaurant",
+      "bar",
+    ]);
+    expect(categoriesOf(of("other", "other", "museum", "park", "park", "market"))).toEqual([
+      "market",
+      "park",
+      "museum",
+      "other",
+    ]);
   });
 });
 
@@ -71,7 +79,7 @@ describe("notes and categories", () => {
   });
 
   it("splits places by category, biggest first", async () => {
-    const { groupByCategory } = await import("./places");
+    const { groupByCategory } = await import("./grouping");
     const groups = groupByCategory([
       { category: "bar" },
       { category: "cafe" },

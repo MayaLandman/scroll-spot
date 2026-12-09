@@ -4,7 +4,7 @@ import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { useI18n } from "../../i18n/context";
-import { categoryEmoji } from "../../lib/categories";
+import { categoryEmoji, categoryLabel } from "../../lib/categories";
 
 const SHOWN = 5;
 
@@ -29,7 +29,7 @@ export function CategoryChips({
   const rest = categories.slice(SHOWN);
   const chips = selected && !top.includes(selected) ? [...top, selected] : top;
   const count = (c: string) => counts.filter((p) => p.category === c).length;
-  const name = (c: string) => t.categoriesPlural[c] ?? t.categories[c] ?? c;
+  const name = (c: string) => categoryLabel(t.categoriesPlural, c);
 
   useEffect(() => {
     if (!open) return;

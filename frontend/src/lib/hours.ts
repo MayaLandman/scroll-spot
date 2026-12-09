@@ -1,0 +1,73 @@
+import type { OpeningHours } from "../api/client";
+
+const DAY = 24 * 60;
+const WEEK = 7 * DAY;
+
+/** A day of the week, 0 for Sunday, as Google and JavaScript both count. */
+type Weekday = number;
+
+export interface DayHours {
+  day: Weekday;
+  /** "Monday" / "יום שני". */
+  label: string;
+  /** "12:00–15:00", one per opening; empty when closed. */
+  ranges: string[];
+  today: boolean;
+}
+
+const minutes = (clock: string) => {
+  const [h, m] = clock.split(":").map(Number);
+  return h * 60 + m;
+};
+
+/** Now at the place (its own offset when known, the visitor's clock otherwise). */
+function placeNow(hours: OpeningHours, now: Date): { day: Weekday; minute: number } {
+  if (hours.utc_offset_minutes == null) {
+    return { day: now.getDay(), minute: now.getHours() * 60 + now.getMinutes() };
+  }
+  const there = new Date(now.getTime() + hours.utc_offset_minutes * 60_000);
+  return { day: there.getUTCDay(), minute: there.getUTCHours() * 60 + there.getUTCMinutes() };
+}
+
+/** Open right now? Google says so itself; otherwise worked out from the week when the
+ * place's time zone is known. Null when it can't be told. */
+export function isOpen(hours: OpeningHours, now = new Date()): boolean | null {
+  if (hours.always_open) return true;
+  if (hours.open_now != null) return hours.open_now;
+  if (hours.utc_offset_minutes == null || hours.periods.length === 0) return null;
+  const { day, minute } = placeNow(hours, now);
+  const at = day * DAY + minute;
+  return hours.periods.some((p) => {
+    const start = p.day * DAY + minutes(p.opens);
+    let end = p.day * DAY + minutes(p.closes);
+    if (end <= start) end += DAY; // closes after midnight
+    return [at, at + WEEK].some((t) => t >= start && t < end);
+  });
+}
+
+/** The week in the reader's order (Sunday first in Hebrew, Monday first in English),
+ * today marked. Google's own lines are used when given, already in the right language. */
+export function weekOf(hours: OpeningHours, lang: string, now = new Date()): DayHours[] {
+  const today = placeNow(hours, now).day;
+  const order = lang === "he" ? [0, 1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 0];
+  const name = new Intl.DateTimeFormat(lang, { weekday: "long", timeZone: "UTC" });
+  // 2023-01-01 was a Sunday.
+  const label = (day: Weekday) => name.format(new Date(Date.UTC(2023, 0, 1 + day)));
+  return order.map((day) => {
+    if (hours.week?.length === 7) {
+      // Google's lines run Monday to Sunday: "Monday: 9:00 AM – 5:00 PM".
+      const line = hours.week[(day + 6) % 7];
+      const split = line.indexOf(": ");
+      return {
+        day,
+        label: split > 0 ? line.slice(0, split) : label(day),
+        ranges: [split > 0 ? line.slice(split + 2) : line],
+        today: day === today,
+      };
+    }
+    const ranges = hours.always_open
+      ? ["00:00–24:00"]
+      : hours.periods.filter((p) => p.day === day).map((p) => `${p.opens}–${p.closes}`);
+    return { day, label: label(day), ranges, today: day === today };
+  });
+}

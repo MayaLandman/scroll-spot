@@ -6,7 +6,7 @@ import {
   ExternalLink,
   MapPinned,
 } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import type { Job, ResolvedPlace } from "../../api/client";
 import { usePlaces, useSavePlaces, useUpdatePlace } from "../../api/hooks";
@@ -14,13 +14,17 @@ import { Button, LinkButton } from "../../components/Button";
 import { CopyNote } from "../../components/CopyNote";
 import { Group } from "../../components/Group";
 import { MapView } from "../../components/MapView";
+import { PlaceCard } from "../../components/place/PlaceCard";
 import { PlaceRow } from "../../components/PlaceRow";
 import { useGoogleEnabled } from "../../api/google";
 import { useI18n } from "../../i18n/context";
 import { clock } from "../../lib/links";
-import { cityName, placeNote, toNewPlace, type MapPoint } from "../../lib/places";
+import { resolvedCard, type MapPoint } from "../../lib/cards";
+import { cityName } from "../../lib/localize";
+import { placeNote, toNewPlace } from "../../lib/places";
 import { SaveToGoogleButton } from "../google/SaveToGoogle";
 import { GuidedAdd, type GuidedItem } from "../guided/GuidedAdd";
+import { categoryLabel } from "../../lib/categories";
 
 const key = (name: string, city?: string | null) => `${name}|${city ?? ""}`.toLowerCase();
 
@@ -55,21 +59,10 @@ export function ResultView({ job }: { job: Job }) {
         p.geo
           ? [
               {
+                ...resolvedCard(p, job.url, lang),
                 id: String(i),
-                label: String(i + 1),
-                name: p.name,
                 lat: p.geo.lat,
                 lon: p.geo.lon,
-                category: p.category,
-                city: cityName(p, lang),
-                why: p.why,
-                mapsUrl: p.maps_url,
-                // A pin at a nearby landmark carries the landmark's address: name the city.
-                address: p.geo.approximate ? null : p.geo.address,
-                // Only Google's own ids mean anything to Google Maps.
-                placeId: p.geo.provider === "google" ? p.geo.place_id : null,
-                byAddress: !!p.venue,
-                videos: [job.url],
                 flagged: p.needs_review && p.review_reason !== "approximate",
                 approximate: p.geo.approximate,
               },
@@ -78,16 +71,19 @@ export function ResultView({ job }: { job: Job }) {
       ),
     [places, job.url, lang],
   );
-  const focus = useCallback((id: string) => {
-    document.getElementById(`place-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, []);
+  const focus = (id: string | null) => {
+    if (id)
+      document
+        .getElementById(`place-${id}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
 
   const saveOne = (place: ResolvedPlace) =>
     save.mutateAsync([toNewPlace(place, job.url, job.options.language)]);
   const guidedItems: GuidedItem[] = places.map((p, i) => ({
     key: String(i),
     name: p.name,
-    place: [t.categories[p.category] ?? p.category, cityName(p, lang)].filter(Boolean).join(", "),
+    place: [categoryLabel(t.categories, p.category), cityName(p, lang)].filter(Boolean).join(", "),
     why: p.why,
     mapsUrl: p.maps_url,
     note: placeNote(p.why, job.url),
@@ -101,7 +97,12 @@ export function ResultView({ job }: { job: Job }) {
     // Desktop: the list and the map side by side, like an itinerary. Phone: map on top.
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start">
       <div className="lg:sticky lg:top-24 lg:order-2">
-        <MapView points={points} onSelect={focus} className="lg:h-[calc(100dvh-8rem)] sm:h-96" />
+        <MapView
+          points={points}
+          onActiveChange={focus}
+          renderCard={(point, close) => <PlaceCard place={point} onClose={close} />}
+          className="lg:h-[calc(100dvh-8rem)] sm:h-96"
+        />
       </div>
       <div className="space-y-6 lg:order-1">
         <header className="px-1">

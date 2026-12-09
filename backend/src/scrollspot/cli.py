@@ -248,7 +248,7 @@ def google_check(
 ) -> None:
     """Check that saving to Google Maps works with this server's GOOGLE_MAPS_API_KEY: looks
     the places up and prints the link that saves them as a list in Google Maps."""
-    from scrollspot.adapters.google_maps import MapsTools, NameQuery
+    from scrollspot.adapters.maps.maps_tools import MapsTools, NameQuery
     from scrollspot.core.config import get_settings
 
     key = get_settings().google_maps_api_key

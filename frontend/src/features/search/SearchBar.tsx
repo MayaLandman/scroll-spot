@@ -7,7 +7,8 @@ import { useId, useMemo, useState, type KeyboardEvent } from "react";
 import { useAnalyze, usePlaces } from "../../api/hooks";
 import { CategoryIcon } from "../../components/CategoryIcon";
 import { useI18n } from "../../i18n/context";
-import { flag, nameOf } from "../../lib/places";
+import { nameOf } from "../../lib/localize";
+import { flag } from "../../lib/places";
 import { suggest, type Suggestion } from "../../lib/search";
 
 type Option = Suggestion | { kind: "all"; q: string };

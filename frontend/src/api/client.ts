@@ -11,9 +11,15 @@ export type JobSummary = Schemas["JobSummary"];
 export type JobStatus = Schemas["JobStatus"];
 export type ResolvedPlace = Schemas["ResolvedPlace"];
 export type SavedPlace = Schemas["SavedPlace"];
-export type NewPlace = Schemas["NewPlace-Input"];
+export type NewPlace = Schemas["NewPlace"];
 /** A place a map search found, ready to save. */
-export type FoundPlace = Schemas["NewPlace-Output"];
+export type FoundPlace = Schemas["FoundPlace"];
+export type PlaceDetails = Schemas["PlaceDetails"];
+export type OpeningHours = Schemas["OpeningHours"];
+export type Localized = Schemas["Localized-Output"];
+/** A kind of place to explore around a trip. */
+export type Kind = paths["/api/places/nearby"]["get"]["parameters"]["query"]["kind"];
+export type Route = Schemas["Route"];
 export type ExtractionResult = Schemas["ExtractionResult"];
 
 export class ApiError extends Error {}

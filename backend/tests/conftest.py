@@ -45,8 +45,14 @@ def make_app(settings: Settings, tmp_path: Path):
         app_settings = settings.model_copy(update=overrides)
         url = database_url or f"sqlite:///{tmp_path / 'app.db'}"
         app = create_app(app_settings, database_url=url, pipelines=pipelines, verifier=verifier)
-        # No network in tests: trips don't look their destination up unless a test says so.
-        app.state.container.trip_service.geocoder = None
+        # No network in tests: nothing is looked up on a map unless a test says so.
+        container = app.state.container
+        container.trip_service.geocoder = None
+        container.trip_service.regions = None
+        container.google.regions = None
+        container.discovery.geocoder = None
+        container.discovery.tools = None
+        container.routes.router = None
         apps.append(app)
         return app
 

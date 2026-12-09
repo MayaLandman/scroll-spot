@@ -11,13 +11,15 @@ import time
 import unicodedata
 import uuid
 from datetime import date
+from typing import Literal
 
 from pydantic import Field, model_validator
 
 from scrollspot.domain.base import Schema
-from scrollspot.domain.library import SavedPlace
+from scrollspot.domain.library import SavedPlace, has_hebrew
 
 MAX_DAYS = 60
+TravelMode = Literal["walk", "drive"]
 
 
 def new_id() -> str:
@@ -37,14 +39,30 @@ class Destination(Schema):
     country_code: str | None = None
     lat: float | None = Field(default=None, description="Where to centre the map")
     lon: float | None = None
+    names: dict[str, str] = Field(
+        default_factory=dict, description="The destination's name by language code"
+    )
+
+    def name_in(self, language: str) -> str | None:
+        return self.names.get(language)
+
+    def with_known_names(self) -> Destination:
+        """The names it already has: the label in its own language, and the city's
+        English name when the destination came from the lists."""
+        names = dict(self.names)
+        names.setdefault("he" if has_hebrew(self.label) else "en", self.label)
+        if self.city and not has_hebrew(self.city):
+            names.setdefault("en", self.city)
+        return self.model_copy(update={"names": names})
 
     def includes(self, place: SavedPlace) -> bool:
+        cities = {_norm(c) for c in place.city_names()}
         if self.city:
-            return _norm(self.city) in {_norm(place.city), _norm(place.city_local)}
+            return _norm(self.city) in cities
         if self.country_code:
             return _norm(self.country_code) == _norm(place.country_code)
-        label = _norm(self.label)
-        return label in {_norm(place.city), _norm(place.city_local), _norm(place.country)}
+        names = {_norm(n) for n in (self.label, *self.names.values())}
+        return bool(names & (cities | {_norm(place.country)}))
 
 
 class Dates(Schema):
@@ -141,3 +159,11 @@ class Trip(Dates):
     def _check_day(self, day: int | None) -> None:
         if day is not None and not 0 <= day < self.day_count:
             raise ValueError(f"this trip has {self.day_count} days")
+
+
+class Route(Schema):
+    """The way through a day's stops, to draw on the map."""
+
+    mode: TravelMode
+    path: list[tuple[float, float]] = Field(description="[lat, lon] points along the way")
+    exact: bool = Field(description="False when routing failed and the path is straight lines")

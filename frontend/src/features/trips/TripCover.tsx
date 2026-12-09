@@ -1,57 +1,33 @@
 import { clsx } from "clsx";
 import type { ReactNode } from "react";
 
-/** Soft grounds for covers, each with the shade its contour lines are drawn in. */
-const TINTS = [
-  ["#e9ecdf", "#cdd5bd"],
-  ["#f4e6dc", "#e6cbb6"],
-  ["#e3ebf1", "#c6d5e1"],
-  ["#f3ecd4", "#e3d5a8"],
-  ["#ece3ef", "#d6c6dd"],
-];
+import type { TripDetail } from "../../api/trips";
+import { ART, horizon } from "./covers/art";
+import { artFor, horizonFor } from "./covers/choose";
 
-function tint(seed: string): string[] {
-  let hash = 0;
-  for (const char of seed) hash = (hash * 31 + char.charCodeAt(0)) | 0;
-  return TINTS[Math.abs(hash) % TINTS.length];
-}
-
-/** A trip's cover: contour lines, like the hills on a hiking map, in a tint that stays
- * the same for the same destination. No photo to load, nothing to license. */
+/** A trip's cover: one thing its destination is known for, drawn flat on a bold ground,
+ * like a travel book's cover (lemons for Italy, the Colosseum for Rome); the sun over
+ * hills for anywhere else. No text, no photo to load. */
 export function TripCover({
-  seed,
+  destination,
   className,
   children,
 }: {
-  seed: string;
+  destination: TripDetail["destination"];
   className?: string;
   children?: ReactNode;
 }) {
-  const [ground, line] = tint(seed);
-  const rings = (cx: number, cy: number, n: number, turn: number) =>
-    Array.from({ length: n }, (_, i) => (
-      <ellipse
-        key={`${cx}-${i}`}
-        cx={cx}
-        cy={cy}
-        rx={26 + i * 24}
-        ry={16 + i * 15}
-        transform={`rotate(${turn + i * 4} ${cx} ${cy})`}
-      />
-    ));
+  const name = artFor(destination);
+  const art = name ? ART[name] : horizon(...horizonFor(destination.label));
   return (
-    <div className={clsx("relative overflow-hidden", className)} style={{ background: ground }}>
+    <div className={clsx("relative overflow-hidden", className)} style={{ background: art.ground }}>
       <svg
         aria-hidden
-        viewBox="0 0 400 200"
-        preserveAspectRatio="xMidYMid slice"
+        viewBox="0 0 400 130"
+        preserveAspectRatio="xMidYMin slice"
         className="absolute inset-0 size-full"
-        fill="none"
-        stroke={line}
-        strokeWidth="2"
       >
-        {rings(310, 70, 7, -12)}
-        {rings(70, 190, 5, 18)}
+        {art.draw()}
       </svg>
       {children}
     </div>

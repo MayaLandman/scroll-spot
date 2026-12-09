@@ -1,17 +1,23 @@
-"""Saved places ("my lists")."""
+"""Saved places ("my lists"), and finding new ones to add."""
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 import httpx
 from fastapi import APIRouter, HTTPException, Query
 
-from scrollspot.api.deps import Geocoding, Owner, Places
+from scrollspot.api.deps import DiscoveryDep, Owner, Places
 from scrollspot.api.schemas import PlacePatch, SavePlaces
-from scrollspot.domain.library import NewPlace, SavedPlace
+from scrollspot.domain.discovery import FoundPlace, Kind, PlaceDetails
+from scrollspot.domain.library import SavedPlace
 
 router = APIRouter(prefix="/api/places", tags=["places"])
+
+Language = Annotated[Literal["he", "en"], Query(description="The app's language")]
+Lat = Annotated[float, Query(ge=-90, le=90)]
+Lon = Annotated[float, Query(ge=-180, le=180)]
+UNAVAILABLE = "map search is unavailable"
 
 
 @router.get("", summary="All saved places, newest first")
@@ -22,15 +28,55 @@ def list_places(places: Places, owner: Owner) -> list[SavedPlace]:
 @router.get("/search", summary="Find any place by name, the ones near a point first")
 def search_places(
     q: Annotated[str, Query(min_length=2, max_length=200)],
-    geocoder: Geocoding,
-    lat: float | None = None,
-    lon: float | None = None,
-) -> list[NewPlace]:
+    discovery: DiscoveryDep,
+    owner: Owner,
+    lang: Language = "en",
+    lat: Lat | None = None,
+    lon: Lon | None = None,
+) -> list[FoundPlace]:
     near = (lat, lon) if lat is not None and lon is not None else None
     try:
-        return geocoder.search(q, near)
+        return discovery.search(q, near, lang, owner)
     except httpx.HTTPError as e:
-        raise HTTPException(502, "map search is unavailable") from e
+        raise HTTPException(502, UNAVAILABLE) from e
+
+
+@router.get("/nearby", summary="The best places of a kind around a point")
+def nearby_places(
+    kind: Kind, lat: Lat, lon: Lon, discovery: DiscoveryDep, owner: Owner, lang: Language = "en"
+) -> list[FoundPlace]:
+    try:
+        return discovery.nearby(kind, (lat, lon), lang, owner)
+    except httpx.HTTPError as e:
+        raise HTTPException(502, UNAVAILABLE) from e
+
+
+@router.get("/details", summary="A found place's photo, rating, hours and phone")
+def place_details(
+    ref: Annotated[str, Query(pattern=r"^(google|osm):[\w/-]+$")],
+    discovery: DiscoveryDep,
+    lang: Language = "en",
+) -> PlaceDetails:
+    try:
+        details = discovery.details(ref, lang)
+    except httpx.HTTPError as e:
+        raise HTTPException(502, UNAVAILABLE) from e
+    if details is None:
+        raise HTTPException(404, "no details for this place")
+    return details
+
+
+@router.get("/{place_id}/details", summary="A saved place's photo, rating, hours and phone")
+def saved_place_details(
+    place_id: str, discovery: DiscoveryDep, owner: Owner, lang: Language = "en"
+) -> PlaceDetails:
+    try:
+        details = discovery.details_of(place_id, owner, lang)
+    except httpx.HTTPError as e:
+        raise HTTPException(502, UNAVAILABLE) from e
+    if details is None:
+        raise HTTPException(404, "no details for this place")
+    return details
 
 
 @router.post("", status_code=201, summary="Save places (the same name + city is merged)")

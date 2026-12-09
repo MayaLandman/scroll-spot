@@ -20,8 +20,18 @@ import {
 import { TripCover } from "./TripCover";
 
 /** The cover with the trip's name on a card over it, its dates, and a chip per day that
- * jumps to it. */
-export function TripHeader({ trip, google }: { trip: TripDetail; google?: ReactNode }) {
+ * jumps to it and shows it on the map. */
+export function TripHeader({
+  trip,
+  google,
+  focusedDay,
+  onDay,
+}: {
+  trip: TripDetail;
+  google?: ReactNode;
+  focusedDay?: number | null;
+  onDay?: (day: number) => void;
+}) {
   const { t, lang } = useI18n();
   const { patch } = useTripChanges(trip.id);
   const places = usePlaces().data;
@@ -39,7 +49,7 @@ export function TripHeader({ trip, google }: { trip: TripDetail; google?: ReactN
 
   return (
     <header className="space-y-0">
-      <TripCover seed={trip.destination.label} className="h-44 sm:h-52">
+      <TripCover destination={trip.destination} className="h-44 sm:h-52">
         <span className="sr-only">{destinationName(trip.destination, lang, places)}</span>
       </TripCover>
       <div className="relative mx-4 -mt-20 space-y-4 rounded-3xl bg-surface p-5 shadow-[var(--shadow-card)] ring-1 ring-hairline sm:mx-6 sm:p-6">
@@ -82,7 +92,9 @@ export function TripHeader({ trip, google }: { trip: TripDetail; google?: ReactN
               <a
                 key={i}
                 href={`#day-${i}`}
-                className="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-soft px-3 text-[14px] font-semibold hover:bg-fill"
+                onClick={() => onDay?.(i)}
+                aria-current={focusedDay === i || undefined}
+                className="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-soft px-3 text-[14px] font-semibold hover:bg-fill aria-[current]:bg-ink aria-[current]:text-canvas"
               >
                 <span className="size-2 rounded-full" style={{ background: dayColor(i) }} />
                 {shortDay(date, lang)}

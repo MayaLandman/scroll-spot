@@ -5,7 +5,7 @@ import { useTrips, type Trip } from "../../api/trips";
 import { useI18n } from "../../i18n/context";
 import { flag } from "../../lib/places";
 import { usePlaces } from "../../api/hooks";
-import { destinationName, formatRange, tripTitle } from "../../lib/trips";
+import { formatRange, tripTitle } from "../../lib/trips";
 import { TripCover } from "./TripCover";
 
 const newTrip =
@@ -61,13 +61,9 @@ function TripCard({ trip }: { trip: Trip }) {
   return (
     <Link to={`/trips/${trip.id}`} className="group block space-y-3 rounded-3xl outline-offset-4">
       <TripCover
-        seed={trip.destination.label}
-        className="flex h-40 items-end rounded-3xl p-5 transition-transform duration-300 group-hover:scale-[1.015]"
-      >
-        <span className="relative font-[family-name:var(--font-display)] text-[30px] font-semibold leading-none">
-          {destinationName(trip.destination, lang, places)}
-        </span>
-      </TripCover>
+        destination={trip.destination}
+        className="h-40 rounded-3xl transition-transform duration-300 group-hover:scale-[1.015]"
+      />
       <div className="px-1">
         <h2 className="flex items-center gap-2 text-[19px] font-semibold">
           {flag(trip.destination.country_code) && (

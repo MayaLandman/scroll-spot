@@ -5,9 +5,8 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 
-from scrollspot.adapters.geocoding import Geocoder
 from scrollspot.domain.library import SavedPlace
-from scrollspot.domain.ports import PlaceRepository, TripRepository
+from scrollspot.domain.ports import Geocoder, PlaceRepository, Regions, TripRepository
 from scrollspot.domain.trips import Dates, Destination, Layout, Trip
 
 log = logging.getLogger(__name__)
@@ -19,11 +18,16 @@ class TripNotFound(LookupError):
 
 class TripService:
     def __init__(
-        self, trips: TripRepository, places: PlaceRepository, geocoder: Geocoder | None = None
+        self,
+        trips: TripRepository,
+        places: PlaceRepository,
+        geocoder: Geocoder | None = None,
+        regions: Regions | None = None,
     ) -> None:
         self.trips = trips
         self.places = places
         self.geocoder = geocoder
+        self.regions = regions
         self._unlocatable: set[str] = set()
 
     def create(self, title: str | None, destination: Destination, dates: Dates, owner: str) -> Trip:
@@ -31,7 +35,8 @@ class TripService:
         and the map centred on the destination before any place is added."""
         saved = self.places.all(owner)
         shortlist = [p.id for p in reversed(saved) if destination.includes(p)]
-        trip = Trip(title=title, destination=self._located(destination), **dates.model_dump())
+        where = self._located(destination).with_known_names()
+        trip = Trip(title=title, destination=where, **dates.model_dump())
         return self.trips.save(trip.with_places(shortlist, day=None), owner)
 
     def get(self, trip_id: str, owner: str) -> Trip:
@@ -57,7 +62,17 @@ class TripService:
         if point is None:
             self._unlocatable.add(destination.label)
             return destination
-        return destination.model_copy(update={"lat": point[0], "lon": point[1]})
+        update: dict[str, object] = {"lat": point[0], "lon": point[1]}
+        if not destination.country_code and self.regions is not None:
+            # A destination typed by hand gets its country too (for its cover and flag).
+            try:
+                country = self.regions.country_at(*point)
+            except Exception as e:
+                log.warning("could not find the destination's country", extra={"error": str(e)})
+                country = None
+            if country:
+                update["country_code"] = country[0]
+        return destination.model_copy(update=update)
 
     def places_of(self, trip: Trip, owner: str) -> list[SavedPlace]:
         """The saved places a trip points at. A place removed from the lists since is

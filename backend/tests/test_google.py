@@ -9,12 +9,10 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from scrollspot.adapters.google_maps import (
+from scrollspot.adapters.maps.maps_tools import MapsTools, NameQuery, Resolution
+from scrollspot.adapters.maps.shared_lists import (
     GoogleListReader,
     ListUnavailable,
-    MapsTools,
-    NameQuery,
-    Resolution,
     list_id_of,
     parse_list_payload,
 )
@@ -212,6 +210,7 @@ def setup(make_app):
         },
         {
             "name": "Giolitti",
+            "category": "gelato",
             "city": "Rome",
             "country": "Italy",
             "country_code": "IT",
@@ -269,7 +268,7 @@ def test_linked_lists_mark_saved_places_and_stay_in_sync(setup) -> None:
     url = "https://maps.app.goo.gl/rome"
     google.reader.lists[url] = GoogleList(
         id="L1",
-        title="Rome eats",
+        title="Gelato in Rome",
         url=url,
         source="link",
         places=[
@@ -284,28 +283,53 @@ def test_linked_lists_mark_saved_places_and_stay_in_sync(setup) -> None:
         ],
     )
     state = client.post("/api/google/lists", json={"url": url}).json()
-    assert state["marked"] == 1
-    assert state["lists"][0]["list"]["title"] == "Rome eats"
-    assert (state["lists"][0]["matched"], state["lists"][0]["missing"]) == (1, 1)
+    # Roscioli is marked; Bonci, only in Google, is saved to My lists at once.
+    assert (state["marked"], state["added"]) == (1, 1)
+    assert state["lists"][0]["list"]["title"] == "Gelato in Rome"
+    assert (state["lists"][0]["matched"], state["lists"][0]["missing"]) == (2, 0)
     by_name = {p["name"]: p for p in client.get("/api/places").json()}
     assert by_name["Roscioli"]["in_google"] and not by_name["Giolitti"]["in_google"]
+    bonci = by_name["Pizzarium Bonci"]
+    # Named like the saved places nearby ("Rome", not the address's "Roma"), in the
+    # right country, its category from its name, and marked as in Google Maps.
+    assert (bonci["city"], bonci["country_code"], bonci["category"], bonci["in_google"]) == (
+        "Rome",
+        "IT",
+        "pizzeria",
+        True,
+    )
+    # Giolitti is gelato, near the list's places, and not in it: offered for the list.
+    assert state["lists"][0]["suggested"] == [by_name["Giolitti"]["id"]]
 
     # Added in Google Maps later: the next sync marks it, no box to tick.
     google.reader.lists[url].places.append(GooglePlace(name="Giolitti", lat=41.9008, lon=12.4765))
     assert client.post("/api/google/sync").json()["marked"] == 0  # read moments ago
     assert client.post("/api/google/sync?force=true").json()["marked"] == 1
 
-    # Places only in Google come in, already marked, in the right country.
+    # A place added in Google with a note comes in with the note as why it was saved.
+    google.reader.lists[url].places.append(
+        GooglePlace(name="Supplizio", lat=41.8968, lon=12.4697, note="The best supplì")
+    )
+    state = client.post("/api/google/sync?force=true").json()
+    assert state["added"] == 1
+    supplizio = next(p for p in client.get("/api/places").json() if p["name"] == "Supplizio")
+    assert (supplizio["why"], supplizio["language"], supplizio["city"]) == (
+        "The best supplì",
+        "en",
+        "Rome",
+    )
+
+    # Removed from My lists, an imported place stays removed on the next sync, and
+    # comes back only when asked for.
+    client.delete(f"/api/places/{supplizio['id']}")
+    assert client.post("/api/google/sync?force=true").json()["added"] == 0
     state = client.post("/api/google/lists/L1/import").json()
     assert state["lists"][0]["missing"] == 0
-    bonci = next(p for p in client.get("/api/places").json() if p["name"] == "Pizzarium Bonci")
-    # Named like the saved places nearby ("Rome", not the address's "Roma").
-    assert (bonci["city"], bonci["country_code"], bonci["in_google"]) == ("Rome", "IT", True)
 
     # A list that can't be read is named, and its last copy is kept.
     del google.reader.lists[url]
     state = client.post("/api/google/sync?force=true").json()
-    assert state["errors"] == ["Rome eats"] and state["lists"][0]["list"]["count"] == 3
+    assert state["errors"] == ["Gelato in Rome"] and state["lists"][0]["list"]["count"] == 4
     assert (
         client.post("/api/google/lists", json={"url": "https://example.com/x"}).status_code == 422
     )
@@ -335,7 +359,7 @@ def test_sponsored_posts_are_recognised() -> None:
 
 
 def test_osm_stands_in_when_google_refuses_the_key() -> None:
-    from scrollspot.adapters.geocoding import FallbackGeocoder
+    from scrollspot.adapters.maps.geocoder import FallbackGeocoder
     from scrollspot.domain.models import GeoMatch, Place
 
     class Refusing:
@@ -367,3 +391,31 @@ def test_osm_stands_in_when_google_refuses_the_key() -> None:
     assert geocoder.locate(place).provider == "nominatim"
     assert geocoder.locate_address("x") == (1.0, 2.0)
     assert Refusing.calls == 1 and geocoder.max_parallel == 1  # asked once, then off
+
+
+def test_lists_in_another_shape_keep_their_places_notes_and_icon() -> None:
+    import json
+
+    entry = _raw("Supplizio", "Via dei Banchi Vecchi 143", 41.8968, 12.4697, "G-S")
+    with_note = [*entry, "The best supplì in town"]
+    # The places one level deeper than usual, and the list's emoji beside its title.
+    payload = [[None, None, None, None, "Street food", "🍕", None, None, None, [[with_note]]]]
+    lst = parse_list_payload(")]}'\n" + json.dumps(payload), "L2", "u")
+    assert (lst.title, lst.icon) == ("Street food", "🍕")
+    [place] = lst.places
+    assert (place.name, place.note, place.place_id) == (
+        "Supplizio",
+        "The best supplì in town",
+        "G-S",
+    )
+
+
+def test_a_second_branch_of_a_chain_is_its_own_place(setup) -> None:
+    client, _, _ = setup
+    branches = [
+        {"name": "Zara", "city": "Tel Aviv", "lat": 32.077, "lon": 34.774, "maps_url": "m"},
+        {"name": "Zara", "city": "Tel Aviv", "lat": 32.110, "lon": 34.795, "maps_url": "m"},
+        {"name": "Zara", "city": "Tel Aviv", "lat": 32.0771, "lon": 34.7741, "maps_url": "m"},
+    ]
+    saved = client.post("/api/places", json={"places": branches}).json()
+    assert saved[0]["id"] != saved[1]["id"] and saved[2]["id"] == saved[0]["id"]

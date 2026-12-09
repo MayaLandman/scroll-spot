@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 
 import { api, unwrap } from "./client";
 import { keys, useHealth } from "./hooks";
@@ -31,7 +32,8 @@ function useGoogleChange<T>(run: (vars: T) => Promise<GoogleState>) {
     mutationFn: run,
     onSuccess: (state) => {
       client.setQueryData(google, state);
-      if (state.marked > 0) void client.invalidateQueries({ queryKey: keys.places });
+      if (state.marked > 0 || state.added > 0)
+        void client.invalidateQueries({ queryKey: keys.places });
     },
   });
 }
@@ -45,6 +47,27 @@ export const useSyncGoogle = () =>
   useGoogleChange(async (force: boolean) =>
     unwrap(await api.POST("/api/google/sync", { params: { query: { force } } })),
   );
+
+const LIVE_MINUTES = 5;
+
+/** Linked lists kept in step while the app is open: read when it opens, every few
+ * minutes while it is on screen, and when the user comes back to it. The server reads a
+ * list again only when its last read is older than that. */
+export function useLiveGoogleSync(linked: boolean) {
+  const { mutate, data, isPending } = useSyncGoogle();
+  useEffect(() => {
+    if (!linked) return;
+    const run = () => document.visibilityState === "visible" && mutate(false);
+    run();
+    const every = setInterval(run, LIVE_MINUTES * 60_000);
+    document.addEventListener("visibilitychange", run);
+    return () => {
+      clearInterval(every);
+      document.removeEventListener("visibilitychange", run);
+    };
+  }, [linked, mutate]);
+  return { last: data, syncing: isPending, refresh: () => mutate(true) };
+}
 
 export const useUnlinkGoogleList = () =>
   useGoogleChange(async (id: string) =>

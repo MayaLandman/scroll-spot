@@ -23,17 +23,22 @@ from scrollspot.adapters.db import (
     make_engine,
     migrate,
 )
-from scrollspot.adapters.geocoding import Geocoder, make_geocoder
-from scrollspot.adapters.google_maps import GoogleListReader, MapsTools
+from scrollspot.adapters.maps.geocoder import make_geocoder
+from scrollspot.adapters.maps.maps_tools import MapsTools
+from scrollspot.adapters.maps.nominatim import NominatimGeocoder
+from scrollspot.adapters.maps.routes import OsrmRouter
+from scrollspot.adapters.maps.shared_lists import GoogleListReader
 from scrollspot.adapters.queue import RedisQueue, ThreadQueue
 from scrollspot.core.config import LEGACY_DATA_DIR, Settings, get_settings
 from scrollspot.domain.library import NewPlace, SavedPlace
-from scrollspot.domain.ports import IdentityVerifier, JobQueue
+from scrollspot.domain.ports import Geocoder, IdentityVerifier, JobQueue
 from scrollspot.services.accounts import AccountService
 from scrollspot.services.backends import make_translator
+from scrollspot.services.discovery import Discovery
 from scrollspot.services.google import GoogleService
 from scrollspot.services.jobs import JobService, PipelineFactory
 from scrollspot.services.pipeline import Pipeline
+from scrollspot.services.routes import Routes
 from scrollspot.services.translations import Translations
 from scrollspot.services.trips import TripService
 
@@ -54,6 +59,8 @@ class Container:
     google_lists: SqlGoogleListRepository
     google: GoogleService
     geocoder: Geocoder
+    discovery: Discovery
+    routes: Routes
     translations: Translations
     accounts: AccountService | None = None
     queue: JobQueue | None = field(default=None)
@@ -92,22 +99,25 @@ def build_container(
     trips = SqlTripRepository(engine)
     google_lists = SqlGoogleListRepository(engine)
     tools = MapsTools(settings.google_maps_api_key) if settings.google_maps_api_key else None
-    google = GoogleService(places, google_lists, tools, GoogleListReader())
     geocoder = make_geocoder(settings)
+    translator = make_translator(settings)
+    nominatim = NominatimGeocoder(settings)
     container = Container(
-        settings,
-        engine,
-        jobs,
-        places,
-        cache,
-        service,
-        users,
-        trips,
-        TripService(trips, places, geocoder),
-        google_lists,
-        google,
-        geocoder,
-        Translations(places, jobs, make_translator(settings)),
+        settings=settings,
+        engine=engine,
+        jobs=jobs,
+        places=places,
+        cache=cache,
+        job_service=service,
+        users=users,
+        trips=trips,
+        trip_service=TripService(trips, places, geocoder, regions=nominatim),
+        google_lists=google_lists,
+        google=GoogleService(places, google_lists, tools, GoogleListReader(), regions=nominatim),
+        geocoder=geocoder,
+        discovery=Discovery(geocoder, places, tools, translator),
+        routes=Routes(OsrmRouter(settings)),
+        translations=Translations(places, jobs, trips, translator),
     )
     if verifier is None and settings.google_client_id:
         from scrollspot.adapters.identity import GoogleIdentityVerifier

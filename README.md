@@ -240,7 +240,7 @@ All settings are environment variables, which can also go in `backend/.env`:
 | `SCROLLSPOT_BACKEND` | `auto` | `api`, `claude-code`, `ollama` or `auto` |
 | `SCROLLSPOT_OLLAMA_MODEL` | `gemma3:4b` | Any Ollama vision model |
 | `SCROLLSPOT_OLLAMA_URL` | `http://localhost:11434` | Ollama server |
-| `GOOGLE_MAPS_API_KEY` | none | Recommended. With the **Maps Tools API** enabled (free), places are saved to Google Maps as a list in one tap and every place gets Google's id. With **Places API (New)** enabled too, Google also finds small venues (paid beyond the free tier). Without it: OpenStreetMap, and places are added to Google Maps one by one. Check it with `uv run scrollspot google-check` |
+| `GOOGLE_MAPS_API_KEY` | none | Recommended. With the **Maps Tools API** enabled (free), places are saved to Google Maps as a list in one tap and every place gets Google's id. With **Places API (New)** enabled too, Google also finds small venues, ranks trip ideas by popularity, and fills each place's card (photo, rating, opening hours, phone, booking); paid beyond the free monthly use. Without it: OpenStreetMap, and places are added to Google Maps one by one. Check it with `uv run scrollspot google-check` |
 | `SCROLLSPOT_MODEL` | `claude-sonnet-5-5` | LLM used for extraction |
 | `SCROLLSPOT_OUTPUT_LANGUAGE` | `en` | Language of the "why" text |
 | `SCROLLSPOT_WHISPER_MODEL` | `small` | `tiny` … `large-v3`: trades speed for accuracy |
@@ -275,8 +275,8 @@ backend/                     Python service (uv)
 │   │   ├── scraper/         yt-dlp: video, carousel images, caption, comments
 │   │   ├── media/           ffmpeg, frame selection, Whisper, OCR
 │   │   ├── llm/             Claude API, Claude Code, Ollama
-│   │   ├── geocoding.py     Google Places / Nominatim
-│   │   ├── db/              SQLAlchemy tables, repositories, Alembic migrations
+│   │   ├── maps/            Google Places, Nominatim, Maps Tools, shared lists, routes
+│   │   ├── db/              SQLAlchemy tables, a repository per aggregate, migrations
 │   │   └── queue.py         thread pool or Redis (RQ)
 │   ├── api/                 FastAPI app factory, routers, schemas, dependencies
 │   ├── core/                settings, logging, metrics
@@ -287,10 +287,10 @@ backend/                     Python service (uv)
 frontend/                    React + TypeScript (Vite)
 ├── src/
 │   ├── api/                 client generated from the OpenAPI schema, React Query hooks
-│   ├── features/            analyze, lists, guided add, share target
-│   ├── components/          map, sheet, grouped list, place row
-│   ├── i18n/                Hebrew and English
-│   └── lib/                 link parsing, grouping
+│   ├── features/            analyze, lists, trips, Google lists, guided add, share target
+│   ├── components/          map, place card, sheet, grouped list, place row
+│   ├── i18n/                one file per language; a lint rule keeps text out of components
+│   └── lib/                 localisation, grouping, Maps links, hours, trips
 docs/                        architecture, decision records, screenshots
 Dockerfile                   web build + Python image, one image for API and workers
 docker-compose.yml           API, workers, Postgres, Redis
@@ -311,6 +311,8 @@ The tests don't need network access or API keys: yt-dlp, Claude and the geocoder
 - **Respect the platforms' terms.** This tool is meant for personal use on public posts you're allowed to view. Rate-limit large batches, and don't redistribute downloaded media.
 - Instagram often requires a logged-in session. Use cookies from your own browser, and never share them.
 - Google Maps lists have no API: places go out through Google's Resolution API (a link that saves them as a list), and lists come back by their share links, read the way the list page reads them. Google's official Data Portability API could read saved lists after a Google sign-in, but serves users in the European Economic Area and needs an app review.
+- Writing to a Google Maps list (or a place's label) has no API either: places reach a list through Google's save link, where the user picks the list.
+- Routes between a day's stops come from the OpenStreetMap community's OSRM servers (`SCROLLSPOT_ROUTING_URL`), meant for light use; heavy use needs a server of your own.
 - Geocoding by name can pick the wrong branch of a chain. Verification flags the obvious cases; when it matters, check the `address` and `match_score` fields.
 
 ## Roadmap

@@ -443,13 +443,31 @@
             }
           },
           {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "he",
+                "en"
+              ],
+              "type": "string",
+              "description": "The app's language",
+              "default": "en",
+              "title": "Lang"
+            },
+            "description": "The app's language"
+          },
+          {
             "name": "lat",
             "in": "query",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "type": "number"
+                  "type": "number",
+                  "maximum": 90,
+                  "minimum": -90
                 },
                 {
                   "type": "null"
@@ -465,7 +483,9 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "number"
+                  "type": "number",
+                  "maximum": 180,
+                  "minimum": -180
                 },
                 {
                   "type": "null"
@@ -483,9 +503,216 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/NewPlace-Output"
+                    "$ref": "#/components/schemas/FoundPlace"
                   },
                   "title": "Response Search Places Api Places Search Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/places/nearby": {
+      "get": {
+        "tags": [
+          "places"
+        ],
+        "summary": "The best places of a kind around a point",
+        "operationId": "nearby_places_api_places_nearby_get",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "sights",
+                "restaurants",
+                "cafes",
+                "bars"
+              ],
+              "type": "string",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 90,
+              "minimum": -90,
+              "title": "Lat"
+            }
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 180,
+              "minimum": -180,
+              "title": "Lon"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "he",
+                "en"
+              ],
+              "type": "string",
+              "description": "The app's language",
+              "default": "en",
+              "title": "Lang"
+            },
+            "description": "The app's language"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FoundPlace"
+                  },
+                  "title": "Response Nearby Places Api Places Nearby Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/places/details": {
+      "get": {
+        "tags": [
+          "places"
+        ],
+        "summary": "A found place's photo, rating, hours and phone",
+        "operationId": "place_details_api_places_details_get",
+        "parameters": [
+          {
+            "name": "ref",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(google|osm):[\\w/-]+$",
+              "title": "Ref"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "he",
+                "en"
+              ],
+              "type": "string",
+              "description": "The app's language",
+              "default": "en",
+              "title": "Lang"
+            },
+            "description": "The app's language"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/places/{place_id}/details": {
+      "get": {
+        "tags": [
+          "places"
+        ],
+        "summary": "A saved place's photo, rating, hours and phone",
+        "operationId": "saved_place_details_api_places__place_id__details_get",
+        "parameters": [
+          {
+            "name": "place_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Place Id"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "he",
+                "en"
+              ],
+              "type": "string",
+              "description": "The app's language",
+              "default": "en",
+              "title": "Lang"
+            },
+            "description": "The app's language"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceDetails"
                 }
               }
             }
@@ -984,6 +1211,47 @@
         }
       }
     },
+    "/api/routes": {
+      "post": {
+        "tags": [
+          "trips"
+        ],
+        "summary": "The way through points in order, along the streets when possible",
+        "operationId": "route_api_routes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RouteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Route"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/google": {
       "get": {
         "tags": [
@@ -1426,6 +1694,14 @@
               }
             ],
             "title": "Lon"
+          },
+          "names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Names",
+            "description": "The destination's name by language code"
           }
         },
         "type": "object",
@@ -1487,6 +1763,14 @@
               }
             ],
             "title": "Lon"
+          },
+          "names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Names",
+            "description": "The destination's name by language code"
           }
         },
         "type": "object",
@@ -1495,7 +1779,8 @@
           "city",
           "country_code",
           "lat",
-          "lon"
+          "lon",
+          "names"
         ],
         "title": "Destination",
         "description": "Where the trip goes. City and country code come from a saved place when the\ndestination was picked from the user's lists; they decide which places join."
@@ -1584,6 +1869,269 @@
           "complete"
         ],
         "title": "ExtractionResult"
+      },
+      "FoundPlace": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "restaurant",
+              "pizzeria",
+              "street_food",
+              "cafe",
+              "bakery",
+              "dessert",
+              "gelato",
+              "bar",
+              "market",
+              "shop",
+              "hotel",
+              "attraction",
+              "museum",
+              "viewpoint",
+              "park",
+              "beach",
+              "other"
+            ],
+            "title": "Category",
+            "default": "other"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "country_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country Code"
+          },
+          "city_local": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City Local"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why",
+            "default": ""
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote",
+            "description": "The words in the video that name it"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language",
+            "description": "Language `why` is written in"
+          },
+          "localized": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Localized-Output"
+            },
+            "type": "object",
+            "title": "Localized",
+            "description": "Name, why, city and address in other languages, by language code (כיכר הבימה: Habima Square)"
+          },
+          "maps_url": {
+            "type": "string",
+            "title": "Maps Url"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "google_place_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Place Id",
+            "description": "Google's id for the place, once Google has resolved it"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source",
+            "description": "Link of the video it came from"
+          },
+          "ref": {
+            "type": "string",
+            "title": "Ref",
+            "description": "Where its details come from: 'google:<id>' or 'osm:node/<id>'"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          },
+          "rating_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating Count"
+          },
+          "price_level": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 4.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Level"
+          },
+          "open_now": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Now"
+          },
+          "saved_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saved Id",
+            "description": "The user's saved place it is"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "category",
+          "city",
+          "country",
+          "country_code",
+          "city_local",
+          "address",
+          "why",
+          "quote",
+          "language",
+          "localized",
+          "maps_url",
+          "lat",
+          "lon",
+          "google_place_id",
+          "source",
+          "ref",
+          "rating",
+          "rating_count",
+          "price_level",
+          "open_now",
+          "saved_id"
+        ],
+        "title": "FoundPlace"
       },
       "Frame": {
         "properties": {
@@ -1731,6 +2279,17 @@
           "synced_at": {
             "type": "number",
             "title": "Synced At"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icon"
           }
         },
         "type": "object",
@@ -1740,7 +2299,8 @@
           "url",
           "source",
           "count",
-          "synced_at"
+          "synced_at",
+          "icon"
         ],
         "title": "GoogleListSummary"
       },
@@ -1777,6 +2337,12 @@
             "description": "Places just marked as in Google Maps",
             "default": 0
           },
+          "added": {
+            "type": "integer",
+            "title": "Added",
+            "description": "Places just saved to My lists from lists",
+            "default": 0
+          },
           "errors": {
             "items": {
               "type": "string"
@@ -1791,6 +2357,7 @@
           "enabled",
           "lists",
           "marked",
+          "added",
           "errors"
         ],
         "title": "GoogleState"
@@ -2207,16 +2774,191 @@
             "type": "integer",
             "title": "Missing",
             "description": "Places in this list that are not saved here yet"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/ListEntry"
+            },
+            "type": "array",
+            "title": "Entries"
+          },
+          "suggested": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Suggested",
+            "description": "Saved places that would fit this list (same area, same kind of place) but aren't in it, to offer adding them in Google Maps"
           }
         },
         "type": "object",
         "required": [
           "list",
           "matched",
-          "missing"
+          "missing",
+          "entries",
+          "suggested"
         ],
         "title": "LinkedList",
         "description": "A linked list, and how it lines up with the saved places."
+      },
+      "ListEntry": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "saved_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saved Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "address",
+          "note",
+          "saved_id"
+        ],
+        "title": "ListEntry",
+        "description": "A place in a linked list, and the saved place it is, if any."
+      },
+      "Localized-Input": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          }
+        },
+        "type": "object",
+        "title": "Localized",
+        "description": "A place's words in one language, for the ones saved in another."
+      },
+      "Localized-Output": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "why",
+          "city",
+          "address"
+        ],
+        "title": "Localized",
+        "description": "A place's words in one language, for the ones saved in another."
       },
       "MapsListLink": {
         "properties": {
@@ -2282,7 +3024,7 @@
         ],
         "title": "Me"
       },
-      "NewPlace-Input": {
+      "NewPlace": {
         "properties": {
           "name": {
             "type": "string",
@@ -2290,6 +3032,25 @@
           },
           "category": {
             "type": "string",
+            "enum": [
+              "restaurant",
+              "pizzeria",
+              "street_food",
+              "cafe",
+              "bakery",
+              "dessert",
+              "gelato",
+              "bar",
+              "market",
+              "shop",
+              "hotel",
+              "attraction",
+              "museum",
+              "viewpoint",
+              "park",
+              "beach",
+              "other"
+            ],
             "title": "Category",
             "default": "other"
           },
@@ -2377,21 +3138,13 @@
             "title": "Language",
             "description": "Language `why` is written in"
           },
-          "translations": {
+          "localized": {
             "additionalProperties": {
-              "type": "string"
+              "$ref": "#/components/schemas/Localized-Input"
             },
             "type": "object",
-            "title": "Translations",
-            "description": "`why` in other languages, by language code"
-          },
-          "names": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "type": "object",
-            "title": "Names",
-            "description": "The name in another script, by language code (כיכר הבימה: Habima Square)"
+            "title": "Localized",
+            "description": "Name, why, city and address in other languages, by language code (כיכר הבימה: Habima Square)"
           },
           "maps_url": {
             "type": "string",
@@ -2451,190 +3204,6 @@
         ],
         "title": "NewPlace"
       },
-      "NewPlace-Output": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "category": {
-            "type": "string",
-            "title": "Category",
-            "default": "other"
-          },
-          "city": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "City"
-          },
-          "country": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Country"
-          },
-          "country_code": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Country Code"
-          },
-          "city_local": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "City Local"
-          },
-          "address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Address"
-          },
-          "why": {
-            "type": "string",
-            "title": "Why",
-            "default": ""
-          },
-          "quote": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Quote",
-            "description": "The words in the video that name it"
-          },
-          "language": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Language",
-            "description": "Language `why` is written in"
-          },
-          "translations": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "type": "object",
-            "title": "Translations",
-            "description": "`why` in other languages, by language code"
-          },
-          "names": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "type": "object",
-            "title": "Names",
-            "description": "The name in another script, by language code (כיכר הבימה: Habima Square)"
-          },
-          "maps_url": {
-            "type": "string",
-            "title": "Maps Url"
-          },
-          "lat": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Lat"
-          },
-          "lon": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Lon"
-          },
-          "google_place_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Google Place Id",
-            "description": "Google's id for the place, once Google has resolved it"
-          },
-          "source": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Source",
-            "description": "Link of the video it came from"
-          }
-        },
-        "type": "object",
-        "required": [
-          "name",
-          "category",
-          "city",
-          "country",
-          "country_code",
-          "city_local",
-          "address",
-          "why",
-          "quote",
-          "language",
-          "translations",
-          "names",
-          "maps_url",
-          "lat",
-          "lon",
-          "google_place_id",
-          "source"
-        ],
-        "title": "NewPlace"
-      },
       "NewTrip": {
         "properties": {
           "start_date": {
@@ -2684,6 +3253,354 @@
         ],
         "title": "NewTrip"
       },
+      "OpeningHours": {
+        "properties": {
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/Period"
+            },
+            "type": "array",
+            "title": "Periods"
+          },
+          "always_open": {
+            "type": "boolean",
+            "title": "Always Open",
+            "default": false
+          },
+          "week": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week",
+            "description": "Google's own lines for the week, Monday first, localised"
+          },
+          "open_now": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Now"
+          },
+          "utc_offset_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utc Offset Minutes",
+            "description": "The place's offset from UTC, to tell if it is open now"
+          }
+        },
+        "type": "object",
+        "required": [
+          "periods",
+          "always_open",
+          "week",
+          "open_now",
+          "utc_offset_minutes"
+        ],
+        "title": "OpeningHours"
+      },
+      "Period": {
+        "properties": {
+          "day": {
+            "type": "integer",
+            "maximum": 6.0,
+            "minimum": 0.0,
+            "title": "Day",
+            "description": "Day it opens: 0 is Sunday, as Google counts"
+          },
+          "opens": {
+            "type": "string",
+            "title": "Opens",
+            "description": "24-hour local time, '09:00'"
+          },
+          "closes": {
+            "type": "string",
+            "title": "Closes",
+            "description": "Local time; earlier than `opens` means after midnight"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "opens",
+          "closes"
+        ],
+        "title": "Period"
+      },
+      "Photo": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "credit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credit",
+            "description": "Who took it, to show beside it"
+          },
+          "credit_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credit Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "credit",
+          "credit_url"
+        ],
+        "title": "Photo"
+      },
+      "PlaceDetails": {
+        "properties": {
+          "ref": {
+            "type": "string",
+            "title": "Ref"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "google",
+              "osm"
+            ],
+            "title": "Source"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category",
+            "default": "other"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind",
+            "description": "What it is, in words ('Wine bar')"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          },
+          "rating_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating Count"
+          },
+          "price_level": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 4.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Level"
+          },
+          "price_range": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceRange"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Per person, when known"
+          },
+          "hours": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpeningHours"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone",
+            "description": "International, for calling"
+          },
+          "phone_display": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone Display",
+            "description": "As written locally"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          },
+          "reservable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reservable"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Photo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "maps_url": {
+            "type": "string",
+            "title": "Maps Url"
+          },
+          "google_place_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Place Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ref",
+          "source",
+          "name",
+          "category",
+          "kind",
+          "address",
+          "lat",
+          "lon",
+          "rating",
+          "rating_count",
+          "price_level",
+          "price_range",
+          "hours",
+          "phone",
+          "phone_display",
+          "website",
+          "reservable",
+          "summary",
+          "photo",
+          "maps_url",
+          "google_place_id"
+        ],
+        "title": "PlaceDetails"
+      },
       "PlacePatch": {
         "properties": {
           "in_google": {
@@ -2700,7 +3617,26 @@
           "category": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "restaurant",
+                  "pizzeria",
+                  "street_food",
+                  "cafe",
+                  "bakery",
+                  "dessert",
+                  "gelato",
+                  "bar",
+                  "market",
+                  "shop",
+                  "hotel",
+                  "attraction",
+                  "museum",
+                  "viewpoint",
+                  "park",
+                  "beach",
+                  "other"
+                ]
               },
               {
                 "type": "null"
@@ -2844,6 +3780,43 @@
         "title": "Post",
         "description": "Everything scraped from the post itself, before any media analysis."
       },
+      "PriceRange": {
+        "properties": {
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "low",
+          "high"
+        ],
+        "title": "PriceRange"
+      },
       "Removed": {
         "properties": {
           "removed": {
@@ -2865,8 +3838,28 @@
           },
           "category": {
             "type": "string",
+            "enum": [
+              "restaurant",
+              "pizzeria",
+              "street_food",
+              "cafe",
+              "bakery",
+              "dessert",
+              "gelato",
+              "bar",
+              "market",
+              "shop",
+              "hotel",
+              "attraction",
+              "museum",
+              "viewpoint",
+              "park",
+              "beach",
+              "other"
+            ],
             "title": "Category",
-            "description": "e.g. restaurant, cafe, bar, bakery, gelato, attraction, shop"
+            "description": "What kind of place it is",
+            "default": "other"
           },
           "city": {
             "anyOf": [
@@ -3072,11 +4065,91 @@
         ],
         "title": "ResolvedPlace"
       },
+      "Route": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "walk",
+              "drive"
+            ],
+            "title": "Mode"
+          },
+          "path": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Path",
+            "description": "[lat, lon] points along the way"
+          },
+          "exact": {
+            "type": "boolean",
+            "title": "Exact",
+            "description": "False when routing failed and the path is straight lines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "path",
+          "exact"
+        ],
+        "title": "Route",
+        "description": "The way through a day's stops, to draw on the map."
+      },
+      "RouteRequest": {
+        "properties": {
+          "points": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "maxItems": 25,
+            "minItems": 2,
+            "title": "Points"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "walk",
+              "drive"
+            ],
+            "title": "Mode",
+            "default": "walk"
+          }
+        },
+        "type": "object",
+        "required": [
+          "points"
+        ],
+        "title": "RouteRequest"
+      },
       "SavePlaces": {
         "properties": {
           "places": {
             "items": {
-              "$ref": "#/components/schemas/NewPlace-Input"
+              "$ref": "#/components/schemas/NewPlace"
             },
             "type": "array",
             "title": "Places"
@@ -3140,6 +4213,25 @@
           },
           "category": {
             "type": "string",
+            "enum": [
+              "restaurant",
+              "pizzeria",
+              "street_food",
+              "cafe",
+              "bakery",
+              "dessert",
+              "gelato",
+              "bar",
+              "market",
+              "shop",
+              "hotel",
+              "attraction",
+              "museum",
+              "viewpoint",
+              "park",
+              "beach",
+              "other"
+            ],
             "title": "Category",
             "default": "other"
           },
@@ -3227,21 +4319,13 @@
             "title": "Language",
             "description": "Language `why` is written in"
           },
-          "translations": {
+          "localized": {
             "additionalProperties": {
-              "type": "string"
+              "$ref": "#/components/schemas/Localized-Output"
             },
             "type": "object",
-            "title": "Translations",
-            "description": "`why` in other languages, by language code"
-          },
-          "names": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "type": "object",
-            "title": "Names",
-            "description": "The name in another script, by language code (כיכר הבימה: Habima Square)"
+            "title": "Localized",
+            "description": "Name, why, city and address in other languages, by language code (כיכר הבימה: Habima Square)"
           },
           "maps_url": {
             "type": "string",
@@ -3314,8 +4398,7 @@
           "why",
           "quote",
           "language",
-          "translations",
-          "names",
+          "localized",
           "maps_url",
           "lat",
           "lon",
@@ -3482,12 +4565,17 @@
           "jobs": {
             "type": "integer",
             "title": "Jobs"
+          },
+          "trips": {
+            "type": "integer",
+            "title": "Trips"
           }
         },
         "type": "object",
         "required": [
           "places",
-          "jobs"
+          "jobs",
+          "trips"
         ],
         "title": "Translated"
       },

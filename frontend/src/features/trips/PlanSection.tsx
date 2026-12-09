@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { CategoryBadge } from "../../components/CategoryIcon";
 import { Fold } from "../../components/Fold";
 import { useI18n } from "../../i18n/context";
-import { cityName, nameOf, whyOf } from "../../lib/places";
+import { cityName, nameOf, whyOf } from "../../lib/localize";
 import {
   dayColor,
   legBetween,
@@ -18,6 +18,7 @@ import {
   type PlannedStop,
   type SectionKey,
 } from "../../lib/trips";
+import { categoryLabel } from "../../lib/categories";
 
 export interface SectionChoice {
   key: SectionKey;
@@ -31,6 +32,7 @@ export function PlanSection({
   title,
   stops,
   empty,
+  emptyHint,
   choices,
   extra,
   onAdd,
@@ -42,6 +44,8 @@ export function PlanSection({
   title: ReactNode;
   stops: PlannedStop[];
   empty: string;
+  /** Under the empty message: that places can be dragged in too. */
+  emptyHint?: string;
   choices: SectionChoice[];
   /** More actions beside "Add a place", e.g. saving the day in Google Maps. */
   extra?: ReactNode;
@@ -66,8 +70,17 @@ export function PlanSection({
             )}
           >
             {stops.length === 0 && (
-              <li className="rounded-3xl border-2 border-dashed border-hairline px-5 py-5 text-center text-[15px] text-secondary">
-                {empty}
+              <li className="flex flex-col items-center gap-3 rounded-3xl border-2 border-dashed border-hairline px-5 py-5 text-center">
+                <p className="text-[15px] text-secondary">{empty}</p>
+                <button
+                  type="button"
+                  onClick={onAdd}
+                  className="flex h-10 items-center gap-2 rounded-full bg-accent px-4 text-[15px] font-semibold text-accent-ink"
+                >
+                  <Plus className="size-4" aria-hidden />
+                  {t.trips.addPlace}
+                </button>
+                {emptyHint && <p className="text-[13px] text-tertiary">{emptyHint}</p>}
               </li>
             )}
             {stops.map((planned, i) => (
@@ -86,17 +99,19 @@ export function PlanSection({
             ))}
           </ol>
         </SortableContext>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={onAdd}
-            className="flex h-10 items-center gap-2 rounded-full px-4 text-[15px] font-semibold text-accent hover:bg-accent-soft"
-          >
-            <Plus className="size-4" aria-hidden />
-            {t.trips.addPlace}
-          </button>
-          {extra}
-        </div>
+        {stops.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={onAdd}
+              className="flex h-10 items-center gap-2 rounded-full px-4 text-[15px] font-semibold text-accent hover:bg-accent-soft"
+            >
+              <Plus className="size-4" aria-hidden />
+              {t.trips.addPlace}
+            </button>
+            {extra}
+          </div>
+        )}
       </Fold>
     </section>
   );
@@ -171,7 +186,7 @@ function StopRow({
         >
           <span className="block truncate text-[17px] font-semibold">{nameOf(place, lang)}</span>
           <span className="block text-[14px] text-secondary">
-            {[t.categories[place.category] ?? place.category, city].filter(Boolean).join(" · ")}
+            {[categoryLabel(t.categories, place.category), city].filter(Boolean).join(" · ")}
           </span>
           {place.why && (
             <span className="line-clamp-2 block text-[15px] leading-snug">

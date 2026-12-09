@@ -1,0 +1,144 @@
+"""Finding places to add: by name, or the best of a kind around a trip, and the details
+of one before it is added (photo, rating, hours, phone), like its card in Google Maps.
+
+Results carry Google's exact place id whenever Google can tell (Maps Tools is free), so
+"Open in Google Maps" opens that one place, and are matched against the user's saved
+places, so a card can show the video a place came from.
+"""
+
+from __future__ import annotations
+
+import logging
+
+import httpx
+
+from scrollspot.adapters.llm.base import LLMReplyError
+from scrollspot.adapters.llm.translate import Translator
+from scrollspot.adapters.maps.maps_tools import MapsTools, NameQuery
+from scrollspot.adapters.maps.matching import place_url
+from scrollspot.domain.discovery import FoundPlace, Kind, PlaceDetails, google_ref
+from scrollspot.domain.geo import metres
+from scrollspot.domain.google import similar_names
+from scrollspot.domain.library import SavedPlace, has_hebrew
+from scrollspot.domain.ports import Geocoder, PlaceRepository
+
+log = logging.getLogger(__name__)
+
+SAME_PLACE_METRES = 250
+
+
+def _is(saved: SavedPlace, found: FoundPlace) -> bool:
+    """Whether a found place is one the user saved: Google's id, or a similar name
+    within a short walk."""
+    if saved.google_place_id and saved.google_place_id == found.google_place_id:
+        return True
+    if saved.lat is None or saved.lon is None or found.lat is None or found.lon is None:
+        return False
+    if metres((saved.lat, saved.lon), (found.lat, found.lon)) > SAME_PLACE_METRES:
+        return False
+    names = [saved.name, *(t.name for t in saved.localized.values() if t.name)]
+    return any(similar_names(n, found.name) for n in names)
+
+
+class Discovery:
+    def __init__(
+        self,
+        geocoder: Geocoder | None,
+        places: PlaceRepository,
+        tools: MapsTools | None = None,
+        translator: Translator | None = None,
+    ) -> None:
+        self.geocoder = geocoder
+        self.places = places
+        self.tools = tools
+        self.translator = translator
+
+    def search(
+        self, query: str, near: tuple[float, float] | None, language: str, owner: str
+    ) -> list[FoundPlace]:
+        if self.geocoder is None:
+            return []
+        found = self.geocoder.search(query, near, language)
+        if not found and has_hebrew(query):
+            # OpenStreetMap matches names exactly; "הותיקן" finds nothing where
+            # "Vatican" does.
+            english = self._in_english(query)
+            if english:
+                found = self.geocoder.search(english, near, language)
+        return self._finish(found, owner)
+
+    def nearby(
+        self, kind: Kind, near: tuple[float, float], language: str, owner: str
+    ) -> list[FoundPlace]:
+        if self.geocoder is None:
+            return []
+        return self._finish(self.geocoder.nearby(kind, near, language), owner)
+
+    def details(self, ref: str, language: str) -> PlaceDetails | None:
+        return self.geocoder.details(ref, language) if self.geocoder else None
+
+    def details_of(self, place_id: str, owner: str, language: str) -> PlaceDetails | None:
+        """A saved place's details: by Google's id when known, otherwise from the map's
+        best match for its name at its pin (and Google's id is kept for next time)."""
+        saved = self.places.get(place_id, owner)
+        if saved is None or self.geocoder is None:
+            return None
+        if saved.google_place_id:
+            return self.geocoder.details(google_ref(saved.google_place_id), language)
+        if saved.lat is None or saved.lon is None:
+            return None
+        match = next(
+            (
+                f
+                for f in self.geocoder.search(saved.name, (saved.lat, saved.lon), language, 5)
+                if _is(saved, f)
+            ),
+            None,
+        )
+        if match is None:
+            return None
+        if match.google_place_id:
+            self.places.update(saved.id, owner, google_place_id=match.google_place_id)
+        return self.geocoder.details(match.ref, language)
+
+    def _in_english(self, query: str) -> str | None:
+        if self.translator is None:
+            return None
+        try:
+            return self.translator.translate([query], "en", names=True)[0]
+        except (LLMReplyError, OSError, ValueError) as e:
+            log.warning("query translation failed", extra={"error": str(e)})
+            return None
+
+    def _finish(self, found: list[FoundPlace], owner: str) -> list[FoundPlace]:
+        found = self._with_google_ids(found)
+        saved = self.places.all(owner)
+        return [
+            f.model_copy(update={"saved_id": next((s.id for s in saved if _is(s, f)), None)})
+            for f in found
+        ]
+
+    def _with_google_ids(self, found: list[FoundPlace]) -> list[FoundPlace]:
+        """Google's id for places OpenStreetMap found, so their links open exactly them."""
+        missing = [i for i, f in enumerate(found) if not f.google_place_id]
+        if not missing or self.tools is None:
+            return found
+        batch = missing[: MapsTools.BATCH]
+        queries = [
+            NameQuery(", ".join(x for x in (found[i].name, found[i].address) if x)) for i in batch
+        ]
+        try:
+            resolution = self.tools.resolve(queries, found[batch[0]].country_code)
+        except httpx.HTTPError as e:
+            log.warning("google ids unavailable", extra={"error": str(e)})
+            return found
+        found = list(found)
+        for i, google_id in zip(batch, resolution.place_ids, strict=True):
+            if google_id:
+                found[i] = found[i].model_copy(
+                    update={
+                        "google_place_id": google_id,
+                        "maps_url": place_url(google_id, found[i].name),
+                    }
+                )
+        return found

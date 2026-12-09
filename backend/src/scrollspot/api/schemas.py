@@ -5,6 +5,7 @@ from __future__ import annotations
 from pydantic import Field, HttpUrl
 
 from scrollspot.domain.base import Schema
+from scrollspot.domain.categories import Category
 from scrollspot.domain.jobs import JobOptions
 from scrollspot.domain.library import NewPlace, SavedPlace
 from scrollspot.domain.trips import Dates, Destination, Trip
@@ -26,7 +27,7 @@ class SavePlaces(Schema):
 
 class PlacePatch(Schema):
     in_google: bool | None = None
-    category: str | None = None
+    category: Category | None = None
 
 
 class Health(Schema):

@@ -28,7 +28,8 @@ If you changed an API route or a response model, run `make api-types` and commit
 - Business rules that need no I/O go in `backend/src/scrollspot/domain`. They must not import from the other layers.
 - New outside dependencies (a geocoder, a storage engine, an LLM provider) are adapters behind a port in `domain/ports.py`, wired up in `bootstrap.py`.
 - Schema changes need an Alembic migration: `cd backend && uv run alembic revision --autogenerate -m "..."`, then review it.
-- Interface text goes in `frontend/src/i18n/strings.ts`, in both languages.
+- Interface text goes in `frontend/src/i18n/he.ts` and `en.ts`; TypeScript fails the build when a key is missing in one, and the lint rule `scrollspot/no-literal-text` fails on text written straight into a component. Saved data (names, cities, addresses, why) is read through `lib/localize.ts`, which uses the translations the server keeps.
+- Categories are one list, `backend/src/scrollspot/domain/categories.py`. Adding one there adds it to the API types, and TypeScript then asks for its name, plural, emoji and colour.
 
 ## Guidelines
 

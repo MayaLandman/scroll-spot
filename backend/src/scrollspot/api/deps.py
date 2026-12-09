@@ -7,11 +7,12 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 from scrollspot.adapters.db import SqlJobRepository, SqlPlaceRepository, SqlResultCache
-from scrollspot.adapters.geocoding import Geocoder
 from scrollspot.bootstrap import Container
 from scrollspot.domain.users import LOCAL_OWNER, new_guest_id
+from scrollspot.services.discovery import Discovery
 from scrollspot.services.google import GoogleService
 from scrollspot.services.jobs import JobService
+from scrollspot.services.routes import Routes
 from scrollspot.services.translations import Translations
 from scrollspot.services.trips import TripService
 
@@ -64,8 +65,12 @@ def _google(c: ContainerDep) -> GoogleService:
     return c.google
 
 
-def _geocoder(c: ContainerDep) -> Geocoder:
-    return c.geocoder
+def _discovery(c: ContainerDep) -> Discovery:
+    return c.discovery
+
+
+def _routes(c: ContainerDep) -> Routes:
+    return c.routes
 
 
 def _translations(c: ContainerDep) -> Translations:
@@ -78,5 +83,6 @@ Cache = Annotated[SqlResultCache, Depends(_cache)]
 Service = Annotated[JobService, Depends(_service)]
 Trips = Annotated[TripService, Depends(_trips)]
 Google = Annotated[GoogleService, Depends(_google)]
-Geocoding = Annotated[Geocoder, Depends(_geocoder)]
+DiscoveryDep = Annotated[Discovery, Depends(_discovery)]
+RoutesDep = Annotated[Routes, Depends(_routes)]
 TranslationsDep = Annotated[Translations, Depends(_translations)]

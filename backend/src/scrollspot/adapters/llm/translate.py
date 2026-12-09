@@ -1,5 +1,6 @@
-"""Translating short texts (why a place is recommended) with the fast model, so places
-saved in one language read in the other when the app's language changes."""
+"""Translating short texts with the fast model (why a place is recommended, its name,
+city and address), so what was saved in one language reads in the other when the app's
+language changes."""
 
 from __future__ import annotations
 
@@ -20,9 +21,10 @@ class Translator(Protocol):
 def build_prompt(texts: list[str], language: str, names: bool = False) -> str:
     target = LANGUAGES.get(language, language)
     task = (
-        f"Each text is the name of a place. Give the name it goes by in {target}: the "
-        "official one if it has one (כיכר הבימה: Habima Square), otherwise a "
-        "transliteration. Words that are part of a business's name stay as they are."
+        f"Each text names a place, a city or an address. Give it as it goes by in "
+        f"{target}: the official name if it has one (כיכר הבימה: Habima Square; רומא: "
+        "Rome; זרחין 13, רעננה: 13 Zarhin St, Ra'anana), otherwise a transliteration. "
+        "Words that are part of a business's name stay as they are."
         if names
         else f"Translate each text into {target}, naturally, as a friend would say it. "
         "Keep names of places, dishes and people as they are."

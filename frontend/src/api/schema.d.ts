@@ -193,6 +193,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/places/nearby": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The best places of a kind around a point */
+        get: operations["nearby_places_api_places_nearby_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A found place's photo, rating, hours and phone */
+        get: operations["place_details_api_places_details_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/{place_id}/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A saved place's photo, rating, hours and phone */
+        get: operations["saved_place_details_api_places__place_id__details_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/places/{place_id}": {
         parameters: {
             query?: never;
@@ -310,6 +361,23 @@ export interface paths {
         /** Reorder stops and move them between days */
         put: operations["arrange_api_trips__trip_id__layout_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The way through points in order, along the streets when possible */
+        post: operations["route_api_routes_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -515,6 +583,13 @@ export interface components {
             lat?: number | null;
             /** Lon */
             lon?: number | null;
+            /**
+             * Names
+             * @description The destination's name by language code
+             */
+            names?: {
+                [key: string]: string;
+            };
         };
         /**
          * Destination
@@ -535,6 +610,13 @@ export interface components {
             lat: number | null;
             /** Lon */
             lon: number | null;
+            /**
+             * Names
+             * @description The destination's name by language code
+             */
+            names: {
+                [key: string]: string;
+            };
         };
         /** ExtractionResult */
         ExtractionResult: {
@@ -565,6 +647,83 @@ export interface components {
              * @default true
              */
             complete: boolean;
+        };
+        /** FoundPlace */
+        FoundPlace: {
+            /** Name */
+            name: string;
+            /**
+             * Category
+             * @default other
+             * @enum {string}
+             */
+            category: "restaurant" | "pizzeria" | "street_food" | "cafe" | "bakery" | "dessert" | "gelato" | "bar" | "market" | "shop" | "hotel" | "attraction" | "museum" | "viewpoint" | "park" | "beach" | "other";
+            /** City */
+            city: string | null;
+            /** Country */
+            country: string | null;
+            /** Country Code */
+            country_code: string | null;
+            /** City Local */
+            city_local: string | null;
+            /** Address */
+            address: string | null;
+            /**
+             * Why
+             * @default
+             */
+            why: string;
+            /**
+             * Quote
+             * @description The words in the video that name it
+             */
+            quote: string | null;
+            /**
+             * Language
+             * @description Language `why` is written in
+             */
+            language: string | null;
+            /**
+             * Localized
+             * @description Name, why, city and address in other languages, by language code (כיכר הבימה: Habima Square)
+             */
+            localized: {
+                [key: string]: components["schemas"]["Localized-Output"];
+            };
+            /** Maps Url */
+            maps_url: string;
+            /** Lat */
+            lat: number | null;
+            /** Lon */
+            lon: number | null;
+            /**
+             * Google Place Id
+             * @description Google's id for the place, once Google has resolved it
+             */
+            google_place_id: string | null;
+            /**
+             * Source
+             * @description Link of the video it came from
+             */
+            source: string | null;
+            /**
+             * Ref
+             * @description Where its details come from: 'google:<id>' or 'osm:node/<id>'
+             */
+            ref: string;
+            /** Rating */
+            rating: number | null;
+            /** Rating Count */
+            rating_count: number | null;
+            /** Price Level */
+            price_level: number | null;
+            /** Open Now */
+            open_now: boolean | null;
+            /**
+             * Saved Id
+             * @description The user's saved place it is
+             */
+            saved_id: string | null;
         };
         /** Frame */
         Frame: {
@@ -626,6 +785,8 @@ export interface components {
             count: number;
             /** Synced At */
             synced_at: number;
+            /** Icon */
+            icon: string | null;
         };
         /** GoogleSignIn */
         GoogleSignIn: {
@@ -647,6 +808,12 @@ export interface components {
              * @default 0
              */
             marked: number;
+            /**
+             * Added
+             * @description Places just saved to My lists from lists
+             * @default 0
+             */
+            added: number;
             /**
              * Errors
              * @description Lists that could not be read
@@ -896,6 +1063,55 @@ export interface components {
              * @description Places in this list that are not saved here yet
              */
             missing: number;
+            /** Entries */
+            entries: components["schemas"]["ListEntry"][];
+            /**
+             * Suggested
+             * @description Saved places that would fit this list (same area, same kind of place) but aren't in it, to offer adding them in Google Maps
+             */
+            suggested: string[];
+        };
+        /**
+         * ListEntry
+         * @description A place in a linked list, and the saved place it is, if any.
+         */
+        ListEntry: {
+            /** Name */
+            name: string;
+            /** Address */
+            address: string | null;
+            /** Note */
+            note: string | null;
+            /** Saved Id */
+            saved_id: string | null;
+        };
+        /**
+         * Localized
+         * @description A place's words in one language, for the ones saved in another.
+         */
+        "Localized-Input": {
+            /** Name */
+            name?: string | null;
+            /** Why */
+            why?: string | null;
+            /** City */
+            city?: string | null;
+            /** Address */
+            address?: string | null;
+        };
+        /**
+         * Localized
+         * @description A place's words in one language, for the ones saved in another.
+         */
+        "Localized-Output": {
+            /** Name */
+            name: string | null;
+            /** Why */
+            why: string | null;
+            /** City */
+            city: string | null;
+            /** Address */
+            address: string | null;
         };
         /** MapsListLink */
         MapsListLink: {
@@ -921,14 +1137,15 @@ export interface components {
             guest: boolean;
         };
         /** NewPlace */
-        "NewPlace-Input": {
+        NewPlace: {
             /** Name */
             name: string;
             /**
              * Category
              * @default other
+             * @enum {string}
              */
-            category?: string;
+            category?: "restaurant" | "pizzeria" | "street_food" | "cafe" | "bakery" | "dessert" | "gelato" | "bar" | "market" | "shop" | "hotel" | "attraction" | "museum" | "viewpoint" | "park" | "beach" | "other";
             /** City */
             city?: string | null;
             /** Country */
@@ -955,18 +1172,11 @@ export interface components {
              */
             language?: string | null;
             /**
-             * Translations
-             * @description `why` in other languages, by language code
+             * Localized
+             * @description Name, why, city and address in other languages, by language code (כיכר הבימה: Habima Square)
              */
-            translations?: {
-                [key: string]: string;
-            };
-            /**
-             * Names
-             * @description The name in another script, by language code (כיכר הבימה: Habima Square)
-             */
-            names?: {
-                [key: string]: string;
+            localized?: {
+                [key: string]: components["schemas"]["Localized-Input"];
             };
             /** Maps Url */
             maps_url: string;
@@ -985,71 +1195,6 @@ export interface components {
              */
             source?: string | null;
         };
-        /** NewPlace */
-        "NewPlace-Output": {
-            /** Name */
-            name: string;
-            /**
-             * Category
-             * @default other
-             */
-            category: string;
-            /** City */
-            city: string | null;
-            /** Country */
-            country: string | null;
-            /** Country Code */
-            country_code: string | null;
-            /** City Local */
-            city_local: string | null;
-            /** Address */
-            address: string | null;
-            /**
-             * Why
-             * @default
-             */
-            why: string;
-            /**
-             * Quote
-             * @description The words in the video that name it
-             */
-            quote: string | null;
-            /**
-             * Language
-             * @description Language `why` is written in
-             */
-            language: string | null;
-            /**
-             * Translations
-             * @description `why` in other languages, by language code
-             */
-            translations: {
-                [key: string]: string;
-            };
-            /**
-             * Names
-             * @description The name in another script, by language code (כיכר הבימה: Habima Square)
-             */
-            names: {
-                [key: string]: string;
-            };
-            /** Maps Url */
-            maps_url: string;
-            /** Lat */
-            lat: number | null;
-            /** Lon */
-            lon: number | null;
-            /**
-             * Google Place Id
-             * @description Google's id for the place, once Google has resolved it
-             */
-            google_place_id: string | null;
-            /**
-             * Source
-             * @description Link of the video it came from
-             */
-            source: string | null;
-        };
         /** NewTrip */
         NewTrip: {
             /** Start Date */
@@ -1063,12 +1208,122 @@ export interface components {
             title?: string | null;
             destination: components["schemas"]["Destination-Input"];
         };
+        /** OpeningHours */
+        OpeningHours: {
+            /** Periods */
+            periods: components["schemas"]["Period"][];
+            /**
+             * Always Open
+             * @default false
+             */
+            always_open: boolean;
+            /**
+             * Week
+             * @description Google's own lines for the week, Monday first, localised
+             */
+            week: string[] | null;
+            /** Open Now */
+            open_now: boolean | null;
+            /**
+             * Utc Offset Minutes
+             * @description The place's offset from UTC, to tell if it is open now
+             */
+            utc_offset_minutes: number | null;
+        };
+        /** Period */
+        Period: {
+            /**
+             * Day
+             * @description Day it opens: 0 is Sunday, as Google counts
+             */
+            day: number;
+            /**
+             * Opens
+             * @description 24-hour local time, '09:00'
+             */
+            opens: string;
+            /**
+             * Closes
+             * @description Local time; earlier than `opens` means after midnight
+             */
+            closes: string;
+        };
+        /** Photo */
+        Photo: {
+            /** Url */
+            url: string;
+            /**
+             * Credit
+             * @description Who took it, to show beside it
+             */
+            credit: string | null;
+            /** Credit Url */
+            credit_url: string | null;
+        };
+        /** PlaceDetails */
+        PlaceDetails: {
+            /** Ref */
+            ref: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "google" | "osm";
+            /** Name */
+            name: string;
+            /**
+             * Category
+             * @default other
+             */
+            category: string;
+            /**
+             * Kind
+             * @description What it is, in words ('Wine bar')
+             */
+            kind: string | null;
+            /** Address */
+            address: string | null;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Rating */
+            rating: number | null;
+            /** Rating Count */
+            rating_count: number | null;
+            /** Price Level */
+            price_level: number | null;
+            /** @description Per person, when known */
+            price_range: components["schemas"]["PriceRange"] | null;
+            hours: components["schemas"]["OpeningHours"] | null;
+            /**
+             * Phone
+             * @description International, for calling
+             */
+            phone: string | null;
+            /**
+             * Phone Display
+             * @description As written locally
+             */
+            phone_display: string | null;
+            /** Website */
+            website: string | null;
+            /** Reservable */
+            reservable: boolean | null;
+            /** Summary */
+            summary: string | null;
+            photo: components["schemas"]["Photo"] | null;
+            /** Maps Url */
+            maps_url: string;
+            /** Google Place Id */
+            google_place_id: string | null;
+        };
         /** PlacePatch */
         PlacePatch: {
             /** In Google */
             in_google?: boolean | null;
             /** Category */
-            category?: string | null;
+            category?: ("restaurant" | "pizzeria" | "street_food" | "cafe" | "bakery" | "dessert" | "gelato" | "bar" | "market" | "shop" | "hotel" | "attraction" | "museum" | "viewpoint" | "park" | "beach" | "other") | null;
         };
         /**
          * Platform
@@ -1112,6 +1367,15 @@ export interface components {
              */
             readonly sponsored: boolean;
         };
+        /** PriceRange */
+        PriceRange: {
+            /** Currency */
+            currency: string;
+            /** Low */
+            low: number | null;
+            /** High */
+            high: number | null;
+        };
         /** Removed */
         Removed: {
             /** Removed */
@@ -1123,9 +1387,11 @@ export interface components {
             name: string;
             /**
              * Category
-             * @description e.g. restaurant, cafe, bar, bakery, gelato, attraction, shop
+             * @description What kind of place it is
+             * @default other
+             * @enum {string}
              */
-            category: string;
+            category: "restaurant" | "pizzeria" | "street_food" | "cafe" | "bakery" | "dessert" | "gelato" | "bar" | "market" | "shop" | "hotel" | "attraction" | "museum" | "viewpoint" | "park" | "beach" | "other";
             /** City */
             city: string | null;
             /** Country */
@@ -1197,10 +1463,48 @@ export interface components {
              */
             readonly maps_url: string;
         };
+        /**
+         * Route
+         * @description The way through a day's stops, to draw on the map.
+         */
+        Route: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "walk" | "drive";
+            /**
+             * Path
+             * @description [lat, lon] points along the way
+             */
+            path: [
+                number,
+                number
+            ][];
+            /**
+             * Exact
+             * @description False when routing failed and the path is straight lines
+             */
+            exact: boolean;
+        };
+        /** RouteRequest */
+        RouteRequest: {
+            /** Points */
+            points: [
+                number,
+                number
+            ][];
+            /**
+             * Mode
+             * @default walk
+             * @enum {string}
+             */
+            mode?: "walk" | "drive";
+        };
         /** SavePlaces */
         SavePlaces: {
             /** Places */
-            places: components["schemas"]["NewPlace-Input"][];
+            places: components["schemas"]["NewPlace"][];
         };
         /** SaveRequest */
         SaveRequest: {
@@ -1227,8 +1531,9 @@ export interface components {
             /**
              * Category
              * @default other
+             * @enum {string}
              */
-            category: string;
+            category: "restaurant" | "pizzeria" | "street_food" | "cafe" | "bakery" | "dessert" | "gelato" | "bar" | "market" | "shop" | "hotel" | "attraction" | "museum" | "viewpoint" | "park" | "beach" | "other";
             /** City */
             city: string | null;
             /** Country */
@@ -1255,18 +1560,11 @@ export interface components {
              */
             language: string | null;
             /**
-             * Translations
-             * @description `why` in other languages, by language code
+             * Localized
+             * @description Name, why, city and address in other languages, by language code (כיכר הבימה: Habima Square)
              */
-            translations: {
-                [key: string]: string;
-            };
-            /**
-             * Names
-             * @description The name in another script, by language code (כיכר הבימה: Habima Square)
-             */
-            names: {
-                [key: string]: string;
+            localized: {
+                [key: string]: components["schemas"]["Localized-Output"];
             };
             /** Maps Url */
             maps_url: string;
@@ -1349,6 +1647,8 @@ export interface components {
             places: number;
             /** Jobs */
             jobs: number;
+            /** Trips */
+            trips: number;
         };
         /** Trip */
         Trip: {
@@ -1781,6 +2081,8 @@ export interface operations {
         parameters: {
             query: {
                 q: string;
+                /** @description The app's language */
+                lang?: "he" | "en";
                 lat?: number | null;
                 lon?: number | null;
             };
@@ -1796,7 +2098,109 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["NewPlace-Output"][];
+                    "application/json": components["schemas"]["FoundPlace"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    nearby_places_api_places_nearby_get: {
+        parameters: {
+            query: {
+                kind: "sights" | "restaurants" | "cafes" | "bars";
+                lat: number;
+                lon: number;
+                /** @description The app's language */
+                lang?: "he" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundPlace"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    place_details_api_places_details_get: {
+        parameters: {
+            query: {
+                ref: string;
+                /** @description The app's language */
+                lang?: "he" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saved_place_details_api_places__place_id__details_get: {
+        parameters: {
+            query?: {
+                /** @description The app's language */
+                lang?: "he" | "en";
+            };
+            header?: never;
+            path: {
+                place_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceDetails"];
                 };
             };
             /** @description Validation Error */
@@ -2146,6 +2550,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TripDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    route_api_routes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RouteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Route"];
                 };
             };
             /** @description Validation Error */

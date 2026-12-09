@@ -1,10 +1,16 @@
+import type { SavedPlace } from "../api/client";
+
+/** A kind of place: the server's one list (domain/categories.py), through the API types. */
+export type Category = SavedPlace["category"];
+
 /** One colour per kind of place, used for badges, section icons and map pins. */
-export const CATEGORY_COLORS: Record<string, string> = {
+export const CATEGORY_COLORS: Record<Category, string> = {
   restaurant: "#f2762e",
   cafe: "#a0663f",
   bar: "#8e5ce6",
   bakery: "#d9961a",
-  pastry: "#d9961a",
+  dessert: "#e07b9a",
+  street_food: "#e0a43a",
   gelato: "#ec5f9c",
   pizzeria: "#e5533d",
   attraction: "#2f7cf6",
@@ -18,17 +24,26 @@ export const CATEGORY_COLORS: Record<string, string> = {
   other: "#8a89a0",
 };
 
+/** A category as the app knows it: any other text is "other". */
+export const known = (category: string): Category =>
+  category in CATEGORY_COLORS ? (category as Category) : "other";
+
+/** A category's name from a set of names (singular or plural), for any text. */
+export const categoryLabel = (names: Record<Category, string>, category: string): string =>
+  names[known(category)];
+
 export function categoryColor(category: string): string {
-  return CATEGORY_COLORS[category] ?? CATEGORY_COLORS.other;
+  return CATEGORY_COLORS[known(category)];
 }
 
 /** One emoji per kind of place: the same ones people pick for their Google Maps lists. */
-export const CATEGORY_EMOJI: Record<string, string> = {
+export const CATEGORY_EMOJI: Record<Category, string> = {
   restaurant: "🍽️",
   cafe: "☕",
   bar: "🍸",
   bakery: "🥐",
-  pastry: "🍰",
+  dessert: "🍰",
+  street_food: "🌮",
   gelato: "🍦",
   pizzeria: "🍕",
   attraction: "📸",
@@ -43,5 +58,5 @@ export const CATEGORY_EMOJI: Record<string, string> = {
 };
 
 export function categoryEmoji(category: string): string {
-  return CATEGORY_EMOJI[category] ?? CATEGORY_EMOJI.other;
+  return CATEGORY_EMOJI[known(category)];
 }

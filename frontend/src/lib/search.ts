@@ -1,7 +1,8 @@
 import type { SavedPlace } from "../api/client";
 import { strings } from "../i18n/strings";
 import { extractLinks } from "./links";
-import { cityName, countryName } from "./places";
+import { cityName, countryName } from "./localize";
+import { categoryLabel } from "./categories";
 
 export type Suggestion =
   | { kind: "link"; urls: string[] }
@@ -87,7 +88,9 @@ export function categoryNamed(text: string, categories: string[]): string | null
   return (
     categories.find((c) =>
       Object.values(strings).some(
-        (s) => norm(s.categories[c]) === q || norm(s.categoriesPlural[c]) === q,
+        (s) =>
+          norm(categoryLabel(s.categories, c)) === q ||
+          norm(categoryLabel(s.categoriesPlural, c)) === q,
       ),
     ) ?? null
   );

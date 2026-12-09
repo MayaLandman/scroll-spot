@@ -42,10 +42,7 @@ export function Shell() {
     <div className={clsx("min-h-dvh", wide ? "pb-16 sm:pb-0" : "pb-24 sm:pb-12")}>
       <header className="sticky top-0 z-30 border-b border-hairline bg-surface/90 backdrop-blur-xl">
         {/* One fixed layout in both languages, so switching language doesn't move the bar. */}
-        <div
-          dir="rtl"
-          className={clsx("mx-auto flex h-16 items-center gap-5 px-5", !wide && "max-w-6xl")}
-        >
+        <div dir="rtl" className="mx-auto flex h-16 max-w-6xl items-center gap-5 px-5">
           {/* The mark stands to the right of the name, at the bar's edge, in both languages. */}
           <NavLink to="/" onClick={toTop} className="flex shrink-0 items-center gap-2">
             <Logo className="size-8" />

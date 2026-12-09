@@ -9,11 +9,12 @@ from __future__ import annotations
 
 from typing import Protocol
 
+from scrollspot.domain.discovery import FoundPlace, Kind, PlaceDetails
 from scrollspot.domain.google import GoogleList
 from scrollspot.domain.jobs import Job, JobStatus, JobSummary
 from scrollspot.domain.library import NewPlace, SavedPlace
-from scrollspot.domain.models import ExtractionResult, Finding, LLMUsage, Place
-from scrollspot.domain.trips import Trip
+from scrollspot.domain.models import ExtractionResult, Finding, GeoMatch, LLMUsage, Place
+from scrollspot.domain.trips import TravelMode, Trip
 from scrollspot.domain.users import Identity, User
 
 
@@ -90,3 +91,35 @@ class IdentityVerifier(Protocol):
     """Checks a sign-in token from the browser and says who it belongs to."""
 
     def verify(self, token: str) -> Identity: ...
+
+
+class Geocoder(Protocol):
+    """A map service: pins places from videos, and finds new ones."""
+
+    def locate(self, place: Place) -> GeoMatch | None: ...
+    def locate_address(self, address: str) -> tuple[float, float] | None: ...
+    def search(
+        self,
+        query: str,
+        near: tuple[float, float] | None = None,
+        language: str = "en",
+        limit: int = 10,
+    ) -> list[FoundPlace]: ...
+    def nearby(
+        self, kind: Kind, near: tuple[float, float], language: str = "en", limit: int = 20
+    ) -> list[FoundPlace]: ...
+    def details(self, ref: str, language: str = "en") -> PlaceDetails | None: ...
+
+
+class Regions(Protocol):
+    """Which country a point is in."""
+
+    def country_at(self, lat: float, lon: float) -> tuple[str, str] | None: ...
+
+
+class Router(Protocol):
+    """The way between points, on foot or by car, as the line to draw on the map."""
+
+    def route(
+        self, points: list[tuple[float, float]], mode: TravelMode
+    ) -> list[tuple[float, float]] | None: ...

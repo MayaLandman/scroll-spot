@@ -6,19 +6,16 @@ import json
 
 import httpx
 
-from scrollspot.adapters.geocoding import (
-    FallbackGeocoder,
-    GooglePlacesGeocoder,
-    NominatimGeocoder,
-    _queries,
-    make_geocoder,
-)
+from scrollspot.adapters.maps.geocoder import FallbackGeocoder, make_geocoder
+from scrollspot.adapters.maps.google_places import GooglePlacesGeocoder
+from scrollspot.adapters.maps.matching import queries
+from scrollspot.adapters.maps.nominatim import NominatimGeocoder
 from scrollspot.domain.models import ExtractionResult, GeoMatch, ResolvedPlace
 from scrollspot.services.export import export
 
 
 def test_queries_go_from_specific_to_loose(place) -> None:
-    assert _queries(place) == [
+    assert queries(place) == [
         "Da Enzo al 29, Trastevere, Rome, Italy",
         "Da Enzo al 29, Rome, Italy",
         "Da Enzo al 29, Italy",
@@ -141,7 +138,7 @@ def test_google_places_parses_response(place) -> None:
 
     geo = GooglePlacesGeocoder("k", client=httpx.Client(transport=httpx.MockTransport(handler)))
     match = geo.locate(place)
-    assert match and match.place_id == "ChIJ123" and match.rating == 4.6
+    assert match and match.place_id == "ChIJ123"
 
 
 def test_make_geocoder_prefers_google(settings) -> None:
@@ -219,12 +216,12 @@ def test_link_is_narrowed_by_the_street_address(settings, monkeypatch) -> None:
     )
     monkeypatch.setattr(geo, "_throttle", lambda: None)
     match = geo.locate(church)
-    assert match and "Piazza+della+Trinit%C3%A0+dei+Monti+3%2C+00187+Roma" in match.maps_url
+    assert match and "Piazza+della+Trinit%C3%A0+dei+Monti+3%2C+Roma" in match.maps_url
     assert "top+of+the+steps" not in match.maps_url
 
 
 def test_google_place_id_gives_a_link_to_exactly_one_place() -> None:
-    from scrollspot.adapters.geocoding import place_url
+    from scrollspot.adapters.maps.matching import place_url
 
     url = place_url("ChIJabc123", "Trinità dei Monti")
     assert url.endswith("&query_place_id=ChIJabc123") and "query=Trinit%C3%A0+dei+Monti" in url

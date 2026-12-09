@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 from pydantic import Field
 
-from scrollspot.adapters.google_maps import ListUnavailable
+from scrollspot.adapters.maps.shared_lists import ListUnavailable
 from scrollspot.api.deps import Google, Owner
 from scrollspot.domain.base import Schema
 from scrollspot.domain.google import GoogleState, SaveToMaps

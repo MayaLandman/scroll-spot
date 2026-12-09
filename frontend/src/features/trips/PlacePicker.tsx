@@ -10,25 +10,26 @@ import { Button } from "../../components/Button";
 import { CategoryBadge } from "../../components/CategoryIcon";
 import { Sheet } from "../../components/Sheet";
 import { useI18n } from "../../i18n/context";
-import { cityName, nameOf } from "../../lib/places";
+import { cityName, nameOf } from "../../lib/localize";
 import { placeMatches } from "../../lib/search";
 import { atDestination, destinationName, type SectionKey } from "../../lib/trips";
-import { FindPlaces } from "./FindPlaces";
+import { categoryLabel } from "../../lib/categories";
 
-/** Saved places to add to a section of the trip: those at its destination first, or any
- * of the lists, searchable. */
+/** Places to add to a section of the trip: saved ones (those at its destination first,
+ * or any of the lists, searchable), or a new one found by name, shown on the map to look
+ * at before it is added. */
 export function PlacePicker({
   trip,
   target,
   targetLabel,
-  preset,
+  onFind,
   onClose,
 }: {
   trip: TripDetail;
   target: SectionKey | null;
   targetLabel: string;
-  /** Open on "find a new place", searching this (a kind of place, from Explore). */
-  preset?: string | null;
+  /** Search the map for a new place by name. */
+  onFind: (query: string) => void;
   onClose: () => void;
 }) {
   const { t, lang } = useI18n();
@@ -37,7 +38,8 @@ export function PlacePicker({
   const [query, setQuery] = useState("");
   const [everywhere, setEverywhere] = useState(false);
   const [chosen, setChosen] = useState<string[]>([]);
-  const [finding, setFinding] = useState(!!preset);
+  const [finding, setFinding] = useState(false);
+  const [name, setName] = useState("");
   const inTrip = useMemo(() => new Set(trip.stops.map((s) => s.place_id)), [trip.stops]);
 
   const here = useMemo(
@@ -86,8 +88,31 @@ export function PlacePicker({
             </button>
           ))}
         </div>
-        {finding && target !== null ? (
-          <FindPlaces trip={trip} target={target} preset={preset} />
+        {finding ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (name.trim().length >= 2) onFind(name.trim());
+            }}
+            className="space-y-3"
+          >
+            <label className="flex h-11 items-center gap-2 rounded-full bg-soft px-4 focus-within:ring-2 focus-within:ring-accent/40">
+              <Search className="size-4 text-tertiary" aria-hidden />
+              <input
+                autoFocus
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder={t.trips.findPlaceholder(
+                  destinationName(trip.destination, lang, places ?? []),
+                )}
+                aria-label={t.trips.findNew}
+                className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-tertiary"
+              />
+            </label>
+            <Button type="submit" className="w-full" size="lg" disabled={name.trim().length < 2}>
+              {t.trips.findOnMap}
+            </Button>
+          </form>
         ) : (
           <>
             <label className="flex h-11 items-center gap-2 rounded-full bg-soft px-4 focus-within:ring-2 focus-within:ring-accent/40">
@@ -143,7 +168,7 @@ export function PlacePicker({
                         <span className="block truncate text-[13px] text-secondary">
                           {inTrip.has(place.id)
                             ? t.trips.inPlan
-                            : [t.categories[place.category], cityName(place, lang)]
+                            : [categoryLabel(t.categories, place.category), cityName(place, lang)]
                                 .filter(Boolean)
                                 .join(" · ")}
                         </span>

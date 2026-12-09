@@ -1,13 +1,13 @@
 import { clsx } from "clsx";
 import { LocateFixed } from "lucide-react";
+import type { Feature, LineString } from "geojson";
 import * as maplibregl from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { useI18n, type I18n } from "../i18n/context";
-import { categoryColor, categoryEmoji } from "../lib/categories";
-import { shortLink } from "../lib/links";
-import { directionsUrl, type MapPoint } from "../lib/places";
+import { useI18n } from "../i18n/context";
+import { categoryEmoji } from "../lib/categories";
+import type { MapPoint } from "../lib/cards";
 
 // MapLibre looks for its worker next to its own script, which the bundle moves; point it
 // at the copy Vite emits, or tiles never render.
@@ -19,6 +19,15 @@ const STYLE = import.meta.env.VITE_MAP_STYLE ?? "https://tiles.openfreemap.org/s
 
 // Within this distance of the nearest place, the user is on the trip: show them in the view.
 const NEARBY_KM = 25;
+const ROUTE = "route";
+
+export interface MapRoute {
+  /** [lat, lon] points along the way. */
+  path: number[][];
+  color: string;
+  /** Straight lines between stops, when no street route was found. */
+  dashed?: boolean;
+}
 
 function pinElement(point: MapPoint, delay: number | null): HTMLElement {
   // MapLibre positions the outer element with a transform, so the drop animation runs on
@@ -30,14 +39,19 @@ function pinElement(point: MapPoint, delay: number | null): HTMLElement {
   // Like a saved place in Google Maps: the category's emoji in a white circle, and the
   // place's name beside it on the map.
   const pin = document.createElement("div");
-  pin.className = clsx("pin", point.flagged && "pin-flagged", delay === null && "pin-still");
+  pin.className = clsx(
+    "pin",
+    point.flagged && "pin-flagged",
+    point.muted && "pin-muted",
+    delay === null && "pin-still",
+  );
   if (delay !== null) pin.style.animationDelay = `${delay}ms`;
   if (point.approximate) pin.style.opacity = "0.6";
   const dot = document.createElement("span");
   dot.className = "pin-dot";
-  dot.textContent = categoryEmoji(point.category ?? "other");
+  dot.textContent = categoryEmoji(point.category);
   if (point.badge) {
-    // A stop in a trip: its number, in its day's colour.
+    // A numbered place: a stop in its day's colour, or a search result.
     dot.classList.add("pin-numbered");
     dot.textContent = point.badge.text;
     dot.style.background = point.badge.color;
@@ -48,63 +62,6 @@ function pinElement(point: MapPoint, delay: number | null): HTMLElement {
   pin.append(dot, name);
   outer.appendChild(pin);
   return outer;
-}
-
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className: string,
-  text?: string,
-): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  node.className = className;
-  if (text) node.textContent = text;
-  return node;
-}
-
-/** What the app saved about a place, with directions and Google Maps. Built from text
- * nodes only, so nothing a video said can inject markup. */
-function popupContent(point: MapPoint, { t, dir }: Pick<I18n, "t" | "dir">): HTMLElement {
-  const root = el("div", "map-popup");
-  root.dir = dir;
-  const category = point.category ?? "other";
-  const meta = el("p", "map-popup-meta");
-  const label = el(
-    "span",
-    "map-popup-category",
-    `${categoryEmoji(category)} ${t.categories[category] ?? category}`,
-  );
-  label.style.color = categoryColor(category);
-  meta.append(label);
-  if (point.city) meta.append(el("span", "", ` · ${point.city}`));
-  root.append(meta, el("p", "map-popup-name", point.name));
-  if (point.why) root.append(el("p", "map-popup-why", point.why));
-  if (point.videos?.length) {
-    const from = el("p", "map-popup-from", `${t.place.from} `);
-    point.videos.forEach((url) => {
-      const link = el("a", "", shortLink(url));
-      link.href = url;
-      link.target = "_blank";
-      link.rel = "noreferrer";
-      link.dir = "ltr";
-      from.append(link, " ");
-    });
-    root.append(from);
-  }
-  const actions = el("div", "map-popup-actions");
-  const go = el("a", "map-popup-go", t.map.navigate);
-  go.href = directionsUrl(point);
-  go.target = "_blank";
-  go.rel = "noreferrer";
-  actions.append(go);
-  if (point.mapsUrl) {
-    const open = el("a", "map-popup-open", t.map.open);
-    open.href = point.mapsUrl;
-    open.target = "_blank";
-    open.rel = "noreferrer";
-    actions.append(open);
-  }
-  root.append(actions);
-  return root;
 }
 
 type Box = { left: number; right: number; top: number; bottom: number };
@@ -134,16 +91,32 @@ function km(a: [number, number], b: [number, number]): number {
   return 12742 * Math.asin(Math.sqrt(h));
 }
 
-/** A rounded map with emoji pins, named like in Google Maps, that drop in order. Tapping a pin opens what was saved
- * about the place; the user's own position shows as a blue dot. Renders nothing without
- * points. */
+function boundsOf(points: { lat: number; lon: number }[]): maplibregl.LngLatBounds {
+  const bounds = new maplibregl.LngLatBounds();
+  points.forEach((p) => bounds.extend([p.lon, p.lat]));
+  return bounds;
+}
+
+function whenLoaded(map: maplibregl.Map, then: () => void) {
+  if (map.isStyleLoaded()) then();
+  else map.once("load", then);
+}
+
+/** The app's map: emoji pins named like in Google Maps that drop in order, the user as a
+ * blue dot, and optionally a route. Tapping a pin makes it the active one, flies to it
+ * and shows its card (`renderCard`) over the bottom of the map. Renders nothing without
+ * points or a place to look at. */
 export function MapView({
   points,
   className,
-  onSelect,
-  selected,
   fill = false,
   center,
+  active: controlled,
+  onActiveChange,
+  renderCard,
+  route,
+  frame,
+  cardClassName,
 }: {
   points: MapPoint[];
   /** Where to look while there are no points yet, e.g. a new trip's destination. */
@@ -151,15 +124,31 @@ export function MapView({
   className?: string;
   /** Fill the parent edge to edge (a map pane) instead of a rounded card. */
   fill?: boolean;
-  onSelect?: (id: string) => void;
-  /** A point to fly to and open, e.g. the row the user just tapped in a list beside it. */
-  selected?: string | null;
+  /** The point whose card is open. Leave out to let the map keep it itself. */
+  active?: string | null;
+  onActiveChange?: (id: string | null) => void;
+  renderCard?: (point: MapPoint, close: () => void) => ReactNode;
+  route?: MapRoute | null;
+  /** The points to frame (a day of a trip); all of them when left out. */
+  frame?: string[] | null;
+  /** Where the card sits, when something else floats over the bottom of the map. */
+  cardClassName?: string;
 }) {
-  const { t, dir, lang } = useI18n();
+  const { t, lang } = useI18n();
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const me = useRef<maplibregl.Marker | null>(null);
   const [position, setPosition] = useState<[number, number] | null>(null);
+  const [own, setOwn] = useState<string | null>(null);
+  const active = controlled !== undefined ? controlled : own;
+  const setActive = (id: string | null) => {
+    setOwn(id);
+    onActiveChange?.(id);
+  };
+  const activate = useRef(setActive);
+  useEffect(() => {
+    activate.current = setActive;
+  });
   // Places already on the map: while a job is running the points grow, and only the new
   // pins should drop in. The first framing is instant; later ones glide.
   const shown = useRef(new Set<string>());
@@ -173,7 +162,7 @@ export function MapView({
       container: container.current,
       style: STYLE,
       attributionControl: { compact: true },
-      cooperativeGestures: true,
+      cooperativeGestures: !fill,
       center: points.length ? [points[0].lon, points[0].lat] : [center![1], center![0]],
       zoom: points.length ? 12 : 11,
     });
@@ -183,7 +172,7 @@ export function MapView({
       map.current = null;
       me.current = null;
     };
-    // The map is created once per set of points; markers are handled below.
+    // The map is created once; markers, route and framing are handled below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [blank]);
 
@@ -202,7 +191,8 @@ export function MapView({
     const instance = map.current;
     if (!instance || !position) return;
     if (!me.current) {
-      const dot = el("div", "me-dot");
+      const dot = document.createElement("div");
+      dot.className = "me-dot";
       dot.setAttribute("role", "img");
       dot.setAttribute("aria-label", t.map.you);
       me.current = new maplibregl.Marker({ element: dot }).setLngLat(position).addTo(instance);
@@ -214,35 +204,19 @@ export function MapView({
   useEffect(() => {
     const instance = map.current;
     if (!instance || points.length === 0) return;
-    const wide = window.matchMedia("(min-width: 1024px)");
     let fresh = 0;
     const added = points.map((point) => {
-      const popup = new maplibregl.Popup({
-        offset: 20,
-        maxWidth: "270px",
-        className: "map-popup-frame",
-        focusAfterOpen: false,
-      }).setDOMContent(popupContent(point, { t, dir }));
-      const isNew = !shown.current.has(point.name);
+      const isNew = !shown.current.has(point.id);
       const element = pinElement(point, isNew ? fresh++ * 90 : null);
-      // On a wide screen the list sits beside the map, so also bring the card into view.
-      element.addEventListener("click", () => wide.matches && onSelect?.(point.id));
+      element.addEventListener("click", () => activate.current(point.id));
       // The circle's centre sits on the spot; the name hangs off to the side.
       return new maplibregl.Marker({ element, anchor: "left", offset: [-17, 0] })
         .setLngLat([point.lon, point.lat])
-        .setPopup(popup)
         .addTo(instance);
     });
-    const bounds = new maplibregl.LngLatBounds();
-    points.forEach((p) => bounds.extend([p.lon, p.lat]));
-    instance.fitBounds(bounds, {
-      padding: 64,
-      maxZoom: 15,
-      duration: shown.current.size ? 500 : 0,
-    });
-    points.forEach((p) => shown.current.add(p.name));
-    // Like Google Maps, a name that would run into another is hidden until you zoom in.
+    points.forEach((p) => shown.current.add(p.id));
     markers.current = new Map(points.map((p, i) => [p.id, added[i]]));
+    // Like Google Maps, a name that would run into another is hidden until you zoom in.
     const declutter = () => hideCollidingNames(added.map((m) => m.getElement()));
     declutter();
     instance.on("moveend", declutter);
@@ -250,22 +224,86 @@ export function MapView({
       instance.off("moveend", declutter);
       added.forEach((m) => m.remove());
     };
-  }, [points, onSelect, t, dir]);
+  }, [points]);
 
+  // Frame the places (or the chosen ones) whenever which places they are changes.
+  const framing = (frame ?? points.map((p) => p.id)).join("|");
+  const framed = useRef(false);
   useEffect(() => {
     const instance = map.current;
-    const marker = selected ? markers.current.get(selected) : undefined;
+    const wanted = new Set(framing.split("|"));
+    const inFrame = points.filter((p) => wanted.has(p.id));
+    if (!instance || inFrame.length === 0) return;
+    instance.fitBounds(boundsOf(inFrame), {
+      padding: { top: 64, bottom: active && renderCard ? 260 : 64, left: 64, right: 64 },
+      maxZoom: 15,
+      duration: framed.current ? 500 : 0,
+    });
+    framed.current = true;
+    // Points are read for their positions only; framing follows which ones are framed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [framing, blank]);
+
+  // The active pin stands out, and the map flies to it.
+  useEffect(() => {
+    const instance = map.current;
+    markers.current.forEach((marker, id) =>
+      marker.getElement().classList.toggle("pin-active", id === active),
+    );
+    const marker = active ? markers.current.get(active) : undefined;
     if (!instance || !marker) return;
-    instance.flyTo({ center: marker.getLngLat(), zoom: Math.max(instance.getZoom(), 15) });
-    if (!marker.getPopup()?.isOpen()) marker.togglePopup();
-  }, [selected]);
+    // Keep the pin above the card that opens over the bottom of the map (most of a
+    // phone's map, a third of a wide one).
+    const { clientHeight = 0, clientWidth = 0 } = container.current ?? {};
+    const below = renderCard ? Math.round(clientHeight * (clientWidth < 640 ? 0.62 : 0.36)) : 0;
+    instance.flyTo({
+      center: marker.getLngLat(),
+      zoom: Math.max(instance.getZoom(), 14),
+      padding: { top: 0, bottom: below, left: 0, right: 0 },
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, points]);
+
+  // A day's route, in its colour.
+  useEffect(() => {
+    const instance = map.current;
+    if (!instance) return;
+    const draw = () => {
+      const data: Feature<LineString> = {
+        type: "Feature",
+        properties: {},
+        geometry: {
+          type: "LineString",
+          coordinates: (route?.path ?? []).map(([lat, lon]) => [lon, lat]),
+        },
+      };
+      const source = instance.getSource(ROUTE) as maplibregl.GeoJSONSource | undefined;
+      if (source) source.setData(data);
+      else instance.addSource(ROUTE, { type: "geojson", data });
+      if (instance.getLayer(ROUTE)) instance.removeLayer(ROUTE);
+      if (!route) return;
+      instance.addLayer({
+        id: ROUTE,
+        type: "line",
+        source: ROUTE,
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: {
+          "line-color": route.color,
+          "line-width": 5,
+          "line-opacity": 0.85,
+          ...(route.dashed ? { "line-dasharray": [1.5, 1.5] } : {}),
+        },
+      });
+    };
+    whenLoaded(instance, draw);
+  }, [route, blank]);
 
   // The map's own labels (streets, cities) in the app's language where the map has them,
   // instead of the local name with a second line in another script.
   useEffect(() => {
     const instance = map.current;
     if (!instance) return;
-    const localize = () => {
+    whenLoaded(instance, () => {
       for (const layer of instance.getStyle().layers ?? []) {
         if (layer.type !== "symbol" || !instance.getLayoutProperty(layer.id, "text-field"))
           continue;
@@ -276,31 +314,29 @@ export function MapView({
           ["get", "name"],
         ]);
       }
-    };
-    if (instance.isStyleLoaded()) localize();
-    else instance.once("load", localize);
+    });
   }, [lang, blank]);
 
   // On the trip (the user is near the places): widen the view once to include them.
-  const framed = useRef(false);
+  const nearFramed = useRef(false);
   useEffect(() => {
     const instance = map.current;
-    if (!instance || !position || framed.current) return;
-    framed.current = true;
+    if (!instance || !position || nearFramed.current || points.length === 0) return;
+    nearFramed.current = true;
     const nearest = Math.min(...points.map((p) => km(position, [p.lon, p.lat])));
     if (nearest > NEARBY_KM) return;
-    const bounds = new maplibregl.LngLatBounds();
-    points.forEach((p) => bounds.extend([p.lon, p.lat]));
+    const bounds = boundsOf(points);
     bounds.extend(position);
     instance.fitBounds(bounds, { padding: 64, maxZoom: 15, duration: 600 });
   }, [position, points]);
 
   if (blank) return null;
+  const current = active ? points.find((p) => p.id === active) : undefined;
   return (
     <div
       className={clsx(
         "relative w-full overflow-hidden bg-fill",
-        fill ? "h-full" : "h-[26rem] rounded-3xl ring-1 ring-hairline",
+        fill ? "h-full" : "h-[30rem] rounded-3xl ring-1 ring-hairline",
         className,
       )}
     >
@@ -309,12 +345,22 @@ export function MapView({
         <button
           type="button"
           onClick={() => map.current?.flyTo({ center: position, zoom: 15 })}
-          className="absolute bottom-3 left-3 grid size-11 place-items-center rounded-full bg-surface text-[#2f7cf6] shadow-[var(--shadow-card)] ring-1 ring-hairline"
+          className="absolute top-3 left-3 grid size-11 place-items-center rounded-full bg-surface text-[#2f7cf6] shadow-[var(--shadow-card)] ring-1 ring-hairline"
           aria-label={t.map.myLocation}
           title={t.map.myLocation}
         >
           <LocateFixed className="size-5" aria-hidden />
         </button>
+      )}
+      {current && renderCard && (
+        <div
+          className={clsx(
+            "absolute inset-x-2 bottom-2 z-10 sm:inset-x-auto sm:start-3 sm:bottom-3 sm:w-[26rem]",
+            cardClassName,
+          )}
+        >
+          {renderCard(current, () => setActive(null))}
+        </div>
       )}
     </div>
   );

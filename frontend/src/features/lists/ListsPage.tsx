@@ -10,29 +10,29 @@ import { CategoryBadge } from "../../components/CategoryIcon";
 import { Fold } from "../../components/Fold";
 import { CopyNote } from "../../components/CopyNote";
 import { MapView } from "../../components/MapView";
+import { PlaceCard } from "../../components/place/PlaceCard";
+import { savedCard, type MapPoint } from "../../lib/cards";
 import { PlaceRow } from "../../components/PlaceRow";
 import { useI18n } from "../../i18n/context";
 import {
   categoriesOf,
-  cityName,
-  flag,
   groupByCategory,
   groupByCity,
-  googleMapsUrl,
   groupByCountry,
-  nameOf,
-  whyOf,
-  placeNote,
   type CityGroup,
   type CountryGroup,
-} from "../../lib/places";
+} from "../../lib/grouping";
+import { nameOf, whyOf } from "../../lib/localize";
+import { googleMapsUrl } from "../../lib/mapsLinks";
+import { flag, placeNote } from "../../lib/places";
 import { categoryNamed, placeMatches } from "../../lib/search";
 import { useGoogleEnabled } from "../../api/google";
 import { SignInPanel } from "../account/AccountSheet";
-import { GooglePanel } from "../google/GooglePanel";
+import { GoogleLists } from "../google/GoogleLists";
 import { CategoryChips } from "./CategoryChips";
 import { SaveToGoogleButton } from "../google/SaveToGoogle";
 import { GuidedAdd } from "../guided/GuidedAdd";
+import { categoryLabel } from "../../lib/categories";
 
 export function ListsPage() {
   const { t, lang } = useI18n();
@@ -108,7 +108,7 @@ export function ListsPage() {
           <CategoryChips categories={categories} counts={all} selected={category} onPick={pick} />
         )}
       </header>
-      <GooglePanel />
+      <GoogleLists />
       {guest && (
         <div className="rounded-3xl bg-accent-soft p-6">
           <SignInPanel onSignedIn={() => undefined} message={t.account.guestPrompt} />
@@ -164,24 +164,9 @@ function CitySection({ group, open }: { group: CityGroup; open: boolean }) {
   const pending = group.places.filter((p) => !p.in_google);
   const categories = groupByCategory(group.places);
 
-  const points = group.places.flatMap((p, i) =>
+  const points: MapPoint[] = group.places.flatMap((p) =>
     p.lat != null && p.lon != null
-      ? [
-          {
-            id: p.id,
-            label: String(i + 1),
-            name: nameOf(p, lang),
-            lat: p.lat,
-            lon: p.lon,
-            category: p.category,
-            city: cityName(p, lang),
-            why: whyOf(p, lang),
-            mapsUrl: googleMapsUrl(p),
-            address: p.address,
-            placeId: p.google_place_id,
-            videos: p.sources,
-          },
-        ]
+      ? [{ ...savedCard(p, lang), id: p.id, lat: p.lat, lon: p.lon }]
       : [],
   );
 
@@ -220,7 +205,12 @@ function CitySection({ group, open }: { group: CityGroup; open: boolean }) {
           </Button>
         )}
       </div>
-      {showMap && <MapView points={points} />}
+      {showMap && (
+        <MapView
+          points={points}
+          renderCard={(point, close) => <PlaceCard place={point} onClose={close} />}
+        />
+      )}
 
       {categories.map(({ category, places }) => (
         <Fold
@@ -230,7 +220,7 @@ function CitySection({ group, open }: { group: CityGroup; open: boolean }) {
           summary={
             <h4 className="flex items-center gap-2.5 text-[19px] font-semibold">
               <CategoryBadge category={category} size="sm" />
-              {t.categoriesPlural[category] ?? t.categories[category] ?? category}
+              {categoryLabel(t.categoriesPlural, category)}
               <span className="font-normal text-secondary">{places.length}</span>
             </h4>
           }
@@ -249,7 +239,7 @@ function CitySection({ group, open }: { group: CityGroup; open: boolean }) {
         items={pending.map((p) => ({
           key: p.id,
           name: nameOf(p, lang),
-          place: t.categories[p.category] ?? p.category,
+          place: categoryLabel(t.categories, p.category),
           why: whyOf(p, lang),
           mapsUrl: p.maps_url,
           note: placeNote(whyOf(p, lang), p.sources[0]),

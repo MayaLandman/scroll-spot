@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from scrollspot.domain.categories import CATEGORIES
 from scrollspot.domain.models import Frame, Post, Transcript
 
 SYSTEM_PROMPT = """\
@@ -53,8 +54,7 @@ PLACE_SCHEMA = {
         "name": {"type": "string"},
         "category": {
             "type": "string",
-            "description": "restaurant, pizzeria, cafe, bar, bakery, gelato, dessert, "
-            "street_food, market, shop, hotel, attraction, museum, viewpoint, park, other",
+            "enum": list(CATEGORIES),
         },
         "city": {"type": ["string", "null"]},
         "country": {"type": ["string", "null"]},
