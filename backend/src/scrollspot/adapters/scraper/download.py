@@ -15,6 +15,7 @@ from urllib.parse import unquote, urlparse
 
 import httpx
 
+from scrollspot.adapters.media import ffmpeg
 from scrollspot.core.config import Settings
 from scrollspot.domain.models import Platform, Post
 
@@ -66,6 +67,14 @@ def _ydl_options(settings: Settings, workdir: Path, with_comments: bool) -> dict
             "youtube": {"max_comments": [str(settings.max_comments), "0", "0"]},
         },
     }
+    try:
+        # yt-dlp only looks on PATH; hand it the same ffmpeg the rest of the app uses,
+        # including the copy bundled with imageio-ffmpeg when none is installed.
+        opts["ffmpeg_location"] = ffmpeg.ffmpeg_exe()
+    except ffmpeg.FFmpegError:
+        # No ffmpeg at all: ask only for files that already carry sound and picture,
+        # since merging separate streams needs it.
+        opts["format"] = "b[height<=720]/b"
     if settings.cookies_file:
         opts["cookiefile"] = str(settings.cookies_file)
     if settings.cookies_from_browser:
@@ -227,7 +236,10 @@ def download_post(
     if not info:
         hint = ""
         joined = "; ".join(dict.fromkeys(errors))
-        if detect_platform(url) is Platform.INSTAGRAM or "403" in joined or "login" in joined:
+        refused = "403" in joined or "login" in joined
+        if "ffmpeg" in joined.lower():
+            hint = " Install ffmpeg (brew install ffmpeg) or `pip install imageio-ffmpeg`."
+        elif refused or detect_platform(url) is Platform.INSTAGRAM:
             hint = (
                 " The site refused the request. Try updating yt-dlp (pip install -U yt-dlp) "
                 "and using your browser's cookies: --cookies-from-browser chrome, or "

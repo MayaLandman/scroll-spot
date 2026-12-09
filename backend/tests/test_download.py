@@ -134,3 +134,25 @@ def test_error_message_is_clean_and_has_hint(monkeypatch, tmp_path: Path, settin
         download.download_post("https://www.tiktok.com/@a/video/1", tmp_path, settings)
     message = str(info.value)
     assert "\x1b" not in message and "cookies-from-browser" in message
+
+
+def test_yt_dlp_merges_with_the_same_ffmpeg_the_app_uses(settings, tmp_path, monkeypatch) -> None:
+    from scrollspot.adapters.media import ffmpeg
+    from scrollspot.adapters.scraper.download import _ydl_options
+
+    monkeypatch.setattr(ffmpeg, "ffmpeg_exe", lambda: "/opt/ffmpeg-macos-aarch64-v7.1")
+    opts = _ydl_options(settings, tmp_path, with_comments=False)
+    assert opts["ffmpeg_location"] == "/opt/ffmpeg-macos-aarch64-v7.1"
+    assert "+ba" in opts["format"]  # separate video and audio streams get merged
+
+
+def test_without_any_ffmpeg_only_ready_made_files_are_requested(settings, tmp_path, monkeypatch):
+    from scrollspot.adapters.media import ffmpeg
+    from scrollspot.adapters.scraper.download import _ydl_options
+
+    def missing() -> str:
+        raise ffmpeg.FFmpegError("ffmpeg not found")
+
+    monkeypatch.setattr(ffmpeg, "ffmpeg_exe", missing)
+    opts = _ydl_options(settings, tmp_path, with_comments=False)
+    assert "ffmpeg_location" not in opts and "+" not in opts["format"]
