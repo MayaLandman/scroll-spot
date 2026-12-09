@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 
 import { useI18n } from "../i18n/context";
 import { categoryColor } from "../lib/categories";
-import { CategoryIcon } from "./CategoryIcon";
+import { CategoryBadge, CategoryIcon } from "./CategoryIcon";
 import { VideoSource } from "./VideoSource";
 
 /** Notes that need no action: the Google Maps link still finds the place. */
@@ -34,32 +34,24 @@ export function PlaceRow({ data, actions }: { data: PlaceRowData; actions?: Reac
       id={`place-${data.id}`}
       className="flex scroll-mt-24 gap-3.5 rounded-2xl bg-surface p-4 shadow-[var(--shadow-card)] ring-1 ring-hairline"
     >
-      <div
-        className={clsx(
-          "mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl text-[16px] font-semibold",
-          data.done && "bg-success text-surface",
-          !data.done &&
-            data.number !== undefined &&
-            (data.review && !INFO_REASONS.has(data.review)
-              ? "bg-warning text-surface"
-              : "bg-accent text-accent-ink"),
-        )}
-        style={
-          !data.done && data.number === undefined
-            ? {
-                backgroundColor: `${categoryColor(data.category)}1f`,
-                color: categoryColor(data.category),
-              }
-            : undefined
-        }
-        aria-hidden
-      >
+      <div className="mt-0.5 shrink-0" aria-hidden>
         {data.done ? (
-          <Check className="size-4.5" strokeWidth={3} />
+          <span className="grid size-10 place-items-center rounded-xl bg-success text-surface">
+            <Check className="size-4.5" strokeWidth={3} />
+          </span>
         ) : data.number !== undefined ? (
-          data.number
+          <span
+            className={clsx(
+              "grid size-10 place-items-center rounded-xl text-[16px] font-semibold",
+              data.review && !INFO_REASONS.has(data.review)
+                ? "bg-warning text-surface"
+                : "bg-accent text-accent-ink",
+            )}
+          >
+            {data.number}
+          </span>
         ) : (
-          <CategoryIcon category={data.category} size={22} />
+          <CategoryBadge category={data.category} />
         )}
       </div>
       <div className="min-w-0 flex-1">

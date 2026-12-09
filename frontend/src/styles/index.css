@@ -19,6 +19,7 @@
   --tertiary: #a6ab9f;
   --hairline: #e6dccb;
   --fill: #ece5d7;
+  --tile: #f4ebe2;
   --accent: #4e6547;
   --accent-ink: #ffffff;
   --accent-soft: #e9ecdf;
@@ -37,6 +38,7 @@
   --color-tertiary: var(--tertiary);
   --color-hairline: var(--hairline);
   --color-fill: var(--fill);
+  --color-tile: var(--tile);
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
   --color-accent-soft: var(--accent-soft);

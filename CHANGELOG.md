@@ -11,6 +11,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - Downloads that need separate video and audio merged (common on Instagram) failed on machines without a system ffmpeg: yt-dlp now uses the same ffmpeg as the rest of the app, including the copy bundled with imageio-ffmpeg. With no ffmpeg at all it asks only for ready-made files, and the error says to install ffmpeg instead of suggesting cookies.
 
 ### Changed
+- Every category emoji sits on the same warm tile, so lists read as one family; the place card reuses the shared category badge instead of drawing its own.
 - The app always uses its light theme, whatever the system's appearance setting.
 - A lighter, warmer look: linen and cream grounds, a deep sage for actions, green-black ink, cards with a soft green-tinted shadow, and Playpen Sans Hebrew (handwritten) for headings. Every text pair passes 4.5:1, which also fixes white text on the old pink buttons. The dark theme follows the same palette. The icon keeps its hibiscus pin on a linen tile with a sage screen.
 
