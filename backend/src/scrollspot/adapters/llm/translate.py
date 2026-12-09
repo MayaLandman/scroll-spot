@@ -1,12 +1,13 @@
-"""Translating short texts with the fast model (why a place is recommended, its name,
-city and address), so what was saved in one language reads in the other when the app's
-language changes."""
+"""Small jobs for the fast model: translating short texts (why a place is recommended,
+its name, city and address), so what was saved in one language reads in the other, and
+telling the category of places no map service categorised ("Bao Bao - Ravioleria" is a
+restaurant)."""
 
 from __future__ import annotations
 
 import json
 import subprocess
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any, Protocol
 
 from scrollspot.adapters.llm.base import LLMReplyError, parse_json_object
@@ -16,6 +17,14 @@ LANGUAGES = {"he": "Hebrew", "en": "English"}
 
 class Translator(Protocol):
     def translate(self, texts: list[str], language: str, names: bool = False) -> list[str]: ...
+
+
+class Classifier(Protocol):
+    def classify(self, places: list[dict[str, str]], categories: Sequence[str]) -> list[str]: ...
+
+
+class FastModel(Translator, Classifier, Protocol):
+    """The fast model, for both small jobs."""
 
 
 def build_prompt(texts: list[str], language: str, names: bool = False) -> str:
@@ -36,14 +45,38 @@ def build_prompt(texts: list[str], language: str, names: bool = False) -> str:
     )
 
 
+def build_classify_prompt(places: list[dict[str, str]], categories: Sequence[str]) -> str:
+    return (
+        "For each place, pick the one category that fits it best from this list: "
+        + ", ".join(categories)
+        + '. Use its name, and the note and the list it was saved in when given. "other" '
+        'only when none fits. Reply with only a JSON object {"texts": [...]}, one category '
+        "per place, in order.\n\n" + json.dumps({"places": places}, ensure_ascii=False)
+    )
+
+
 def parse_reply(text: str, count: int) -> list[str]:
     texts = parse_json_object(text).get("texts")
     if not isinstance(texts, list) or len(texts) != count:
-        raise LLMReplyError("the translation does not match the texts sent")
+        raise LLMReplyError("the reply does not match the texts sent")
     return [str(t).strip() for t in texts]
 
 
-class ClaudeApiTranslator:
+class _FastModel:
+    """Translating and classifying are the same exchange: a prompt out, a list back."""
+
+    def _complete(self, prompt: str) -> str:
+        raise NotImplementedError
+
+    def translate(self, texts: list[str], language: str, names: bool = False) -> list[str]:
+        return parse_reply(self._complete(build_prompt(texts, language, names)), len(texts))
+
+    def classify(self, places: list[dict[str, str]], categories: Sequence[str]) -> list[str]:
+        reply = self._complete(build_classify_prompt(places, categories))
+        return parse_reply(reply, len(places))
+
+
+class ClaudeApiTranslator(_FastModel):
     def __init__(self, api_key: str, model: str, *, client: Any = None) -> None:
         if client is None:
             import anthropic
@@ -52,17 +85,16 @@ class ClaudeApiTranslator:
         self.client: Any = client
         self.model = model
 
-    def translate(self, texts: list[str], language: str, names: bool = False) -> list[str]:
+    def _complete(self, prompt: str) -> str:
         response = self.client.messages.create(
             model=self.model,
             max_tokens=4000,
-            messages=[{"role": "user", "content": build_prompt(texts, language, names)}],
+            messages=[{"role": "user", "content": prompt}],
         )
-        reply = "".join(getattr(b, "text", "") for b in response.content if b.type == "text")
-        return parse_reply(reply, len(texts))
+        return "".join(getattr(b, "text", "") for b in response.content if b.type == "text")
 
 
-class ClaudeCodeTranslator:
+class ClaudeCodeTranslator(_FastModel):
     def __init__(
         self,
         cli: str,
@@ -76,20 +108,12 @@ class ClaudeCodeTranslator:
         self.runner = runner
         self.timeout = timeout
 
-    def translate(self, texts: list[str], language: str, names: bool = False) -> list[str]:
-        cmd = [
-            self.cli,
-            "-p",
-            build_prompt(texts, language, names),
-            "--output-format",
-            "json",
-            "--model",
-            self.model,
-        ]
+    def _complete(self, prompt: str) -> str:
+        cmd = [self.cli, "-p", prompt, "--output-format", "json", "--model", self.model]
         proc = self.runner(cmd, capture_output=True, text=True, timeout=self.timeout, check=False)
         if proc.returncode != 0:
             raise LLMReplyError(f"claude -p failed: {(proc.stderr or proc.stdout)[-300:]}")
         envelope = json.loads(proc.stdout)
         if envelope.get("is_error"):
             raise LLMReplyError(f"Claude Code error: {envelope.get('result')}")
-        return parse_reply(envelope.get("result", ""), len(texts))
+        return str(envelope.get("result", ""))

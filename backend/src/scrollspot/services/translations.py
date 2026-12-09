@@ -13,7 +13,6 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from scrollspot.adapters.llm.base import LLMReplyError
 from scrollspot.adapters.llm.translate import Translator
 from scrollspot.domain.base import Schema
 from scrollspot.domain.jobs import JobSummary
@@ -123,7 +122,7 @@ class Translations:
             batch = texts[start : start + BATCH]
             try:
                 results = self.translator.translate([t.text for t in batch], language, names=names)
-            except (LLMReplyError, OSError, ValueError) as e:
+            except Exception as e:  # the model is outside: a failed batch waits a visit
                 log.warning("translation failed", extra={"error": str(e), "count": len(batch)})
                 continue
             for text, result in zip(batch, results, strict=True):

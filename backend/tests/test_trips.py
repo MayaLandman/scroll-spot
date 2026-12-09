@@ -306,3 +306,20 @@ def test_no_llm_means_no_translator(settings, monkeypatch) -> None:
 
     monkeypatch.setattr(backends, "resolve_backend", nothing)
     assert backends.make_translator(settings) is None
+
+
+def test_a_city_is_named_in_each_language_by_its_script() -> None:
+    from scrollspot.domain.library import Localized, SavedPlace
+
+    def place(**fields) -> SavedPlace:
+        return SavedPlace(id="x", name="Bar Calders", maps_url="m", **fields)
+
+    # Analysed in English: both names English, so Hebrew readers get a translation.
+    english = place(city="Barcelona", city_local="Barcelona")
+    assert english.city_in("en") == "Barcelona" and english.city_in("he") is None
+    assert english.missing_in("he") == {"city": "Barcelona"}
+    hebrew = place(city="Rome", city_local="רומא")
+    assert (hebrew.city_in("en"), hebrew.city_in("he")) == ("Rome", "רומא")
+    # Named by a map: translated in both languages, then known.
+    mapped = place(city="Roma", localized={"en": Localized(city="Rome")})
+    assert mapped.city_in("en") == "Rome" and mapped.missing_in("he") == {"city": "Roma"}

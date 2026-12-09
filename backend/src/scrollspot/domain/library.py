@@ -19,6 +19,22 @@ def has_hebrew(text: str | None) -> bool:
     return any("\u0590" <= c <= "\u05ff" for c in text or "")
 
 
+VIDEO_LINK = re.compile(
+    r"https?://(?:www\.|m\.|vt\.|vm\.)?"
+    r"(?:instagram\.com/(?:reel|reels|p|tv)/|tiktok\.com/|youtube\.com/(?:watch|shorts)|youtu\.be/)"
+    r"\S+",
+    re.IGNORECASE,
+)
+
+
+def video_links(text: str | None) -> tuple[str, list[str]]:
+    """A note's words without its video links, and the links ("ספר בעיצוב אישי
+    https://www.instagram.com/reel/..." is a why and a video to watch in the app)."""
+    links = [m.group(0).rstrip(".,)") for m in VIDEO_LINK.finditer(text or "")]
+    words = re.sub(r"\s{2,}", " ", VIDEO_LINK.sub("", text or "")).strip()
+    return words, links
+
+
 def place_id(name: str, city: str | None, branch: str | None = None) -> str:
     """Stable id from name + city, so saving the same place twice updates one entry. A
     second branch of a chain in the same city (another "Zara") adds where it is."""
@@ -146,7 +162,7 @@ class PlaceFields(Schema):
         if self.why and self.written_in() != language and not have.why:
             todo["why"] = self.why
         city = self.city or self.city_local
-        if city and not have.city and not self._own_city(language):
+        if city and not self.city_in(language):
             todo["city"] = city
         if language == "en":
             if has_hebrew(self.name) and not have.name:
@@ -155,13 +171,18 @@ class PlaceFields(Schema):
                 todo["address"] = self.address
         return todo
 
-    def _own_city(self, language: str) -> str | None:
-        """The analysis' own name for the city in `language`: English in `city`, the
-        app's language in `city_local`."""
-        if not (self.city and self.city_local):
-            return None
-        own = self.city if language == "en" else self.city_local
-        return None if language == "en" and has_hebrew(own) else own
+    def city_in(self, language: str) -> str | None:
+        """The city's name in `language`, if one is known: a Hebrew-script name for
+        Hebrew; for English, the analysis' English name (it gives the city in English and
+        in the app's language) or a translation. A city named by a map ("Roma", or
+        "Barcelona" from an English analysis read in Hebrew) is translated."""
+        if language == "he":
+            names = (self.city_local, self.text_in("he").city)
+            return next((n for n in names if n and has_hebrew(n)), None)
+        if self.city and self.city_local and not has_hebrew(self.city):
+            return self.city
+        translated = self.text_in(language).city
+        return translated if translated and not has_hebrew(translated) else None
 
     def city_names(self) -> set[str]:
         """Every name the city goes by here, to tell which trip a place belongs to."""

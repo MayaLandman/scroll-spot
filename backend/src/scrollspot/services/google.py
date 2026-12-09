@@ -16,9 +16,15 @@ from urllib.parse import quote_plus
 
 import httpx
 
+from scrollspot.adapters.llm.translate import Classifier
 from scrollspot.adapters.maps.maps_tools import MapsTools, NameQuery
 from scrollspot.adapters.maps.shared_lists import ListUnavailable
-from scrollspot.domain.categories import guess_category
+from scrollspot.domain.categories import (
+    CATEGORIES,
+    CategoryName,
+    guess_category,
+    known_category,
+)
 from scrollspot.domain.geo import metres
 from scrollspot.domain.google import (
     GoogleList,
@@ -32,7 +38,7 @@ from scrollspot.domain.google import (
     found_in,
     same_place,
 )
-from scrollspot.domain.library import NewPlace, SavedPlace, has_hebrew
+from scrollspot.domain.library import NewPlace, SavedPlace, has_hebrew, video_links
 from scrollspot.domain.names import city_country
 from scrollspot.domain.ports import GoogleListRepository, PlaceRepository, Regions
 
@@ -90,6 +96,7 @@ def _nearest(saved: list[SavedPlace], g: GooglePlace, km: float = 25) -> SavedPl
     return best[1] if best else None
 
 
+CLASSIFY_BATCH = 40
 SUGGEST_KM = 15
 SUGGEST_MAX = 20
 
@@ -128,12 +135,16 @@ class GoogleService:
         tools: MapsTools | None,
         reader: ListReader,
         regions: Regions | None = None,
+        classifier: Classifier | None = None,
     ) -> None:
         self.places = places
         self.lists = lists
         self.tools = tools
         self.reader = reader
         self.regions = regions
+        self.classifier = classifier
+        # Places the model was asked about in this run, so "other" isn't asked again.
+        self._classified: set[str] = set()
 
     # --- out -------------------------------------------------------------------------
 
@@ -243,22 +254,34 @@ class GoogleService:
             found = self._country_at(g.lat, g.lon)
             if found:
                 code, country = found
+        # A note often carries the video the place came from: it becomes the place's
+        # video, watched in the app, and the rest of the note is why it was saved.
+        why, videos = video_links(g.note)
         return NewPlace(
             name=g.name,
-            category=guess_category(g.name, g.note, lst.title) or "other",
+            category=self._category(g.name, why, lst.title),
             city=city,
             country=country,
             country_code=code,
             city_local=near.city_local if near else None,
             address=g.address,
-            why=g.note or "",
-            language=("he" if has_hebrew(g.note) else "en") if g.note else None,
+            why=why,
+            language=("he" if has_hebrew(why) else "en") if why else None,
             maps_url=_maps_url(g),
             lat=g.lat,
             lon=g.lon,
             google_place_id=g.place_id,
-            source=lst.url,
+            source=videos[0] if videos else lst.url,
         )
+
+    def _category(self, name: str, note: str | None, title: str | None) -> CategoryName:
+        """A place's category from its own words ("Colom Restaurant"). The list's title
+        ("Gelato in Rome") is only a hint: with the fast model, it decides, title in hand;
+        without it, the title's kind is the best guess."""
+        own = guess_category(name, note)
+        if own or self.classifier is not None:
+            return own or "other"
+        return guess_category(title) or "other"
 
     def _country_at(self, lat: float, lon: float) -> tuple[str, str] | None:
         if self.regions is None:
@@ -270,17 +293,21 @@ class GoogleService:
             return None
 
     def _fill_gaps(self, owner: str) -> None:
-        """Places saved without a country or a category get them: the country of a saved
-        place nearby or of the point, the category from the name or the list's title."""
+        """Places saved without a country or a category get them (the country of a saved
+        place nearby or of the point, the category from the name or the list's title), and
+        a video link written in a place's note becomes its video."""
         saved = self.places.all(owner)
         titles = {lst.url: lst.title for lst in self.lists.all(owner) if lst.url}
         for place in saved:
             update: dict[str, object] = {}
+            why, videos = video_links(place.why)
+            if videos:
+                update["why"] = why
+                update["sources"] = [*videos, *(s for s in place.sources if s not in videos)]
             if place.category == "other":
-                category = guess_category(
-                    place.name, place.why, *(titles.get(s) for s in place.sources)
-                )
-                if category:
+                title = next((titles[s] for s in place.sources if s in titles), None)
+                category = self._category(place.name, place.why, title)
+                if category != "other":
                     update["category"] = category
             if not place.country_code and place.lat is not None and place.lon is not None:
                 near = _nearest(
@@ -296,6 +323,38 @@ class GoogleService:
                     update["country_code"], update["country"] = found
             if update:
                 self.places.update(place.id, owner, **update)
+        self._classify(owner, titles)
+
+    def _classify(self, owner: str, titles: dict[str, str]) -> None:
+        """Places no word gave a category to ("Bao Bao - Ravioleria") are categorised by
+        the fast model, from their name, note and list, once per run."""
+        if self.classifier is None:
+            return
+        todo = [
+            p
+            for p in self.places.all(owner)
+            if p.category == "other" and p.id not in self._classified
+        ][:CLASSIFY_BATCH]
+        if not todo:
+            return
+        self._classified.update(p.id for p in todo)
+        asked = [
+            {
+                "name": p.name,
+                "note": p.why,
+                "list": next((titles[s] for s in p.sources if s in titles), ""),
+            }
+            for p in todo
+        ]
+        try:
+            answers = self.classifier.classify(asked, CATEGORIES)
+        except Exception as e:  # the model is outside: any failure just waits a run
+            log.warning("categories unavailable", extra={"error": str(e)})
+            return
+        for place, answer in zip(todo, answers, strict=True):
+            category = known_category(answer)
+            if category != "other":
+                self.places.update(place.id, owner, category=category)
 
     def _mark(self, owner: str) -> int:
         lists = self.lists.all(owner)

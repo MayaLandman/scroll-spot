@@ -38,9 +38,14 @@ class FallbackGeocoder:
             try:
                 return call(self.first)
             except httpx.HTTPStatusError as e:
+                # Google says why in the body ("Places API (New) has not been used in
+                # project ... or it is disabled"): log it, it is the fix.
+                reason = e.response.text[:300]
                 if e.response.status_code in (401, 403):
                     self.first_on = False
-                    log.warning("google places refused the key; using OpenStreetMap")
+                    log.warning("google places refused the key; using OpenStreetMap: %s", reason)
+                else:
+                    log.warning("google places failed (%s): %s", e.response.status_code, reason)
             except httpx.TransportError:
                 pass
         return call(self.second)

@@ -220,8 +220,9 @@ export const en: Strings = {
       n === 1 ? "Save the place to My lists" : `Save the ${n} places to My lists`,
     fitsTitle: "Would fit this list",
     fitsBody: (title) =>
-      `Places you saved in the same area, of the same kind, that aren't in the list. Google Maps opens them; choose "${title}" there.`,
-    addToGoogleList: "Add to the list in Google Maps",
+      `Places you saved in the same cities, of the same kind, that aren't in the list. Only Google Maps adds to a list: each link opens the place there; tap Save and choose "${title}".`,
+    addToGoogleList: "Save in Google Maps",
+    notInLists: "Not in My lists yet",
     openList: "Open the list",
     saveDay: "This day in Google Maps",
   },

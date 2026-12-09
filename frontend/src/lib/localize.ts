@@ -16,18 +16,19 @@ interface Wordy {
 
 const HEBREW = /[\u0590-\u05FF]/;
 
-/** A place's city in the app's language. A video's analysis names it in English and in
- * the app's language; any other place has it translated (cities from a map come as the
- * map wrote them, "Roma"). */
+/** A place's city in the app's language, by the same rule as the server: a Hebrew-script
+ * name for Hebrew; for English, the analysis' English name (it names the city in English
+ * and in the app's language) or a translation. Until a translation arrives, the city as
+ * saved. */
 export function cityName(place: Wordy, lang: string): string | null {
-  if (place.city && place.city_local) {
-    const own = lang === "en" ? place.city : place.city_local;
-    if (!(lang === "en" && HEBREW.test(own))) return own;
+  const saved = place.city ?? place.city_local ?? null;
+  if (lang === "he") {
+    const names = [place.city_local, place.localized?.he?.city];
+    return names.find((n): n is string => !!n && HEBREW.test(n)) ?? saved;
   }
+  if (place.city && place.city_local && !HEBREW.test(place.city)) return place.city;
   const translated = place.localized?.[lang]?.city;
-  // A Hebrew name is never the English one, whatever a translation said.
-  if (translated && !(lang === "en" && HEBREW.test(translated))) return translated;
-  return place.city ?? place.city_local ?? null;
+  return translated && !HEBREW.test(translated) ? translated : saved;
 }
 
 /** Why a place is recommended, in the app's language once translated. */

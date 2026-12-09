@@ -319,6 +319,36 @@ def test_linked_lists_mark_saved_places_and_stay_in_sync(setup) -> None:
         "Rome",
     )
 
+    # A video in a note becomes the place's video, to watch in the app.
+    reel = "https://www.instagram.com/reel/Dee4mw1R_pG/?igsh=x"
+    google.reader.lists[url].places.append(
+        GooglePlace(name="Manufactus", lat=41.8975, lon=12.4720, note=f"Made to measure {reel}")
+    )
+    client.post("/api/google/sync?force=true")
+    made = next(p for p in client.get("/api/places").json() if p["name"] == "Manufactus")
+    assert (made["why"], made["sources"]) == ("Made to measure", [reel])
+
+    # A name no word explains is categorised by the fast model.
+    asked: list[list[dict[str, str]]] = []
+
+    class Classifier:
+        def classify(self, places, categories):
+            asked.append(places)
+            return ["restaurant" if "Ravioleria" in p["name"] else "nonsense" for p in places]
+
+    google.classifier = Classifier()
+    google.reader.lists[url].places.append(
+        GooglePlace(name="Bao Bao - Ravioleria", lat=41.9055, lon=12.4823, note="Not too busy")
+    )
+    client.post("/api/google/sync?force=true")
+    bao = next(p for p in client.get("/api/places").json() if p["name"] == "Bao Bao - Ravioleria")
+    assert bao["category"] == "restaurant"
+    # The list's title goes along as a hint, not as the answer.
+    bao_asked = {"name": "Bao Bao - Ravioleria", "note": "Not too busy", "list": "Gelato in Rome"}
+    assert bao_asked in asked[0]
+    client.post("/api/google/sync?force=true")
+    assert len(asked) == 1  # asked once a run, even about the places that stayed "other"
+
     # Removed from My lists, an imported place stays removed on the next sync, and
     # comes back only when asked for.
     client.delete(f"/api/places/{supplizio['id']}")
@@ -329,7 +359,7 @@ def test_linked_lists_mark_saved_places_and_stay_in_sync(setup) -> None:
     # A list that can't be read is named, and its last copy is kept.
     del google.reader.lists[url]
     state = client.post("/api/google/sync?force=true").json()
-    assert state["errors"] == ["Gelato in Rome"] and state["lists"][0]["list"]["count"] == 4
+    assert state["errors"] == ["Gelato in Rome"] and state["lists"][0]["list"]["count"] == 6
     assert (
         client.post("/api/google/lists", json={"url": "https://example.com/x"}).status_code == 422
     )

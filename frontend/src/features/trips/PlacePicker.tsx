@@ -7,13 +7,13 @@ import { usePlaces } from "../../api/hooks";
 import type { TripDetail } from "../../api/trips";
 import { useTripChanges } from "../../api/trips";
 import { Button } from "../../components/Button";
-import { CategoryBadge } from "../../components/CategoryIcon";
 import { Sheet } from "../../components/Sheet";
 import { useI18n } from "../../i18n/context";
 import { cityName, nameOf } from "../../lib/localize";
 import { placeMatches } from "../../lib/search";
 import { atDestination, destinationName, type SectionKey } from "../../lib/trips";
-import { categoryLabel } from "../../lib/categories";
+import { categoryEmoji, categoryLabel } from "../../lib/categories";
+import { groupByCategory } from "../../lib/grouping";
 
 /** Places to add to a section of the trip: saved ones (those at its destination first,
  * or any of the lists, searchable), or a new one found by name, shown on the map to look
@@ -143,49 +143,55 @@ export function PlacePicker({
                 </button>
               ))}
             </div>
-            <ul className="-mx-2 max-h-[45dvh] space-y-1 overflow-y-auto px-2">
+            <div className="-mx-2 max-h-[45dvh] space-y-4 overflow-y-auto px-2">
               {shown.length === 0 && (
-                <li className="py-6 text-center text-[15px] text-secondary">
-                  {t.trips.pickerNone}
-                </li>
+                <p className="py-6 text-center text-[15px] text-secondary">{t.trips.pickerNone}</p>
               )}
-              {shown.map((place) => {
-                const on = chosen.includes(place.id);
-                return (
-                  <li key={place.id}>
-                    <button
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => toggle(place.id)}
-                      className={clsx(
-                        "flex w-full items-center gap-3 rounded-2xl p-2.5 text-start transition-colors",
-                        on ? "bg-accent-soft" : "hover:bg-soft",
-                      )}
-                    >
-                      <CategoryBadge category={place.category} size="sm" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-semibold">{nameOf(place, lang)}</span>
-                        <span className="block truncate text-[13px] text-secondary">
-                          {inTrip.has(place.id)
-                            ? t.trips.inPlan
-                            : [categoryLabel(t.categories, place.category), cityName(place, lang)]
-                                .filter(Boolean)
-                                .join(" · ")}
-                        </span>
-                      </span>
-                      <span
-                        className={clsx(
-                          "grid size-6 shrink-0 place-items-center rounded-full",
-                          on ? "bg-accent text-accent-ink" : "ring-1 ring-hairline",
-                        )}
-                      >
-                        {on && <Check className="size-3.5" strokeWidth={3} aria-hidden />}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+              {groupByCategory(shown).map(({ category, places: group }) => (
+                <section key={category} aria-label={categoryLabel(t.categoriesPlural, category)}>
+                  <h3 className="sticky top-0 z-10 flex items-center gap-2 bg-surface px-1 py-1.5 text-[15px] font-semibold">
+                    <span aria-hidden>{categoryEmoji(category)}</span>
+                    {categoryLabel(t.categoriesPlural, category)}
+                    <span className="font-normal text-tertiary">{group.length}</span>
+                  </h3>
+                  <ul className="space-y-1">
+                    {group.map((place) => {
+                      const on = chosen.includes(place.id);
+                      return (
+                        <li key={place.id}>
+                          <button
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => toggle(place.id)}
+                            className={clsx(
+                              "flex w-full items-center gap-3 rounded-2xl p-2.5 text-start transition-colors",
+                              on ? "bg-accent-soft" : "hover:bg-soft",
+                            )}
+                          >
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate font-semibold">
+                                {nameOf(place, lang)}
+                              </span>
+                              <span className="block truncate text-[13px] text-secondary">
+                                {inTrip.has(place.id) ? t.trips.inPlan : cityName(place, lang)}
+                              </span>
+                            </span>
+                            <span
+                              className={clsx(
+                                "grid size-6 shrink-0 place-items-center rounded-full",
+                                on ? "bg-accent text-accent-ink" : "ring-1 ring-hairline",
+                              )}
+                            >
+                              {on && <Check className="size-3.5" strokeWidth={3} aria-hidden />}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              ))}
+            </div>
             <Button
               className="w-full"
               size="lg"

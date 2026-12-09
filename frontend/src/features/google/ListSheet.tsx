@@ -1,31 +1,46 @@
 import { Check, ExternalLink, Unlink } from "lucide-react";
+import type { ReactNode } from "react";
 
+import type { SavedPlace } from "../../api/client";
 import { useImportGoogleList, useUnlinkGoogleList, type LinkedList } from "../../api/google";
 import { usePlaces } from "../../api/hooks";
 import { Button } from "../../components/Button";
 import { CategoryBadge } from "../../components/CategoryIcon";
+import { Fold } from "../../components/Fold";
 import { Sheet } from "../../components/Sheet";
 import { useI18n } from "../../i18n/context";
-import { cityName, nameOf } from "../../lib/localize";
-import { SaveToGoogleButton } from "./SaveToGoogle";
+import { groupByCity, groupByCountry } from "../../lib/grouping";
+import { categoryLabel } from "../../lib/categories";
+import { nameOf, whyOf } from "../../lib/localize";
+import { googleMapsUrl } from "../../lib/mapsLinks";
+import { flag } from "../../lib/places";
 
-/** One linked list, to manage: its places and which are in My lists (saving the rest),
- * the saved places that would fit it (added through Google Maps, the only way into a
- * Google list), opening it, and unlinking it. */
+/** One linked list, to manage: its places by country and city (which are in My lists,
+ * saving the rest), the saved places in the same cities that would fit it, each a tap
+ * away from Google Maps' own Save (the only way into a Google list), opening it, and
+ * unlinking it. */
 export function ListSheet({ item, onClose }: { item: LinkedList | null; onClose: () => void }) {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const places = usePlaces().data ?? [];
   const importList = useImportGoogleList();
   const unlink = useUnlinkGoogleList();
   if (!item) return null;
   const { list, entries, missing, suggested } = item;
+  const byId = new Map(places.map((p) => [p.id, p]));
+  const inList = entries.flatMap((e) => (e.saved_id && byId.get(e.saved_id)) || []);
+  const notSaved = entries.filter((e) => !e.saved_id);
+  const notes = new Map(
+    entries.flatMap((e) => (e.saved_id && e.note ? [[e.saved_id, e.note]] : [])),
+  );
   const fitting = places.filter((p) => suggested.includes(p.id));
 
   return (
     <Sheet
       open
       onClose={onClose}
-      title={`${list.icon ? `${list.icon} ` : ""}${list.title}`}
+      title={
+        list.icon && !list.title.includes(list.icon) ? `${list.icon} ${list.title}` : list.title
+      }
       closeLabel={t.guided.close}
     >
       <div className="space-y-5">
@@ -60,44 +75,40 @@ export function ListSheet({ item, onClose }: { item: LinkedList | null; onClose:
             <h3 className="text-[17px] font-semibold">
               {t.google.inThisList} · {t.google.places(list.count)}
             </h3>
-            <ul className="-mx-2 max-h-[38dvh] space-y-0.5 overflow-y-auto px-2">
-              {entries.map((entry, i) => (
-                <li key={i} className="flex items-start gap-3 rounded-2xl px-2 py-2">
-                  <span
-                    className={
-                      entry.saved_id
-                        ? "mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-accent text-accent-ink"
-                        : "mt-0.5 size-5 shrink-0 rounded-full ring-1 ring-hairline"
-                    }
+            <ByPlace
+              places={inList}
+              row={(p) => (
+                <PlaceLine
+                  place={p}
+                  note={notes.get(p.id)}
+                  mark={<Check className="size-3" strokeWidth={3} aria-hidden />}
+                />
+              )}
+            />
+            {notSaved.length > 0 && (
+              <Fold summary={<h4 className="font-semibold">{t.google.notInLists}</h4>}>
+                <ul className="space-y-1">
+                  {notSaved.map((e, i) => (
+                    <li key={i} className="px-1">
+                      <bdi className="font-semibold">{e.name}</bdi>
+                      {e.note && (
+                        <span className="block text-[14px] text-secondary">
+                          <bdi>{e.note}</bdi>
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                {missing > 0 && (
+                  <Button
+                    className="w-full"
+                    disabled={importList.isPending}
+                    onClick={() => importList.mutate(list.id)}
                   >
-                    {entry.saved_id && <Check className="size-3" strokeWidth={3} aria-hidden />}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-semibold">
-                      <bdi>{entry.name}</bdi>
-                    </span>
-                    {entry.note && (
-                      <span className="block text-[14px] text-secondary">
-                        <bdi>{entry.note}</bdi>
-                      </span>
-                    )}
-                    {!entry.saved_id && (
-                      <span className="block text-[13px] text-tertiary">
-                        {t.google.notSavedYet}
-                      </span>
-                    )}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            {missing > 0 && (
-              <Button
-                className="w-full"
-                disabled={importList.isPending}
-                onClick={() => importList.mutate(list.id)}
-              >
-                {t.google.saveMissing(missing)}
-              </Button>
+                    {t.google.saveMissing(missing)}
+                  </Button>
+                )}
+              </Fold>
             )}
           </section>
         )}
@@ -106,28 +117,121 @@ export function ListSheet({ item, onClose }: { item: LinkedList | null; onClose:
           <section className="space-y-2">
             <h3 className="text-[17px] font-semibold">{t.google.fitsTitle}</h3>
             <p className="text-[14px] text-secondary">{t.google.fitsBody(list.title)}</p>
-            <ul className="flex flex-wrap gap-1.5">
-              {fitting.map((p) => (
-                <li
-                  key={p.id}
-                  className="flex items-center gap-2 rounded-full bg-soft py-1 ps-1 pe-3 text-[14px]"
-                >
-                  <CategoryBadge category={p.category} size="sm" />
-                  <span>
-                    <bdi>{nameOf(p, lang)}</bdi>
-                  </span>
-                  <span className="text-tertiary">{cityName(p, lang)}</span>
-                </li>
-              ))}
-            </ul>
-            <SaveToGoogleButton
-              variant="secondary"
-              label={t.google.addToGoogleList}
-              ids={fitting.map((p) => p.id)}
+            <ByPlace
+              places={fitting}
+              row={(p) => (
+                <PlaceLine
+                  place={p}
+                  action={
+                    <a
+                      href={googleMapsUrl(p)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-accent-soft px-3 text-[13px] font-semibold text-accent"
+                    >
+                      <ExternalLink className="size-3.5" aria-hidden />
+                      {t.google.addToGoogleList}
+                    </a>
+                  }
+                />
+              )}
             />
           </section>
         )}
       </div>
     </Sheet>
+  );
+}
+
+/** Places by country, then city, each level folding, like My lists. */
+function ByPlace({ places, row }: { places: SavedPlace[]; row: (place: SavedPlace) => ReactNode }) {
+  const { t, lang } = useI18n();
+  const countries = groupByCountry(
+    groupByCity(places, t.lists.unknownCity, lang),
+    lang,
+    t.lists.unknownCountry,
+  );
+  const several = countries.length > 1;
+  return (
+    <div className="space-y-1">
+      {countries.map((country) => {
+        const cities = country.cities.map((city) => (
+          <Fold
+            key={city.key}
+            defaultOpen
+            summary={
+              <span className="flex items-baseline gap-2">
+                <span className="text-[16px] font-semibold">{city.city}</span>
+                <span className="text-[13px] text-secondary">
+                  {t.google.places(city.places.length)}
+                </span>
+              </span>
+            }
+          >
+            <ul className="space-y-0.5">
+              {city.places.map((p) => (
+                <li key={p.id}>{row(p)}</li>
+              ))}
+            </ul>
+          </Fold>
+        ));
+        return several ? (
+          <Fold
+            key={country.key}
+            defaultOpen
+            summary={
+              <span className="text-[17px] font-semibold">
+                {flag(country.code)} {country.name}
+              </span>
+            }
+          >
+            {cities}
+          </Fold>
+        ) : (
+          <div key={country.key}>{cities}</div>
+        );
+      })}
+    </div>
+  );
+}
+
+function PlaceLine({
+  place,
+  note,
+  mark,
+  action,
+}: {
+  place: SavedPlace;
+  note?: string;
+  mark?: ReactNode;
+  action?: ReactNode;
+}) {
+  const { t, lang } = useI18n();
+  const why = note ?? whyOf(place, lang);
+  return (
+    <div className="flex items-start gap-3 rounded-2xl px-1 py-1.5">
+      {mark ? (
+        <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-accent text-accent-ink">
+          {mark}
+        </span>
+      ) : (
+        <CategoryBadge category={place.category} size="sm" />
+      )}
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">
+          <bdi>{nameOf(place, lang)}</bdi>
+        </span>
+        <span className="block text-[13px] text-secondary">
+          {categoryLabel(t.categories, place.category)}
+          {why ? (
+            <>
+              {" · "}
+              <bdi>{why}</bdi>
+            </>
+          ) : null}
+        </span>
+      </span>
+      {action}
+    </div>
   );
 }

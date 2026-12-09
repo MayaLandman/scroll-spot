@@ -249,5 +249,6 @@ class NominatimGeocoder:
             phone_display=_first_of(tags, "phone", "contact:phone"),
             website=_first_of(tags, "website", "contact:website"),
             reservable={"yes": True, "no": False}.get(tags.get("reservation", "")),
+            summary=_first_of(tags, f"description:{language}", "description"),
             maps_url=found.maps_url,
         )

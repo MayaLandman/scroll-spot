@@ -35,7 +35,7 @@ log = logging.getLogger(__name__)
 
 BASE = "https://places.googleapis.com/v1"
 TYPES: dict[Kind, list[str]] = {
-    "sights": ["tourist_attraction", "museum", "historical_landmark"],
+    "sights": ["tourist_attraction", "museum"],
     "restaurants": ["restaurant"],
     "cafes": ["cafe", "coffee_shop"],
     "bars": ["bar", "wine_bar", "pub"],
@@ -56,7 +56,7 @@ LIST_FIELDS = [
     "rating",
     "userRatingCount",
     "priceLevel",
-    "currentOpeningHours.openNow",
+    "currentOpeningHours",
 ]
 DETAIL_FIELDS = [
     *LIST_FIELDS,
@@ -69,6 +69,7 @@ DETAIL_FIELDS = [
     "utcOffsetMinutes",
     "reservable",
     "editorialSummary",
+    "generativeSummary",
     "photos",
 ]
 
@@ -280,7 +281,9 @@ class GooglePlacesGeocoder:
             phone_display=hit.get("nationalPhoneNumber") or hit.get("internationalPhoneNumber"),
             website=hit.get("websiteUri"),
             reservable=hit.get("reservable"),
-            summary=_text(hit.get("editorialSummary")),
+            # Google's own line about the place, or its AI overview where it has one.
+            summary=_text(hit.get("editorialSummary"))
+            or _text((hit.get("generativeSummary") or {}).get("overview")),
             photo=self._photo(hit),
             maps_url=found.maps_url,
             google_place_id=found.google_place_id,

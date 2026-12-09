@@ -133,7 +133,8 @@ def test_google_ranks_nearby_places_by_popularity() -> None:
     [found] = _google(answer).nearby("restaurants", (41.9, 12.48), "he")
     body = sent[0].read().decode()
     assert '"rankPreference":"POPULARITY"' in body.replace(" ", "")
-    assert "places.rating" in sent[0].headers["X-Goog-FieldMask"]
+    mask = sent[0].headers["X-Goog-FieldMask"].split(",")
+    assert "places.rating" in mask and "places.currentOpeningHours" in mask
     assert (found.ref, found.city, found.country_code) == ("google:ChIJ1", "Roma", "IT")
     assert (found.rating, found.rating_count, found.price_level, found.open_now) == (
         4.6,
@@ -151,6 +152,7 @@ def test_google_details_with_hours_and_a_photo() -> None:
         "websiteUri": "https://www.salumeriaroscioli.com/",
         "reservable": True,
         "utcOffsetMinutes": 60,
+        "generativeSummary": {"overview": {"text": "Deli and wine bar known for its carbonara."}},
         "priceRange": {
             "startPrice": {"currencyCode": "EUR", "units": "40"},
             "endPrice": {"currencyCode": "EUR", "units": "60"},
@@ -175,6 +177,7 @@ def test_google_details_with_hours_and_a_photo() -> None:
 
     details = _google(answer).details("google:ChIJ1", "he")
     assert details and details.kind == "Restaurant" and details.reservable
+    assert details.summary == "Deli and wine bar known for its carbonara."
     assert details.hours and details.hours.periods[0].opens == "12:30"
     assert details.hours.utc_offset_minutes == 60 and details.hours.open_now is True
     assert details.price_range and (details.price_range.low, details.price_range.high) == (40, 60)

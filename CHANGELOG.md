@@ -9,6 +9,12 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - **A day's route on the map.** Tapping a day (its chip in the header, or "Show this day on the map") frames its stops, fades the rest and draws the walk or drive between them in the day's colour (`POST /api/routes`, OSRM; straight dashed lines when routing is down).
 - **Trip covers drawn for the destination:** one flat icon on a bold ground, like a travel book (the Colosseum for Rome, lemons for Italy, Fuji for Japan, and twenty more), the sun over hills anywhere else. A destination typed by hand gets its country, for its cover and flag.
 - **Google Maps lists, managed and live.** Linked lists are cards with their icon, how many places, how many are in My lists, and what would fit them; they are read again every few minutes while the app is open. New places in a list come into My lists by themselves, with the note saved in the list as why, a category from the place's name or the list's title, and the country; a place removed from My lists stays removed. Each list opens to see its places, save the missing ones, add fitting saved places through Google Maps, open or unlink it. A list Google shows as empty says how to share it.
+- Tapping a stop's pin shows its whole day: the day's stops framed and its route drawn, like tapping the day.
+- A video link in a Google list's note ("ספר בעיצוב אישי https://www.instagram.com/reel/...") becomes the place's video, watched in the app; the rest of the note is why it was saved. Places imported before are fixed on the next sync.
+- Places no word categorises ("Bao Bao - Ravioleria") are categorised by the fast model from their name, note and list; a list's title ("Gelato in Rome") is a hint, not the answer.
+- A linked list opens grouped by country and city, and the saved places that would fit it come with a link each that opens the place in Google Maps, to save it to the list there.
+- "Add a place" groups saved places by category.
+- `scrollspot google-check` checks the Places API (New) too: what a place's card gets (rating, open now, hours, description, photo, phone), or Google's reason for refusing.
 - Hebrew searches that OpenStreetMap can't match ("הותיקן") are searched again in English; found places carry Google's exact id (Maps Tools), so "Google Maps" opens that one place.
 
 ### Changed
@@ -25,6 +31,8 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - Shared lists whose places sit elsewhere in Google's answer are read (places are found by their shape).
 - OpenStreetMap results showed the place's name again at the start of a long address; they show street and city now.
 - The picker's title said "Add from my lists" on the search tab.
+- A city analysed in English ("Barcelona") stays English in Hebrew no more: a city is named in Hebrew only by a Hebrew name, and translated otherwise.
+- Google place details asked for fields in a way Google may refuse (a sub-field of the opening hours, a newer place type), which silently fell back to OpenStreetMap; they ask for plain fields now, and Google's reason for any refusal is logged. Descriptions fall back to Google's AI overview where there is no editorial one.
 
 ### Added
 - **Everything follows the app's language.** Switching to English (or back) translates, once and with the fast model, every saved place's "why", Hebrew place names (כיכר הבימה: Habima Square) and the summaries of recent searches; the originals are kept (`POST /api/translate`, migration 0005 for job summaries). Trips are named after their destination in the current language ("Trip to Rome" / "טיול לרומא") unless renamed, and the base map's own labels switch language too.

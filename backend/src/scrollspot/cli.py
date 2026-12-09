@@ -246,8 +246,13 @@ def google_check(
         typer.Argument(help='Places to look up, e.g. "Roscioli, Rome". Default: three in Rome.'),
     ] = None,
 ) -> None:
-    """Check that saving to Google Maps works with this server's GOOGLE_MAPS_API_KEY: looks
-    the places up and prints the link that saves them as a list in Google Maps."""
+    """Check this server's GOOGLE_MAPS_API_KEY: the Maps Tools API (saving places to Google
+    Maps as a list) and the Places API (New) (each place's card: photo, rating, opening
+    hours, open now, phone, description). Prints what works and Google's own reason for
+    what doesn't."""
+    import httpx
+
+    from scrollspot.adapters.maps.google_places import GooglePlacesGeocoder
     from scrollspot.adapters.maps.maps_tools import MapsTools, NameQuery
     from scrollspot.core.config import get_settings
 
@@ -256,14 +261,48 @@ def google_check(
         console.print("[red]GOOGLE_MAPS_API_KEY is not set in backend/.env[/]")
         raise typer.Exit(1)
     queries = names or ["Roscioli, Rome", "Giolitti, Rome", "Pantheon, Rome"]
-    answer = MapsTools(key).resolve([NameQuery(q) for q in queries])
-    for query, place_id in zip(queries, answer.place_ids, strict=True):
+
+    console.print("[bold]Maps Tools API[/] (saving lists to Google Maps)")
+    try:
+        answer = MapsTools(key).resolve([NameQuery(q) for q in queries])
+    except httpx.HTTPStatusError as e:
+        console.print(f"[red]refused ({e.response.status_code}):[/] {e.response.text[:400]}")
+    else:
+        for query, place_id in zip(queries, answer.place_ids, strict=True):
+            found = "[green]found[/]" if place_id else "[red]not found[/]"
+            console.print(f"  {found}  {query}  {place_id or ''}")
+        if answer.save_url:
+            console.print("  Open this on your phone to save them as a list in Google Maps:")
+            print("  " + answer.save_url)
+
+    console.print("\n[bold]Places API (New)[/] (place cards: hours, open now, photos)")
+    places = GooglePlacesGeocoder(key, "he")
+    try:
+        hits = places.search(queries[0], language="he", limit=1)
+        details = places.details(hits[0].ref, "he") if hits else None
+    except httpx.HTTPStatusError as e:
+        console.print(f"[red]refused ({e.response.status_code}):[/] {e.response.text[:400]}")
         console.print(
-            f"{'[green]found[/]' if place_id else '[red]not found[/]'}  {query}  {place_id or ''}"
+            "  Enable it at https://console.cloud.google.com/apis/library/"
+            "places.googleapis.com for the project of this key."
         )
-    if answer.save_url:
-        console.print("\nOpen this on your phone to save them as a list in Google Maps:")
-        print(answer.save_url)
+        return
+    if details is None:
+        console.print(f"[red]nothing found for[/] {queries[0]}")
+        return
+    hours = details.hours
+    rows = {
+        "name": details.name,
+        "rating": f"{details.rating} ({details.rating_count})" if details.rating else None,
+        "open now": None if not hours or hours.open_now is None else str(hours.open_now),
+        "hours": hours.week[0] if hours and hours.week else None,
+        "description": details.summary,
+        "photo": details.photo.url[:60] if details.photo else None,
+        "phone": details.phone_display,
+    }
+    for label, value in rows.items():
+        mark = "[green]ok[/]  " if value else "[yellow]none[/]"
+        console.print(f"  {mark} {label}: {value or ''}")
 
 
 @app.command()

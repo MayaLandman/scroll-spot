@@ -53,6 +53,10 @@ def make_app(settings: Settings, tmp_path: Path):
         container.discovery.geocoder = None
         container.discovery.tools = None
         container.routes.router = None
+        # Nor any model: tests that need one hand in a fake.
+        container.google.classifier = None
+        container.discovery.translator = None
+        container.translations.translator = None
         apps.append(app)
         return app
 

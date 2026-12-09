@@ -86,9 +86,13 @@ export function Planner({ trip }: { trip: TripDetail }) {
     setPicked(stopId);
     showMap();
   };
+  // A tapped stop shows its whole day: the day's stops framed and its route drawn.
   const choosePin = (id: string | null) => {
     setPicked(id);
-    if (id && wide && foundIndex(id) === null) scrollToStop(id);
+    if (!id || foundIndex(id) !== null) return;
+    const section = sectionOf(plan, id);
+    setFocusedDay(typeof section === "number" ? section : null);
+    if (wide) scrollToStop(id);
   };
   const phoneMap = mapOpen && !wide;
 

@@ -226,6 +226,14 @@ export function MapView({
     };
   }, [points]);
 
+  // The room a card takes over the bottom of the map: most of a phone's map, a third of a
+  // wide one.
+  const cardSpace = () => {
+    if (!renderCard) return 0;
+    const { clientHeight = 0, clientWidth = 0 } = container.current ?? {};
+    return Math.round(clientHeight * (clientWidth < 640 ? 0.62 : 0.36));
+  };
+
   // Frame the places (or the chosen ones) whenever which places they are changes.
   const framing = (frame ?? points.map((p) => p.id)).join("|");
   const framed = useRef(false);
@@ -235,7 +243,12 @@ export function MapView({
     const inFrame = points.filter((p) => wanted.has(p.id));
     if (!instance || inFrame.length === 0) return;
     instance.fitBounds(boundsOf(inFrame), {
-      padding: { top: 64, bottom: active && renderCard ? 260 : 64, left: 64, right: 64 },
+      padding: {
+        top: 64,
+        bottom: active ? Math.max(64, cardSpace() + 24) : 64,
+        left: 64,
+        right: 64,
+      },
       maxZoom: 15,
       duration: framed.current ? 500 : 0,
     });
@@ -244,25 +257,32 @@ export function MapView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [framing, blank]);
 
-  // The active pin stands out, and the map flies to it.
+  // The active pin stands out. The map moves only when the pin is out of sight or under
+  // the card, and not at all when the view was just framed around it (a tapped stop
+  // frames its day, route and all).
+  const lastFraming = useRef(framing);
   useEffect(() => {
     const instance = map.current;
     markers.current.forEach((marker, id) =>
       marker.getElement().classList.toggle("pin-active", id === active),
     );
+    const reframed = lastFraming.current !== framing;
+    lastFraming.current = framing;
     const marker = active ? markers.current.get(active) : undefined;
-    if (!instance || !marker) return;
-    // Keep the pin above the card that opens over the bottom of the map (most of a
-    // phone's map, a third of a wide one).
+    if (!instance || !marker || reframed) return;
+    const below = cardSpace();
+    const at = instance.project(marker.getLngLat());
     const { clientHeight = 0, clientWidth = 0 } = container.current ?? {};
-    const below = renderCard ? Math.round(clientHeight * (clientWidth < 640 ? 0.62 : 0.36)) : 0;
-    instance.flyTo({
+    const seen =
+      at.x > 32 && at.x < clientWidth - 32 && at.y > 32 && at.y < clientHeight - below - 32;
+    if (seen) return;
+    instance.easeTo({
       center: marker.getLngLat(),
-      zoom: Math.max(instance.getZoom(), 14),
       padding: { top: 0, bottom: below, left: 0, right: 0 },
+      duration: 500,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, points]);
+  }, [active, points, framing]);
 
   // A day's route, in its colour.
   useEffect(() => {

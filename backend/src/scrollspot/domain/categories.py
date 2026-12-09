@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from typing import Annotated, Any, Literal, get_args
+from typing import Annotated, Any, Literal, cast, get_args
 
 from pydantic import BeforeValidator
 
@@ -39,14 +39,14 @@ CATEGORIES: tuple[str, ...] = get_args(CategoryName)
 _ALIASES = {"pastry": "dessert", "food": "restaurant", "fast_food": "street_food"}
 
 
-def _known(value: Any) -> str:
+def known_category(value: Any) -> CategoryName:
     """Any category in, one of the app's out ("other" for one it doesn't know)."""
     text = str(value or "").strip().casefold().replace(" ", "_")
     text = _ALIASES.get(text, text)
-    return text if text in CATEGORIES else "other"
+    return cast(CategoryName, text) if text in CATEGORIES else "other"
 
 
-Category = Annotated[CategoryName, BeforeValidator(_known)]
+Category = Annotated[CategoryName, BeforeValidator(known_category)]
 
 # The more specific kinds first: a "pizza restaurant" is a pizzeria.
 KEYWORDS: list[tuple[CategoryName, tuple[str, ...]]] = [

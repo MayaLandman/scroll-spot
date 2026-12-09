@@ -12,7 +12,6 @@ import logging
 
 import httpx
 
-from scrollspot.adapters.llm.base import LLMReplyError
 from scrollspot.adapters.llm.translate import Translator
 from scrollspot.adapters.maps.maps_tools import MapsTools, NameQuery
 from scrollspot.adapters.maps.matching import place_url
@@ -106,7 +105,7 @@ class Discovery:
             return None
         try:
             return self.translator.translate([query], "en", names=True)[0]
-        except (LLMReplyError, OSError, ValueError) as e:
+        except Exception as e:  # the model is outside: search goes on without it
             log.warning("query translation failed", extra={"error": str(e)})
             return None
 
