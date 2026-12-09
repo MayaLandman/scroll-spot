@@ -5,18 +5,14 @@
 - `GoogleListReader` reads a list the user shared, from its share link. Google has no API
   for lists, so this uses the request the list page itself makes. It is undocumented and
   can change: everything that depends on it fails softly with `ListUnavailable`.
-- `parse_takeout` reads the lists in a Google Takeout export, the official way out.
 """
 
 from __future__ import annotations
 
-import csv
-import io
 import json
 import re
 import secrets
 from dataclasses import dataclass
-from pathlib import PurePath
 from urllib.parse import parse_qs, quote, unquote, urlencode, urlparse
 
 import httpx
@@ -175,67 +171,3 @@ class GoogleListReader:
         except httpx.HTTPError as e:
             raise ListUnavailable("Google Maps did not answer") from e
         return parse_list_payload(resp.text, list_id, url)
-
-
-# --- Takeout ------------------------------------------------------------------------
-
-
-def _cid_from(url: str) -> str | None:
-    found = re.search(r"(0x[0-9a-f]+:0x[0-9a-f]+)", url) or re.search(r"[?&]cid=(\d+)", url)
-    return found.group(1) if found else None
-
-
-def _from_csv(title: str, text: str) -> list[GooglePlace]:
-    """Takeout's Saved/<list>.csv: Title, Note, URL, ... One row per place, no coordinates
-    unless the row is a dropped pin."""
-    places = []
-    for row in csv.DictReader(io.StringIO(text)):
-        name = (row.get("Title") or "").strip()
-        link = row.get("URL") or ""
-        pin = re.search(r"/search/(-?\d+\.\d+),\s*(-?\d+\.\d+)", link)
-        lat, lon = (float(pin.group(1)), float(pin.group(2))) if pin else (None, None)
-        if name or pin:
-            # A dropped pin has no title: it is named by where it is.
-            places.append(
-                GooglePlace(name=name or f"{lat}, {lon}", lat=lat, lon=lon, cid=_cid_from(link))
-            )
-    return places
-
-
-def _from_geojson(text: str) -> list[GooglePlace]:
-    """Takeout's "Saved Places.json" (starred places), in its old and new spellings."""
-    places = []
-    for feature in json.loads(text).get("features", []):
-        props = feature.get("properties") or {}
-        loc = props.get("location") or props.get("Location") or {}
-        name = loc.get("name") or loc.get("Business Name") or props.get("Title")
-        lon, lat = ((feature.get("geometry") or {}).get("coordinates") or [0, 0])[:2]
-        if not name:
-            continue
-        places.append(
-            GooglePlace(
-                name=name,
-                address=loc.get("address") or loc.get("Address"),
-                lat=lat or None,
-                lon=lon or None,
-                cid=_cid_from(props.get("google_maps_url") or props.get("Google Maps URL") or ""),
-            )
-        )
-    return places
-
-
-def parse_takeout(filename: str, text: str) -> GoogleList | None:
-    """One file from a Takeout export as a list, or None if it is not a list file."""
-    path = PurePath(filename)
-    title = path.stem
-    try:
-        if path.suffix.lower() == ".csv":
-            places = _from_csv(title, text)
-        elif path.suffix.lower() in {".json", ".geojson"}:
-            places = _from_geojson(text)
-        else:
-            return None
-    except (ValueError, csv.Error):
-        return None
-    slug = re.sub(r"\W+", "-", title.casefold()).strip("-") or "list"
-    return GoogleList(id=f"takeout-{slug}", title=title, source="takeout", places=places)

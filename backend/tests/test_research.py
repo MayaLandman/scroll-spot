@@ -246,3 +246,19 @@ def test_an_event_links_to_where_it_is_not_to_its_name() -> None:
     shop = Finding(name="Petit Verre", address="Yehuda HaLevi 44, Tel Aviv")
     assert maps_link(shop, google) == "https://g/augies"
     assert query(maps_link(shop)) == "Petit Verre, Yehuda HaLevi 44, Tel Aviv"
+
+
+def test_addresses_are_tidied_for_map_searches() -> None:
+    from scrollspot.domain.models import GeoMatch, ResolvedPlace
+    from scrollspot.domain.names import tidy_address
+
+    messy = "זרחין 13 (ליד Augie's ומסעדת Augustine), אזור התעשייה, רעננה, זרחין 13, רעננה, ישראל"
+    assert tidy_address(messy) == "זרחין 13, אזור התעשייה, רעננה, ישראל"
+    # A result cached before the fix opens at the tidy address too.
+    fair = ResolvedPlace(
+        name="יריד חנוכה",
+        category="market",
+        venue="זרחין 13 (ליד Augie's)",
+        geo=GeoMatch(provider="web", name="x", address=messy, lat=32.19, lon=34.87, maps_url="old"),
+    )
+    assert "query=%D7%96%D7%A8%D7%97%D7%99%D7%9F+13%2C+%D7%90" in fair.maps_url

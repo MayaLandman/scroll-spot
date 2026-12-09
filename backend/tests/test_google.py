@@ -17,7 +17,6 @@ from scrollspot.adapters.google_maps import (
     Resolution,
     list_id_of,
     parse_list_payload,
-    parse_takeout,
 )
 from scrollspot.domain.google import GoogleList, GooglePlace, same_place, similar_names
 from scrollspot.domain.library import SavedPlace
@@ -141,42 +140,6 @@ def test_reader_fails_softly() -> None:
     )
     with pytest.raises(ListUnavailable):
         parse_list_payload("not json", "x", "u")
-
-
-def test_takeout_lists_and_starred_places() -> None:
-    csv_text = (
-        "Title,Note,URL,Tags,Comment\n"
-        "Roscioli,,https://www.google.com/maps/place/Roscioli/data=!4m2!3m1!1s0x132f:0x9a,,\n"
-        ',,"https://www.google.com/maps/search/41.9,12.48",,\n'
-    )
-    lst = parse_takeout("Takeout/Saved/Rome eats.csv", csv_text)
-    assert lst and (lst.id, lst.title, lst.source) == ("takeout-rome-eats", "Rome eats", "takeout")
-    assert [(p.name, p.lat, p.cid) for p in lst.places] == [
-        ("Roscioli", None, "0x132f:0x9a"),
-        ("41.9, 12.48", 41.9, None),
-    ]
-    starred = {
-        "features": [
-            {
-                "geometry": {"coordinates": [34.7635, 32.07]},
-                "properties": {"location": {"name": "Manta Ray", "address": "Tel Aviv"}},
-            },
-            {
-                "geometry": {"coordinates": [0, 0]},
-                "properties": {
-                    "Location": {"Business Name": "Giolitti"},
-                    "Google Maps URL": "http://maps.google.com/?cid=77",
-                },
-            },
-        ]
-    }
-    lst = parse_takeout("Saved Places.json", json.dumps(starred))
-    assert lst and [(p.name, p.lat, p.cid) for p in lst.places] == [
-        ("Manta Ray", 32.07, None),
-        ("Giolitti", None, "77"),
-    ]
-    assert parse_takeout("archive_browser.html", "<html>") is None
-    assert parse_takeout("broken.json", "{") is None
 
 
 # --- matching ------------------------------------------------------------------------
@@ -350,20 +313,6 @@ def test_linked_lists_mark_saved_places_and_stay_in_sync(setup) -> None:
     assert client.delete("/api/google/lists/L1").json()["lists"] == []
     assert client.delete("/api/google/lists/L1").status_code == 404
     assert client.post("/api/google/lists/L1/import").status_code == 404
-
-
-def test_takeout_upload_marks_places(setup) -> None:
-    client, _, _ = setup
-    files = [
-        {
-            "name": "Saved/Tel Aviv.csv",
-            "text": "Title,Note,URL\nManta Ray,,https://www.google.com/maps/place/x\n",
-        },
-        {"name": "archive_browser.html", "text": "<html>"},
-    ]
-    state = client.post("/api/google/takeout", json={"files": files}).json()
-    assert state["marked"] == 1
-    assert [x["list"]["source"] for x in state["lists"]] == ["takeout"]
 
 
 def test_sponsored_posts_are_recognised() -> None:

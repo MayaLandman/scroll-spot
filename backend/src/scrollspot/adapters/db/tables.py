@@ -84,7 +84,7 @@ class TripRow(Base):
 
 
 class GoogleListRow(Base):
-    """A Google Maps list the user linked (or uploaded from Takeout), as last read."""
+    """A Google Maps list the user linked, as last read."""
 
     __tablename__ = "google_lists"
 

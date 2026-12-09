@@ -118,7 +118,7 @@ export function directionsUrl(place: {
   const where = place.address || place.city;
   const destination =
     place.byAddress && where
-      ? where.replace(/\s*\([^)]*\)/g, "")
+      ? tidyAddress(where)
       : where && !where.startsWith(place.name)
         ? `${place.name}, ${where}`
         : (where ?? place.name);
@@ -208,4 +208,14 @@ export function whyOf(
  * English (כיכר הבימה: Habima Square); otherwise as saved. */
 export function nameOf(place: { name: string; names?: Record<string, string> }, lang: string) {
   return place.names?.[lang] ?? place.name;
+}
+
+/** An address as a map search wants it: no notes in brackets, nothing said twice. */
+export function tidyAddress(text: string): string {
+  const parts: string[] = [];
+  for (const raw of text.replace(/\s*\([^)]*\)/g, "").split(",")) {
+    const part = raw.trim();
+    if (part && !parts.some((p) => p.toLowerCase() === part.toLowerCase())) parts.push(part);
+  }
+  return parts.join(", ");
 }

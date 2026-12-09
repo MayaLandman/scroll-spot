@@ -7,6 +7,7 @@ import { SharePage } from "../features/share/SharePage";
 import { NewTripPage } from "../features/trips/NewTripPage";
 import { TripPage } from "../features/trips/TripPage";
 import { TripsPage } from "../features/trips/TripsPage";
+import { VideoPlayerProvider } from "../components/VideoPlayer";
 import { I18nProvider } from "../i18n/I18n";
 import { Shell, type RouteHandle } from "./Shell";
 
@@ -32,7 +33,9 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <I18nProvider>
-        <RouterProvider router={router} />
+        <VideoPlayerProvider>
+          <RouterProvider router={router} />
+        </VideoPlayerProvider>
       </I18nProvider>
     </QueryClientProvider>
   );

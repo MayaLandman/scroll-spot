@@ -1,11 +1,12 @@
 import { clsx } from "clsx";
-import { AlertTriangle, Check, Globe, Info, Play } from "lucide-react";
+import { AlertTriangle, Check, Globe, Info } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { useI18n } from "../i18n/context";
 import { categoryColor } from "../lib/categories";
 import { CategoryBadge, CategoryIcon } from "./CategoryIcon";
 import { VideoSource } from "./VideoSource";
+import { WatchButton } from "./VideoPlayer";
 
 /** Notes that need no action: the Google Maps link still finds the place. */
 const INFO_REASONS = new Set(["not_found", "approximate"]);
@@ -25,7 +26,8 @@ export interface PlaceRowData {
   videos?: string[];
   /** The words in the video that name it, and when it shows. */
   quote?: string | null;
-  moment?: { label: string; href?: string | null } | null;
+  /** When the place shows in the video, and the video to play from there. */
+  moment?: { label: string; at: number; video: string } | null;
 }
 
 /** One place in an inset grouped list: number or icon, name, details, actions. */
@@ -79,23 +81,9 @@ export function PlaceRow({ data, actions }: { data: PlaceRowData; actions?: Reac
                 {data.quote}
               </q>
             )}
-            {data.moment &&
-              (data.moment.href ? (
-                <a
-                  href={data.moment.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 font-semibold text-accent hover:underline"
-                >
-                  <Play className="size-3" fill="currentColor" aria-hidden />
-                  {data.moment.label}
-                </a>
-              ) : (
-                <span className="inline-flex items-center gap-1">
-                  <Play className="size-3" aria-hidden />
-                  {data.moment.label}
-                </span>
-              ))}
+            {data.moment && (
+              <WatchButton url={data.moment.video} at={data.moment.at} label={data.moment.label} />
+            )}
           </p>
         )}
         {data.videos && <VideoSource urls={data.videos} />}

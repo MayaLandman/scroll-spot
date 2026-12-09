@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { atMoment, clock, extractLinks, isGoogleMapsLink, platformOf, shortLink } from "./links";
+import { clock, extractLinks, isGoogleMapsLink, platformOf, shortLink } from "./links";
 
 describe("extractLinks", () => {
   it("finds links in share text and drops trailing punctuation", () => {
@@ -41,14 +41,9 @@ describe("shortLink", () => {
 });
 
 describe("moments and Google Maps links", () => {
-  it("prints a second as a clock and deep-links YouTube only", () => {
+  it("prints a second as a clock", () => {
     expect(clock(0)).toBe("0:00");
     expect(clock(72.4)).toBe("1:12");
-    expect(atMoment("https://www.youtube.com/watch?v=abc", 12)).toBe(
-      "https://www.youtube.com/watch?v=abc&t=12s",
-    );
-    expect(atMoment("https://youtu.be/abc", 3)).toBe("https://youtu.be/abc?t=3s");
-    expect(atMoment("https://www.tiktok.com/@a/video/1", 12)).toBeNull();
   });
 
   it("tells a Google Maps link from a video", () => {

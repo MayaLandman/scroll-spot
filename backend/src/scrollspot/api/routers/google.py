@@ -13,8 +13,6 @@ from scrollspot.services.google import GoogleNotConfigured
 
 router = APIRouter(prefix="/api/google", tags=["google"])
 
-MAX_FILE = 5_000_000
-
 
 class SaveRequest(Schema):
     place_ids: list[str] = Field(min_length=1, max_length=500)
@@ -22,15 +20,6 @@ class SaveRequest(Schema):
 
 class LinkRequest(Schema):
     url: str = Field(min_length=8, max_length=2000)
-
-
-class TakeoutFile(Schema):
-    name: str = Field(max_length=300)
-    text: str = Field(max_length=MAX_FILE)
-
-
-class TakeoutUpload(Schema):
-    files: list[TakeoutFile] = Field(min_length=1, max_length=200)
 
 
 @router.get("", summary="Linked Google Maps lists and whether saving to Google is set up")
@@ -52,11 +41,6 @@ def link_list(body: LinkRequest, google: Google, owner: Owner) -> GoogleState:
         return google.link(owner, body.url)
     except ListUnavailable as e:
         raise HTTPException(422, str(e)) from e
-
-
-@router.post("/takeout", summary="Lists from a Google Takeout export (Saved/*.csv, *.json)")
-def upload_takeout(body: TakeoutUpload, google: Google, owner: Owner) -> GoogleState:
-    return google.upload(owner, [(f.name, f.text) for f in body.files])
 
 
 @router.post("/sync", summary="Read the linked lists again and mark what is in them")

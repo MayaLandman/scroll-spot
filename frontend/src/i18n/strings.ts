@@ -155,9 +155,6 @@ const he = {
     link: "חיבור",
     linked: "הרשימה חוברה",
     unreadable: "לא הצלחתי לקרוא את הרשימה. בגוגל מפות פתחו אותה, לחצו שיתוף והעתיקו את הקישור.",
-    takeout: "העלאת קבצים מ-Google Takeout",
-    takeoutHelp: "איך מורידים אותם?",
-    fromTakeout: "מקובץ Takeout",
     listMeta: (count: number, matched: number) =>
       `${count === 1 ? "מקום אחד" : `${count} מקומות`}, ${matched} מהם גם כאן`,
     importMissing: (n: number) => (n === 1 ? "הוספת המקום החסר" : `הוספת ${n} החסרים`),
@@ -174,7 +171,13 @@ const he = {
   evidence: {
     sponsored: "ממומן",
     sponsoredHint: "היוצר סימן את הסרטון כשיתוף פעולה או מתנה",
-    at: (time: string) => `בדקה ${time} בסרטון`,
+    at: (time: string) => `מופיע בסרטון ב-${time}`,
+  },
+  video: {
+    title: "הסרטון",
+    watch: "צפייה בסרטון",
+    seekTo: (time: string) => `המקום מופיע ב-${time}`,
+    openOriginal: "פתיחה באפליקציה המקורית",
   },
   search: {
     placeholder: "מקום, עיר, מדינה או קישור לסרטון",
@@ -432,9 +435,6 @@ const en: Strings = {
     link: "Link",
     linked: "List linked",
     unreadable: "Couldn't read that list. In Google Maps, open it, tap Share and copy the link.",
-    takeout: "Upload files from Google Takeout",
-    takeoutHelp: "How do I get them?",
-    fromTakeout: "From a Takeout file",
     listMeta: (count, matched) =>
       `${count === 1 ? "1 place" : `${count} places`}, ${matched} also here`,
     importMissing: (n) => (n === 1 ? "Add the missing place" : `Add the ${n} missing`),
@@ -451,7 +451,13 @@ const en: Strings = {
   evidence: {
     sponsored: "Sponsored",
     sponsoredHint: "The creator marked this video as a paid or gifted collaboration",
-    at: (time) => `at ${time} in the video`,
+    at: (time) => `Shows at ${time} in the video`,
+  },
+  video: {
+    title: "The video",
+    watch: "Watch the video",
+    seekTo: (time) => `The place shows at ${time}`,
+    openOriginal: "Open in the original app",
   },
   search: {
     placeholder: "Place, city, country or video link",

@@ -2,7 +2,7 @@
 
 Out: saved places become a list the user saves in Google Maps (`save_to_maps`), with
 Google's place id stored on each place so links open exactly it. Back: the user links
-their Google Maps lists (a share link, or a Takeout file), and every saved place found in
+their Google Maps lists by their share links, and every saved place found in
 one is marked as added, on every sync, with no box to tick.
 """
 
@@ -14,7 +14,7 @@ from collections.abc import Iterator
 from typing import Protocol
 from urllib.parse import quote_plus
 
-from scrollspot.adapters.google_maps import ListUnavailable, MapsTools, NameQuery, parse_takeout
+from scrollspot.adapters.google_maps import ListUnavailable, MapsTools, NameQuery
 from scrollspot.domain.google import (
     GoogleList,
     GoogleListSummary,
@@ -130,14 +130,6 @@ class GoogleService:
     def link(self, owner: str, url: str) -> GoogleState:
         """Link a list by its share link. `ListUnavailable` if it can't be read."""
         self.lists.save(self.reader.read(url), owner)
-        return self.state(owner, marked=self._mark(owner))
-
-    def upload(self, owner: str, files: list[tuple[str, str]]) -> GoogleState:
-        """Lists from a Google Takeout export: Saved/*.csv and Saved Places.json."""
-        for name, text in files:
-            lst = parse_takeout(name, text)
-            if lst and lst.places:
-                self.lists.save(lst, owner)
         return self.state(owner, marked=self._mark(owner))
 
     def sync(self, owner: str, force: bool = False) -> GoogleState:

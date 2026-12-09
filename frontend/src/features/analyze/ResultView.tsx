@@ -17,7 +17,7 @@ import { MapView } from "../../components/MapView";
 import { PlaceRow } from "../../components/PlaceRow";
 import { useGoogleEnabled } from "../../api/google";
 import { useI18n } from "../../i18n/context";
-import { atMoment, clock } from "../../lib/links";
+import { clock } from "../../lib/links";
 import { cityName, placeNote, toNewPlace, type MapPoint } from "../../lib/places";
 import { SaveToGoogleButton } from "../google/SaveToGoogle";
 import { GuidedAdd, type GuidedItem } from "../guided/GuidedAdd";
@@ -177,7 +177,8 @@ export function ResultView({ job }: { job: Job }) {
                     place.timestamp != null
                       ? {
                           label: t.evidence.at(clock(place.timestamp)),
-                          href: atMoment(job.url, place.timestamp),
+                          at: place.timestamp,
+                          video: job.url,
                         }
                       : null,
                 }}

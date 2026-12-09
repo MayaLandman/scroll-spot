@@ -1,14 +1,13 @@
 import { clsx } from "clsx";
-import { FileUp, RefreshCw, X } from "lucide-react";
+import { RefreshCw, X } from "lucide-react";
 
-import { useEffect, useRef, type ChangeEvent } from "react";
+import { useEffect, useRef } from "react";
 
 import {
   useGoogle,
   useImportGoogleList,
   useSyncGoogle,
   useUnlinkGoogleList,
-  useUploadTakeout,
   type LinkedList,
 } from "../../api/google";
 import { Fold } from "../../components/Fold";
@@ -16,18 +15,15 @@ import { useI18n } from "../../i18n/context";
 import { timeAgo } from "../../lib/time";
 import { LinkListForm } from "./LinkListForm";
 
-const MAX_FILE = 5_000_000;
-
 /** The user's Google Maps lists, linked: what is in them is marked here by itself. Opening
  * the page reads them again when the last read is a few minutes old. */
 export function GooglePanel() {
   const { t } = useI18n();
   const google = useGoogle();
   const sync = useSyncGoogle();
-  const upload = useUploadTakeout();
   const synced = useRef(false);
   const lists = google.data?.lists ?? [];
-  const linked = lists.some((l) => l.list.source === "link");
+  const linked = lists.length > 0;
 
   useEffect(() => {
     if (synced.current || !linked) return;
@@ -35,17 +31,7 @@ export function GooglePanel() {
     sync.mutate(false);
   }, [linked, sync]);
 
-  const readFiles = async (e: ChangeEvent<HTMLInputElement>) => {
-    const files = [...(e.target.files ?? [])].filter((f) => f.size <= MAX_FILE);
-    e.target.value = "";
-    if (files.length) {
-      upload.mutate(
-        await Promise.all(files.map(async (f) => ({ name: f.name, text: await f.text() }))),
-      );
-    }
-  };
-
-  const state = sync.data ?? upload.data;
+  const state = sync.data;
   return (
     <section className="rounded-3xl bg-surface px-5 py-2 ring-1 ring-hairline">
       <Fold
@@ -75,25 +61,6 @@ export function GooglePanel() {
         )}
         <LinkListForm />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pb-3">
-          <label className="inline-flex cursor-pointer items-center gap-2 text-[15px] font-semibold text-accent hover:underline">
-            <FileUp className="size-4" aria-hidden />
-            {t.google.takeout}
-            <input
-              type="file"
-              multiple
-              accept=".csv,.json"
-              onChange={readFiles}
-              className="sr-only"
-            />
-          </label>
-          <a
-            href="https://takeout.google.com/settings/takeout/custom/save"
-            target="_blank"
-            rel="noreferrer"
-            className="text-[14px] text-secondary underline-offset-2 hover:underline"
-          >
-            {t.google.takeoutHelp}
-          </a>
           {linked && (
             <button
               type="button"
@@ -136,9 +103,7 @@ function ListRow({ item }: { item: LinkedList }) {
         )}
         <p className="text-[13px] text-secondary">
           {t.google.listMeta(list.count, matched)} ·{" "}
-          {list.source === "takeout"
-            ? t.google.fromTakeout
-            : t.google.synced(timeAgo(new Date(list.synced_at * 1000).toISOString(), lang))}
+          {t.google.synced(timeAgo(new Date(list.synced_at * 1000).toISOString(), lang))}
         </p>
       </div>
       {missing > 0 && (

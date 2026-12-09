@@ -1,7 +1,10 @@
 import { useI18n } from "../i18n/context";
 import { shortLink } from "../lib/links";
+import { embedUrl } from "../lib/video";
+import { WatchButton } from "./VideoPlayer";
 
-/** Which video a recommendation came from: "מתוך:" and the link to it. */
+/** Which video a recommendation came from: "מתוך:", the link to it, and a button that
+ * plays it here. */
 export function VideoSource({ urls }: { urls: string[] }) {
   const { t } = useI18n();
   if (urls.length === 0) return null;
@@ -20,6 +23,9 @@ export function VideoSource({ urls }: { urls: string[] }) {
           {shortLink(url)}
         </a>
       ))}
+      {urls.some((url) => embedUrl(url)) && (
+        <WatchButton url={urls.find((url) => embedUrl(url))!} label={t.video.watch} />
+      )}
     </p>
   );
 }

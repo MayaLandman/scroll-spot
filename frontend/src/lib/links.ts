@@ -36,18 +36,6 @@ export function clock(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-/** The video at a given second, where the platform's links can say so (YouTube). */
-export function atMoment(url: string, seconds: number): string | null {
-  if (platformOf(url) !== "youtube") return null;
-  try {
-    const u = new URL(url);
-    u.searchParams.set("t", `${Math.max(0, Math.round(seconds))}s`);
-    return u.toString();
-  } catch {
-    return null;
-  }
-}
-
 /** A link that opens Google Maps (a shared list, most often), not a video. */
 export function isGoogleMapsLink(url: string): boolean {
   try {

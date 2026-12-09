@@ -310,7 +310,7 @@ The tests don't need network access or API keys: yt-dlp, Claude and the geocoder
 
 - **Respect the platforms' terms.** This tool is meant for personal use on public posts you're allowed to view. Rate-limit large batches, and don't redistribute downloaded media.
 - Instagram often requires a logged-in session. Use cookies from your own browser, and never share them.
-- Google Maps saved lists have no API, so adding places stays a guided tap per place; importing existing lists from Google Takeout is next.
+- Google Maps lists have no API: places go out through Google's Resolution API (a link that saves them as a list), and lists come back by their share links, read the way the list page reads them. Google's official Data Portability API could read saved lists after a Google sign-in, but serves users in the European Economic Area and needs an app review.
 - Geocoding by name can pick the wrong branch of a chain. Verification flags the obvious cases; when it matters, check the `address` and `match_score` fields.
 
 ## Roadmap
@@ -319,7 +319,7 @@ The tests don't need network access or API keys: yt-dlp, Claude and the geocoder
 - [x] Layered backend with Postgres, migrations and a Redis job queue
 - [x] Installable web app with a share target and a guided path into Google Maps
 - [x] Sign in with Google, per-user history and lists, guest-to-account merge
-- [ ] Import existing Google Maps lists from Google Takeout
+- [x] Save places to Google Maps as lists, and link Google Maps lists back by their share links
 - [ ] Usage limits per user
 - [ ] Browser extension that adds places to Google Maps lists from the user's own tab
 - [ ] A labelled set of real posts, and numbers per backend

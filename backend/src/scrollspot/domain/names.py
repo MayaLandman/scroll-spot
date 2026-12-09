@@ -26,3 +26,14 @@ def city_country(address: str | None) -> tuple[str | None, str | None]:
         return None, None
     words = [w for w in parts[-2].split() if not re.search(r"\d", w) and not w.isupper()]
     return (" ".join(words) or None), parts[-1]
+
+
+def tidy_address(text: str | None) -> str:
+    """An address as a map search wants it: no notes in brackets, nothing said twice.
+    "זרחין 13 (ליד Augie's), רעננה, זרחין 13, רעננה, ישראל" -> "זרחין 13, רעננה, ישראל"."""
+    parts: list[str] = []
+    for part in re.sub(r"\s*\([^)]*\)", "", text or "").split(","):
+        part = part.strip()
+        if part and part.casefold() not in (p.casefold() for p in parts):
+            parts.append(part)
+    return ", ".join(parts)

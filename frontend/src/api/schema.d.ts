@@ -367,23 +367,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/google/takeout": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Lists from a Google Takeout export (Saved/*.csv, *.json) */
-        post: operations["upload_takeout_api_google_takeout_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/google/sync": {
         parameters: {
             query?: never;
@@ -636,9 +619,9 @@ export interface components {
             url: string | null;
             /**
              * Source
-             * @enum {string}
+             * @constant
              */
-            source: "link" | "takeout";
+            source: "link";
             /** Count */
             count: number;
             /** Synced At */
@@ -1338,18 +1321,6 @@ export interface components {
              * @description Day index from the start date; null: places to visit
              */
             day: number | null;
-        };
-        /** TakeoutFile */
-        TakeoutFile: {
-            /** Name */
-            name: string;
-            /** Text */
-            text: string;
-        };
-        /** TakeoutUpload */
-        TakeoutUpload: {
-            /** Files */
-            files: components["schemas"]["TakeoutFile"][];
         };
         /** Transcript */
         Transcript: {
@@ -2251,39 +2222,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LinkRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GoogleState"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    upload_takeout_api_google_takeout_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TakeoutUpload"];
             };
         };
         responses: {

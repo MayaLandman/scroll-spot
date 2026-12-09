@@ -37,8 +37,8 @@ class GooglePlace(Schema):
 class GoogleList(Schema):
     id: str
     title: str
-    url: str | None = Field(default=None, description="Share link; none for a Takeout file")
-    source: Literal["link", "takeout"]
+    url: str | None = Field(default=None, description="The list's share link")
+    source: Literal["link"] = "link"
     places: list[GooglePlace] = Field(default_factory=list)
     synced_at: float = Field(default_factory=time.time)
 
@@ -47,7 +47,7 @@ class GoogleListSummary(Schema):
     id: str
     title: str
     url: str | None
-    source: Literal["link", "takeout"]
+    source: Literal["link"]
     count: int
     synced_at: float
 

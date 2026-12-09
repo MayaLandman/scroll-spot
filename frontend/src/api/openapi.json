@@ -1087,47 +1087,6 @@
         }
       }
     },
-    "/api/google/takeout": {
-      "post": {
-        "tags": [
-          "google"
-        ],
-        "summary": "Lists from a Google Takeout export (Saved/*.csv, *.json)",
-        "operationId": "upload_takeout_api_google_takeout_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TakeoutUpload"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GoogleState"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/google/sync": {
       "post": {
         "tags": [
@@ -1762,10 +1721,7 @@
           },
           "source": {
             "type": "string",
-            "enum": [
-              "link",
-              "takeout"
-            ],
+            "const": "link",
             "title": "Source"
           },
           "count": {
@@ -3451,44 +3407,6 @@
           "day"
         ],
         "title": "Stop"
-      },
-      "TakeoutFile": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "maxLength": 300,
-            "title": "Name"
-          },
-          "text": {
-            "type": "string",
-            "maxLength": 5000000,
-            "title": "Text"
-          }
-        },
-        "type": "object",
-        "required": [
-          "name",
-          "text"
-        ],
-        "title": "TakeoutFile"
-      },
-      "TakeoutUpload": {
-        "properties": {
-          "files": {
-            "items": {
-              "$ref": "#/components/schemas/TakeoutFile"
-            },
-            "type": "array",
-            "maxItems": 200,
-            "minItems": 1,
-            "title": "Files"
-          }
-        },
-        "type": "object",
-        "required": [
-          "files"
-        ],
-        "title": "TakeoutUpload"
       },
       "Transcript": {
         "properties": {

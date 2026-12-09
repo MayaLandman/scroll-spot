@@ -4,7 +4,6 @@ them by the address, venue or coordinates the research found."""
 from __future__ import annotations
 
 import logging
-import re
 import statistics
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -12,6 +11,7 @@ from urllib.parse import quote_plus
 
 from scrollspot.adapters.geocoding import Geocoder
 from scrollspot.domain.models import Finding, GeoMatch, LLMUsage, ResolvedPlace
+from scrollspot.domain.names import tidy_address
 from scrollspot.domain.ports import PlaceResearcher
 from scrollspot.domain.verify import FAR_KM, haversine_km
 
@@ -26,9 +26,7 @@ def maps_link(finding: Finding, match: GeoMatch | None = None) -> str:
     if match and match.provider == "google" and not finding.venue:
         return match.maps_url
     where = (finding.address or finding.venue) if finding.venue else None
-    query = where or ", ".join(x for x in (finding.name, finding.address) if x)
-    # "(next to Augie's)" helps a person, not a map search.
-    query = re.sub(r"\s*\([^)]*\)", "", query).strip(" ,")
+    query = tidy_address(where or ", ".join(x for x in (finding.name, finding.address) if x))
     return "https://www.google.com/maps/search/?api=1&query=" + quote_plus(query)
 
 
@@ -89,7 +87,8 @@ class WebResearch:
                     log.info("could not pin %s from %s", place.name, finding.address)
                     return
                 label = f"{finding.name} ({finding.venue})" if finding.venue else finding.name
-                where = ", ".join(x for x in (finding.venue, finding.address) if x)
+                # The street address alone: the venue is on the place already.
+                where = tidy_address(finding.address or finding.venue)
                 place.geo = GeoMatch(
                     provider="web",
                     name=label,

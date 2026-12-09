@@ -41,11 +41,6 @@ export const useLinkGoogleList = () =>
     unwrap(await api.POST("/api/google/lists", { body: { url } })),
   );
 
-export const useUploadTakeout = () =>
-  useGoogleChange(async (files: { name: string; text: string }[]) =>
-    unwrap(await api.POST("/api/google/takeout", { body: { files } })),
-  );
-
 export const useSyncGoogle = () =>
   useGoogleChange(async (force: boolean) =>
     unwrap(await api.POST("/api/google/sync", { params: { query: { force } } })),

@@ -137,6 +137,12 @@ class ResolvedPlace(Place):
         """The matched place on Google Maps, or a search for it."""
         from urllib.parse import quote_plus
 
+        if self.geo and self.venue and self.geo.provider == "web" and self.geo.address:
+            # An event or pop-up: Google Maps knows its address, not its name.
+            from scrollspot.domain.names import tidy_address
+
+            query = tidy_address(self.geo.address)
+            return "https://www.google.com/maps/search/?api=1&query=" + quote_plus(query)
         if self.geo:
             return self.geo.maps_url
         query = ", ".join(x for x in (self.name, self.address_hint, self.city, self.country) if x)

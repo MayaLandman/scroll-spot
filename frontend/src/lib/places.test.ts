@@ -8,6 +8,7 @@ import {
   googleMapsUrl,
   groupByCity,
   groupByCountry,
+  tidyAddress,
 } from "./places";
 
 const place = (name: string, city: string | null, category = "cafe", code = "IT"): SavedPlace => ({
@@ -152,5 +153,8 @@ describe("directions to an event", () => {
       byAddress: true,
     });
     expect(new URL(url).searchParams.get("destination")).toBe("זרחין 13, רעננה");
+    expect(tidyAddress("זרחין 13 (ליד Augie's), רעננה, זרחין 13, רעננה, ישראל")).toBe(
+      "זרחין 13, רעננה, ישראל",
+    );
   });
 });
