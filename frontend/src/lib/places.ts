@@ -71,6 +71,8 @@ export interface MapPoint {
   city?: string | null;
   why?: string | null;
   mapsUrl?: string | null;
+  address?: string | null;
+  placeId?: string | null;
   videos?: string[];
   flagged?: boolean;
   approximate?: boolean;
@@ -95,9 +97,21 @@ export function groupByCategory<T extends { category: string }>(places: T[]): Ca
   }));
 }
 
-/** Google Maps directions to a spot, from wherever the user is (Maps asks or knows). */
-export function directionsUrl(lat: number, lon: number): string {
-  return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`;
+/** Google Maps directions to a place, from wherever the user is. By name and address
+ * (and Google's own id when the lookup gave one), so Maps opens the place itself: given
+ * bare coordinates, it names the destination after whatever landmark is nearest. */
+export function directionsUrl(place: {
+  name: string;
+  address?: string | null;
+  city?: string | null;
+  placeId?: string | null;
+}): string {
+  const where = place.address || place.city;
+  const destination =
+    where && !where.startsWith(place.name) ? `${place.name}, ${where}` : (where ?? place.name);
+  const params = new URLSearchParams({ api: "1", destination });
+  if (place.placeId) params.set("destination_place_id", place.placeId);
+  return `https://www.google.com/maps/dir/?${params}`;
 }
 
 /** A place's city in the app's language: the local name the analysis gave in Hebrew, the

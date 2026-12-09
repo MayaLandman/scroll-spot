@@ -86,7 +86,7 @@ function popupContent(point: MapPoint, { t, dir }: Pick<I18n, "t" | "dir">): HTM
   }
   const actions = el("div", "map-popup-actions");
   const go = el("a", "map-popup-go", t.map.navigate);
-  go.href = directionsUrl(point.lat, point.lon);
+  go.href = directionsUrl(point);
   go.target = "_blank";
   go.rel = "noreferrer";
   actions.append(go);

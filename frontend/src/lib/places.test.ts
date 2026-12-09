@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SavedPlace } from "../api/client";
-import { categoriesOf, flag, groupByCity } from "./places";
+import { categoriesOf, directionsUrl, flag, groupByCity } from "./places";
 
 const place = (name: string, city: string | null, category = "cafe", code = "IT"): SavedPlace => ({
   id: name,
@@ -68,5 +68,32 @@ describe("notes and categories", () => {
       ["cafe", 2],
       ["bar", 1],
     ]);
+  });
+});
+
+describe("directionsUrl", () => {
+  const params = (url: string) => new URL(url).searchParams;
+
+  it("asks Maps for the place by name and address, not a bare point", () => {
+    const url = directionsUrl({ name: "כיכר 44", address: "דיזנגוף 44, תל אביב", city: "תל אביב" });
+    expect(params(url).get("destination")).toBe("כיכר 44, דיזנגוף 44, תל אביב");
+    expect(params(url).get("api")).toBe("1");
+  });
+
+  it("does not repeat a name the address already starts with, and adds Google's id", () => {
+    const url = directionsUrl({
+      name: "Giolitti",
+      address: "Giolitti, Via degli Uffici 40",
+      placeId: "ChIJ1",
+    });
+    expect(params(url).get("destination")).toBe("Giolitti, Via degli Uffici 40");
+    expect(params(url).get("destination_place_id")).toBe("ChIJ1");
+  });
+
+  it("falls back to the city, then the name alone", () => {
+    expect(params(directionsUrl({ name: "Giolitti", city: "Rome" })).get("destination")).toBe(
+      "Giolitti, Rome",
+    );
+    expect(params(directionsUrl({ name: "Giolitti" })).get("destination")).toBe("Giolitti");
   });
 });

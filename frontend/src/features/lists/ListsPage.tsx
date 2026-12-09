@@ -114,6 +114,7 @@ function CitySection({ group }: { group: CityGroup }) {
             city: cityName(p, lang),
             why: p.why,
             mapsUrl: p.maps_url,
+            address: p.address,
             videos: p.sources,
           },
         ]

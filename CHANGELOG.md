@@ -5,6 +5,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Fixed
+- "Directions" opened Google Maps at the pin's coordinates, which Maps names after the nearest landmark. It now asks for the place by name and address (and Google's place id when known), so Maps opens the place itself.
 - Downloads that need separate video and audio merged (common on Instagram) failed on machines without a system ffmpeg: yt-dlp now uses the same ffmpeg as the rest of the app, including the copy bundled with imageio-ffmpeg. With no ffmpeg at all it asks only for ready-made files, and the error says to install ffmpeg instead of suggesting cookies.
 
 ### Changed
