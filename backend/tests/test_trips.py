@@ -213,3 +213,13 @@ def test_search_history_follows_the_language(make_app) -> None:
     assert client.post("/api/translate", json={"language": "en"}).json() == {"places": 0, "jobs": 1}
     [summary] = client.get("/api/jobs").json()
     assert (summary["language"], summary["translations"]) == ("he", {"en": "[en] 7 מקומות ברומא"})
+
+
+def test_no_llm_means_no_translator(settings, monkeypatch) -> None:
+    from scrollspot.services import backends
+
+    def nothing(_settings):
+        raise ValueError("No LLM backend available")
+
+    monkeypatch.setattr(backends, "resolve_backend", nothing)
+    assert backends.make_translator(settings) is None

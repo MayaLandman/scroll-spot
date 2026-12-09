@@ -83,7 +83,11 @@ def make_translator(settings: Settings) -> Translator | None:
     from scrollspot.adapters.llm.claude_code import claude_cli
     from scrollspot.adapters.llm.translate import ClaudeApiTranslator, ClaudeCodeTranslator
 
-    match resolve_backend(settings):
+    try:
+        backend = resolve_backend(settings)
+    except ValueError:  # no LLM at all: the app still runs, texts stay as saved
+        return None
+    match backend:
         case "api" if settings.anthropic_api_key:
             return ClaudeApiTranslator(settings.anthropic_api_key, settings.fast_model)
         case "claude-code" if cli := claude_cli():
