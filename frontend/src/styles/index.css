@@ -1,46 +1,48 @@
 @import "tailwindcss";
 @import "maplibre-gl/dist/maplibre-gl.css";
-@import "@fontsource-variable/fredoka/index.css";
+@import "./fonts.css";
 @import "@fontsource/assistant/400.css";
 @import "@fontsource/assistant/600.css";
 @import "@fontsource/assistant/700.css";
 
-/* ScrollSpot design tokens.
-   White space and one warm accent (hibiscus) for pins and the main action; lagoon green
-   for "already in Google Maps"; every category gets its own colour (lib/categories). */
+/* ScrollSpot design tokens: light, warm and natural. Linen and cream grounds, a deep
+   sage for actions and pins' focus, green-black ink, a handwritten face for headings.
+   Every category keeps its own colour (lib/categories); the hibiscus pin lives on in
+   the logo. Every text pair here passes 4.5:1. */
 :root {
-  --canvas: #ffffff;
-  --soft: #f6f6f9;
-  --surface: #ffffff;
-  --ink: #1b1a2e;
-  --secondary: #66657a;
-  --tertiary: #a3a2b4;
-  --hairline: #ebeaf1;
-  --fill: #f1f0f5;
-  --accent: #e6396a;
+  --canvas: #f7f2e9;
+  --soft: #efe8db;
+  --surface: #fffdf8;
+  --ink: #2d3a2f;
+  --secondary: #636b5e;
+  --tertiary: #a6ab9f;
+  --hairline: #e6dccb;
+  --fill: #ece5d7;
+  --accent: #4e6547;
   --accent-ink: #ffffff;
-  --accent-soft: #fdebf0;
-  --success: #14a38b;
-  --warning: #e8930c;
-  --warning-soft: #fff4e2;
+  --accent-soft: #e9ecdf;
+  --success: #3f7a5c;
+  --warning: #c98a1e;
+  --warning-soft: #f8ecd2;
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --canvas: #121220;
-    --soft: #1a1a2b;
-    --surface: #1e1e30;
-    --ink: #f3f2f8;
-    --secondary: #a09fb3;
-    --tertiary: #6c6b80;
-    --hairline: #2d2c42;
-    --fill: #2a2940;
-    --accent: #ff5285;
-    --accent-soft: #3a1a29;
-    --success: #2cc7a9;
-    --warning: #ffb547;
-    --warning-soft: #3a2c12;
+    --canvas: #1c221d;
+    --soft: #222a23;
+    --surface: #252d26;
+    --ink: #eef0e6;
+    --secondary: #a9b0a0;
+    --tertiary: #6d7568;
+    --hairline: #343d34;
+    --fill: #2f382f;
+    --accent: #a3bd97;
+    --accent-ink: #1c221d;
+    --accent-soft: #2f3a2d;
+    --success: #7fc29d;
+    --warning: #e8b45a;
+    --warning-soft: #3a3018;
     color-scheme: dark;
   }
 }
@@ -65,9 +67,9 @@
   --color-action-ink: var(--accent-ink);
   --color-pin: var(--accent);
   --font-sans: "Assistant", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Fredoka Variable", "Assistant", system-ui, sans-serif;
+  --font-display: "Playpen Sans Hebrew Variable", "Assistant", system-ui, sans-serif;
   --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
-  --shadow-card: 0 1px 2px rgb(27 26 46 / 0.04), 0 6px 20px rgb(27 26 46 / 0.06);
+  --shadow-card: 0 1px 2px rgb(45 58 47 / 0.05), 0 10px 28px -16px rgb(45 58 47 / 0.35);
 }
 
 @layer base {
@@ -300,7 +302,7 @@ details.fold[open] > summary .fold-chevron {
 }
 .map-popup-go {
   background: var(--accent);
-  color: #ffffff;
+  color: var(--accent-ink);
 }
 .map-popup-open {
   background: var(--surface);

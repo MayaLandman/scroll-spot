@@ -221,7 +221,7 @@ function SavedRow({ place }: { place: SavedPlace }) {
             onClick={() => update.mutate({ id: place.id, in_google: !place.in_google })}
             className={clsx(
               "grid size-9 place-items-center rounded-full transition-colors",
-              place.in_google ? "bg-success text-white" : "bg-fill text-secondary",
+              place.in_google ? "bg-success text-surface" : "bg-fill text-secondary",
             )}
           >
             <Check className="size-4" strokeWidth={3} aria-hidden />

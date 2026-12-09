@@ -59,7 +59,7 @@ export function JobProgress({ job, compact = false }: { job: Job; compact?: bool
               )}
             >
               {done ? (
-                <span className="grid size-6 place-items-center rounded-full bg-success text-white">
+                <span className="grid size-6 place-items-center rounded-full bg-success text-surface">
                   <Check className="size-3.5" strokeWidth={3} aria-hidden />
                 </span>
               ) : (

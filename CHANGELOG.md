@@ -4,6 +4,9 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Changed
+- A lighter, warmer look: linen and cream grounds, a deep sage for actions, green-black ink, cards with a soft green-tinted shadow, and Playpen Sans Hebrew (handwritten) for headings. Every text pair passes 4.5:1, which also fixes white text on the old pink buttons. The dark theme follows the same palette. The icon keeps its hibiscus pin on a linen tile with a sage screen.
+
 ### Added
 - Places appear while a video is still being analysed. A fast model (Haiku) reads the title and description as soon as the video is downloaded, in parallel with transcription and OCR, so places listed there are on the map within seconds. Each place is published the moment it is pinned, and web research keeps pinning the rest in the background, 6 at a time.
 - The full analysis has the final word: its places and reasons replace the description's guesses, keeping pins already found. If it fails, the description's places are kept with a warning instead of failing the job.

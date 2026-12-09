@@ -122,7 +122,7 @@ export function Shell() {
               <span className="relative">
                 <Icon className="size-6" strokeWidth={1.8} aria-hidden />
                 {!!badge && (
-                  <span className="absolute -end-2.5 -top-1 min-w-4 rounded-full bg-accent px-1 text-[10px] leading-4 text-white">
+                  <span className="absolute -end-2.5 -top-1 min-w-4 rounded-full bg-accent px-1 text-[10px] leading-4 text-accent-ink">
                     {badge}
                   </span>
                 )}

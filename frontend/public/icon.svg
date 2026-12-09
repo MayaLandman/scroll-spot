@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="114" fill="#FFF1F5"/>
+  <rect width="512" height="512" rx="114" fill="#F3ECDF"/>
   <g transform="rotate(-9 236 260)">
     <!-- full-screen video, For You style -->
-    <rect x="132" y="80" width="208" height="356" rx="46" fill="#FFD6E2"/>
-    <g fill="none" stroke="#1B1A2E" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="132" y="80" width="208" height="356" rx="46" fill="#DCE5D2"/>
+    <g fill="none" stroke="#2D3A2F" stroke-linecap="round" stroke-linejoin="round">
       <!-- feed tabs -->
       <path d="M190 122h26" stroke-width="10" opacity=".35"/>
       <path d="M236 122h40" stroke-width="10"/>
@@ -18,14 +18,14 @@
       <rect x="132" y="80" width="208" height="356" rx="46" stroke-width="15"/>
     </g>
     <!-- the place in the video -->
-    <path d="M222 298s52-47 52-90a52 52 0 0 0-104 0c0 43 52 90 52 90z" fill="#E6396A" stroke="#1B1A2E" stroke-width="15" stroke-linejoin="round"/>
-    <circle cx="222" cy="208" r="18" fill="#FFF1F5"/>
+    <path d="M222 298s52-47 52-90a52 52 0 0 0-104 0c0 43 52 90 52 90z" fill="#E6396A" stroke="#2D3A2F" stroke-width="15" stroke-linejoin="round"/>
+    <circle cx="222" cy="208" r="18" fill="#F3ECDF"/>
   </g>
-  <g fill="none" stroke="#1B1A2E" stroke-width="15" stroke-linecap="round" stroke-linejoin="round">
+  <g fill="none" stroke="#2D3A2F" stroke-width="15" stroke-linecap="round" stroke-linejoin="round">
     <!-- finger swiping up -->
-    <path d="M306 486V356a24 24 0 0 1 48 0v76" fill="#FFF1F5"/>
-    <path d="M354 418v-12a22 22 0 0 1 44 0v20a22 22 0 0 1 40 6v54" fill="#FFF1F5"/>
-    <path d="M306 430c-14-10-40-12-50 6-8 14 4 28 16 40l14 12" fill="#FFF1F5"/>
+    <path d="M306 486V356a24 24 0 0 1 48 0v76" fill="#F3ECDF"/>
+    <path d="M354 418v-12a22 22 0 0 1 44 0v20a22 22 0 0 1 40 6v54" fill="#F3ECDF"/>
+    <path d="M306 430c-14-10-40-12-50 6-8 14 4 28 16 40l14 12" fill="#F3ECDF"/>
     <path d="M414 336v-92M392 266l22-22 22 22" stroke-width="13" opacity=".5"/>
   </g>
 </svg>

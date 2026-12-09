@@ -37,12 +37,12 @@ export function PlaceRow({ data, actions }: { data: PlaceRowData; actions?: Reac
       <div
         className={clsx(
           "mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl text-[16px] font-semibold",
-          data.done && "bg-success text-white",
+          data.done && "bg-success text-surface",
           !data.done &&
             data.number !== undefined &&
             (data.review && !INFO_REASONS.has(data.review)
-              ? "bg-warning text-white"
-              : "bg-accent text-white"),
+              ? "bg-warning text-surface"
+              : "bg-accent text-accent-ink"),
         )}
         style={
           !data.done && data.number === undefined
