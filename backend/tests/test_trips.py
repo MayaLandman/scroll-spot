@@ -450,3 +450,23 @@ def test_only_a_place_visited_for_one_thing_then_gets_a_seasons_cover(make_app) 
     container.upkeep.translations = None  # only covers here
     container.upkeep._covers("local")
     assert client.get(f"/api/trips/{old['id']}").json()["cover"] is None
+
+
+def test_what_a_trip_holds_tells_its_season_cover(make_app) -> None:
+    app = make_app()
+    asked: list[str] = []
+
+    class Model:
+        def choose(self, question, options):
+            asked.append(question)
+            return "ski" if "Plateau Rosa slopes" in question else "none"
+
+    app.state.container.trip_service.chooser = Model()
+    client = TestClient(app)
+    place = {"name": "Plateau Rosa slopes", "city": "Cervino", "lat": 45.93, "lon": 7.7}
+    client.post("/api/places", json={"places": [{**place, "maps_url": "m"}]})
+    where = {"label": "Cervino", "city": "Cervino", "country_code": "IT", "region": "Campania"}
+    dates = {"start_date": "2026-12-11", "end_date": "2026-12-18"}
+    trip = client.post("/api/trips", json={"destination": where, **dates}).json()
+    assert trip["cover"] == "ski"
+    assert "Places planned on the trip: Plateau Rosa slopes (other)." in asked[0]

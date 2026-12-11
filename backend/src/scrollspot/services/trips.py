@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import cast
 
 from scrollspot.adapters.llm.translate import Chooser
@@ -42,8 +42,8 @@ class TripService:
         shortlist = [p.id for p in reversed(saved) if destination.includes(p)]
         where = self._located(destination).with_known_names()
         trip = Trip(title=title, destination=where, **dates.model_dump())
-        trip = self.with_cover(trip)
-        return self.trips.save(trip.with_places(shortlist, day=None), owner)
+        trip = trip.with_places(shortlist, day=None)
+        return self.trips.save(self.with_cover(trip, saved), owner)
 
     def get(self, trip_id: str, owner: str) -> Trip:
         trip = self.trips.get(trip_id, owner)
@@ -94,7 +94,11 @@ class TripService:
 
     def reschedule(self, trip_id: str, owner: str, dates: Dates) -> Trip:
         """New dates can mean a new season, so the cover is chosen again."""
-        return self.update(trip_id, owner, lambda t: self.with_cover(t.rescheduled(dates)))
+        return self.update(
+            trip_id,
+            owner,
+            lambda t: self.with_cover(t.rescheduled(dates), self.places_of(t, owner)),
+        )
 
     @staticmethod
     def cover_key(trip: Trip) -> str:
@@ -108,10 +112,12 @@ class TripService:
                 where.country_code,
                 trip.start_date,
                 trip.end_date,
+                # What the trip holds can change what it is for.
+                ",".join(sorted({s.place_id for s in trip.stops})),
             )
         )
 
-    def with_cover(self, trip: Trip) -> Trip:
+    def with_cover(self, trip: Trip, places: Sequence[SavedPlace] = ()) -> Trip:
         """The trip with the cover its place and dates call for, if any: a specific place
         visited for one thing at that time of year (Cervinia in December is skiing). A
         country or a city keeps its own drawing (the interface's), whatever the season.
@@ -139,6 +145,11 @@ class TripService:
             "these, at that time of year? Answer that one's name. Answer 'none' for a "
             "country, a region, a city, a place visited for many things, or another season."
         )
+        # What the trip holds says what it is for (ski lifts and slopes, or museums).
+        wanted = {s.place_id for s in trip.stops}
+        held = [f"{p.name} ({p.category})" for p in places if p.id in wanted][:12]
+        if held:
+            question += f" Places planned on the trip: {'; '.join(held)}."
         try:
             answer = self.chooser.choose(question, SEASONAL | {"none": "anything else"})
         except Exception as e:  # the model is outside: asked again later

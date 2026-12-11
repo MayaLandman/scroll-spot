@@ -271,6 +271,8 @@ def test_routes_follow_the_streets_or_fall_back_to_straight_lines(settings, fail
 def test_osm_names_cities_and_finds_destinations(settings) -> None:
     def answer(request: httpx.Request) -> httpx.Response:
         params = request.url.params
+        if params.get("layer") == "natural":
+            return httpx.Response(200, json=[])
         if params.get("featureType") == "settlement":
             assert params["q"] == "יפ" or params["q"] == "טוקיו"
             return httpx.Response(
@@ -314,8 +316,27 @@ def test_osm_names_cities_and_finds_destinations(settings) -> None:
             ("45.93", "7.63", 0.3, {"country_code": "it", "state": "Valle d'Aosta"}),
         )
     ]
-    geo3 = _nominatim(settings, lambda r: httpx.Response(200, json=cervino))
-    assert [d.region for d in geo3.destinations("Cervino", "en")] == ["Campania", "Valle d'Aosta"]
+    matterhorn = {
+        "name": "Cervino",
+        "lat": "45.976",
+        "lon": "7.658",
+        "importance": 0.7,
+        "address": {"country_code": "it", "state": "Valle d'Aosta"},
+        "namedetails": {"name:en": "Matterhorn"},
+    }
+
+    def towns_and_peaks(request: httpx.Request) -> httpx.Response:
+        if request.url.params.get("layer") == "natural":
+            return httpx.Response(200, json=[matterhorn])
+        return httpx.Response(200, json=cervino[:1])
+
+    geo3 = _nominatim(settings, towns_and_peaks)
+    # Few towns of the name: the mountain people travel to comes too, the best known first.
+    found3 = geo3.destinations("Cervino", "en")
+    assert [(d.label, d.city, d.region) for d in found3] == [
+        ("Cervino", "Matterhorn", "Valle d'Aosta"),
+        ("Cervino", None, "Campania"),
+    ]
     assert (tokyo.label, tokyo.city, tokyo.country_code) == ("טוקיו", "Tokyo", "JP")
     assert tokyo.names == {"he": "טוקיו", "en": "Tokyo"} and tokyo.lat == 35.68
 

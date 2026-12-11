@@ -68,7 +68,7 @@ class Upkeep:
         if self.trips is None:
             return
         for trip in self.trips.trips.all(owner):
-            covered = self.trips.with_cover(trip)
+            covered = self.trips.with_cover(trip, self.trips.places_of(trip, owner))
             if covered is not trip:
                 self.trips.trips.save(covered, owner)
 

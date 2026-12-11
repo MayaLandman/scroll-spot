@@ -200,6 +200,17 @@ class NominatimGeocoder:
             limit=limit * 2,
             **{"accept-language": language},
         )
+        if len(hits) < limit // 2:
+            # A name few towns carry may be a mountain people travel to (Cervino is the
+            # Matterhorn, better known than the village in Campania).
+            hits += self._get(
+                "search",
+                q=query,
+                layer="natural",
+                namedetails=1,
+                limit=3,
+                **{"accept-language": language},
+            )
         found: list[Destination] = []
         seen: set[tuple[str, str | None, str | None]] = set()
         for hit in sorted(hits, key=lambda h: -float(h.get("importance") or 0)):
