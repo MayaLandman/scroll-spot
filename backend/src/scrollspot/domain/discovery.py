@@ -3,6 +3,7 @@ before one is added (like a place's card in Google Maps)."""
 
 from __future__ import annotations
 
+import time
 from typing import Literal
 
 from pydantic import Field
@@ -36,6 +37,27 @@ class FoundPlace(NewPlace):
     )
 
 
+class Mention(Schema):
+    """A video that recommends the place, and what it says."""
+
+    video: str
+    author: str | None = None
+    why: str = ""
+    quote: str | None = None
+    at: float | None = Field(default=None, description="Second in the video where it appears")
+    language: str | None = Field(default=None, description="The language `why` is in")
+    added_at: float = Field(default_factory=time.time)
+
+
+class Article(Schema):
+    """What an encyclopedia says a place is: a sentence or two, in `language`."""
+
+    text: str
+    language: str
+    url: str
+    image: str | None = None
+
+
 class Photo(Schema):
     url: str
     credit: str | None = Field(default=None, description="Who took it, to show beside it")
@@ -66,8 +88,19 @@ class PlaceDetails(Schema):
     phone_display: str | None = Field(default=None, description="As written locally")
     website: str | None = None
     reservable: bool | None = None
-    summary: str | None = None
+    summary: str | None = Field(default=None, description="What it is, in a sentence or two")
+    summary_url: str | None = Field(
+        default=None, description="Where the summary comes from, to read on (its Wikipedia page)"
+    )
+    wikipedia: str | None = Field(
+        default=None,
+        description="The Wikipedia article the map links it to, 'it:Reggia di Caserta'",
+    )
     photo: Photo | None = None
+    mentions: list[Mention] = Field(
+        default_factory=list,
+        description="The videos that recommend it, latest first (from the shared catalog)",
+    )
     maps_url: str
     google_place_id: str | None = None
 

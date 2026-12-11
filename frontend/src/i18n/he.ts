@@ -104,6 +104,8 @@ export const he = {
   place: {
     from: "מתוך:",
     close: "סגירה",
+    recommendedBy: (n: number) => (n === 1 ? "מומלץ בסרטון אחד" : `מומלץ ב-${n} סרטונים`),
+    wikipedia: "עוד בוויקיפדיה",
     openNow: "פתוח עכשיו",
     closedNow: "סגור עכשיו",
     closed: "סגור",

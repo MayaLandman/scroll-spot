@@ -436,3 +436,72 @@ def test_saved_places_keep_googles_rating_and_hours_for_their_plans(make_app) ->
     Maps.google = False
     client.get(f"/api/places/{saved['id']}/details")
     assert client.get("/api/places").json()[0]["facts"]["source"] == "google"
+
+
+def test_places_are_described_from_wikipedia_in_the_readers_language(make_app) -> None:
+    from fastapi.testclient import TestClient
+
+    from scrollspot.adapters.maps.wikipedia import Wikipedia
+    from scrollspot.domain.discovery import PlaceDetails
+
+    asked: list[str] = []
+
+    def wiki(request: httpx.Request) -> httpx.Response:
+        asked.append(str(request.url))
+        host, params = request.url.host, request.url.params
+        if params.get("list") == "geosearch":
+            if host.startswith("en."):
+                hits = [{"title": "Fontana di Trevi (disambiguation)"}, {"title": "Trevi Fountain"}]
+                return httpx.Response(200, json={"query": {"geosearch": hits}})
+            return httpx.Response(200, json={"query": {"geosearch": []}})
+        if params.get("prop") == "langlinks":
+            links = [{"title": "מזרקת טרווי"}] if params["titles"] == "Trevi Fountain" else []
+            return httpx.Response(200, json={"query": {"pages": [{"langlinks": links}]}})
+        assert "/page/summary/" in request.url.path
+        summary = {
+            "type": "standard",
+            "extract": "מזרקת טרווי היא מזרקה ברומא. היא הגדולה בעיר. ויש עוד משפט.",
+            "content_urls": {"desktop": {"page": "https://he.wikipedia.org/wiki/x"}},
+            "thumbnail": {"source": "https://upload.wikimedia.org/trevi.jpg"},
+        }
+        if "Reggia" in request.url.path:
+            summary["extract"] = "La Reggia di Caserta è una residenza reale."
+        return httpx.Response(200, json=summary)
+
+    class Maps:
+        def details(self, ref, language="en"):
+            name, link = (
+                ("Trevi Fountain", None) if ref == "osm:node/1" else ("Reggia", "it:Reggia")
+            )
+            return PlaceDetails(
+                ref=ref, source="osm", name=name, lat=41.9, lon=12.48, maps_url="m", wikipedia=link
+            )
+
+    class Translator:
+        def translate(self, texts, language, names=False):
+            return [f"({language}) {t}" for t in texts]
+
+    app = make_app()
+    discovery = app.state.container.discovery
+    discovery.geocoder = Maps()
+    discovery.translator = Translator()
+    discovery.encyclopedia = Wikipedia("test", httpx.Client(transport=httpx.MockTransport(wiki)))
+    client = TestClient(app)
+
+    card = client.get("/api/places/details", params={"ref": "osm:node/1", "lang": "he"}).json()
+    # The article at its pin named like it, in Hebrew, two sentences, with its picture.
+    assert card["summary"] == "מזרקת טרווי היא מזרקה ברומא. היא הגדולה בעיר."
+    assert card["summary_url"] == "https://he.wikipedia.org/wiki/x"
+    assert card["photo"]["url"].endswith("trevi.jpg") and card["photo"]["credit"] == "Wikipedia"
+    # Asked once per place and language.
+    count = len(asked)
+    client.get("/api/places/details", params={"ref": "osm:node/1", "lang": "he"})
+    assert len(asked) == count
+
+    # The article the map links to, with no Hebrew one: translated, never in Italian.
+    reggia = client.get("/api/places/details", params={"ref": "osm:node/2", "lang": "he"}).json()
+    assert reggia["summary"] == "(he) La Reggia di Caserta è una residenza reale."
+    discovery.translator = None
+    discovery.encyclopedia._known.clear()
+    reggia = client.get("/api/places/details", params={"ref": "osm:node/2", "lang": "he"}).json()
+    assert reggia["summary"] is None

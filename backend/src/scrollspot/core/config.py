@@ -69,6 +69,9 @@ class Settings(BaseSettings):
         default=True,
         description="Bring saved places up to date (towns, names in every language) on start",
     )
+    wikipedia: bool = Field(
+        default=True, description="Describe places from Wikipedia where the map has no summary"
+    )
     routing_url: str = Field(
         default="https://routing.openstreetmap.de",
         description="OSRM servers for the routes drawn between a day's stops",

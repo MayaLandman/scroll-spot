@@ -7,29 +7,14 @@ Only analyses of public videos come in; a user's own lists and notes never do.
 
 from __future__ import annotations
 
-import time
-
 from pydantic import Field
 
-from scrollspot.domain.base import Schema
-from scrollspot.domain.discovery import FoundPlace
+from scrollspot.domain.discovery import FoundPlace, Mention
 from scrollspot.domain.library import PlaceFields, has_hebrew, place_id
 from scrollspot.domain.models import Post, ResolvedPlace
 
 CATALOG_REF = "catalog:"
 """A catalog place's ref while no map service knows it by id."""
-
-
-class Mention(Schema):
-    """A video that recommends the place, and what it says."""
-
-    video: str
-    author: str | None = None
-    why: str = ""
-    quote: str | None = None
-    at: float | None = Field(default=None, description="Second in the video where it appears")
-    language: str | None = Field(default=None, description="The language `why` is in")
-    added_at: float = Field(default_factory=time.time)
 
 
 class CatalogPlace(PlaceFields):

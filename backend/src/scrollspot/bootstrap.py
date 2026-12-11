@@ -29,6 +29,7 @@ from scrollspot.adapters.maps.maps_tools import MapsTools
 from scrollspot.adapters.maps.nominatim import NominatimGeocoder
 from scrollspot.adapters.maps.routes import OsrmRouter
 from scrollspot.adapters.maps.shared_lists import GoogleListReader
+from scrollspot.adapters.maps.wikipedia import Wikipedia
 from scrollspot.adapters.queue import RedisQueue, ThreadQueue
 from scrollspot.core.config import LEGACY_DATA_DIR, Settings, get_settings
 from scrollspot.domain.library import NewPlace, SavedPlace
@@ -116,7 +117,13 @@ def build_container(
     library = Library(places, nominatim, translator)
     translations = Translations(places, jobs, trips, translator, library)
     discovery = Discovery(
-        geocoder, places, tools, translator, gazetteer=nominatim, catalog=catalog_places
+        geocoder,
+        places,
+        tools,
+        translator,
+        gazetteer=nominatim,
+        catalog=catalog_places,
+        encyclopedia=Wikipedia(settings.user_agent) if settings.wikipedia else None,
     )
     trip_service = TripService(trips, places, geocoder, gazetteer=nominatim, chooser=translator)
     container = Container(

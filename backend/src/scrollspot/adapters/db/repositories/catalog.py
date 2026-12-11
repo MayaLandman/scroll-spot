@@ -60,6 +60,17 @@ class SqlCatalog(_Repo):
         places.sort(key=lambda p: (-p.videos, metres((lat, lon), (p.lat, p.lon))))
         return places[:limit]
 
+    def find(
+        self, name: str, lat: float, lon: float, google_place_id: str | None = None
+    ) -> CatalogPlace | None:
+        """The catalog's entry for a place: by Google's id, else named alike at its pin."""
+        probe = CatalogPlace(id="", name=name, lat=lat, lon=lon, maps_url="")
+        with self.session() as s:
+            row = (s.get(CatalogRow, f"g{google_place_id}"[:64]) if google_place_id else None) or (
+                self._same(s, probe)
+            )
+            return CatalogPlace.model_validate(row.data) if row else None
+
     def count(self) -> int:
         with self.session() as s:
             return s.scalar(select(func.count()).select_from(CatalogRow)) or 0

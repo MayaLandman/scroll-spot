@@ -1211,6 +1211,35 @@ export interface components {
             /** Guest */
             guest: boolean;
         };
+        /**
+         * Mention
+         * @description A video that recommends the place, and what it says.
+         */
+        Mention: {
+            /** Video */
+            video: string;
+            /** Author */
+            author: string | null;
+            /**
+             * Why
+             * @default
+             */
+            why: string;
+            /** Quote */
+            quote: string | null;
+            /**
+             * At
+             * @description Second in the video where it appears
+             */
+            at: number | null;
+            /**
+             * Language
+             * @description The language `why` is in
+             */
+            language: string | null;
+            /** Added At */
+            added_at: number;
+        };
         /** NewPlace */
         NewPlace: {
             /** Name */
@@ -1385,9 +1414,27 @@ export interface components {
             website: string | null;
             /** Reservable */
             reservable: boolean | null;
-            /** Summary */
+            /**
+             * Summary
+             * @description What it is, in a sentence or two
+             */
             summary: string | null;
+            /**
+             * Summary Url
+             * @description Where the summary comes from, to read on (its Wikipedia page)
+             */
+            summary_url: string | null;
+            /**
+             * Wikipedia
+             * @description The Wikipedia article the map links it to, 'it:Reggia di Caserta'
+             */
+            wikipedia: string | null;
             photo: components["schemas"]["Photo"] | null;
+            /**
+             * Mentions
+             * @description The videos that recommend it, latest first (from the shared catalog)
+             */
+            mentions: components["schemas"]["Mention"][];
             /** Maps Url */
             maps_url: string;
             /** Google Place Id */

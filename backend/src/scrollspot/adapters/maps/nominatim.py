@@ -328,5 +328,6 @@ class NominatimGeocoder:
             website=_first_of(tags, "website", "contact:website"),
             reservable={"yes": True, "no": False}.get(tags.get("reservation", "")),
             summary=_first_of(tags, f"description:{language}", "description"),
+            wikipedia=tags.get("wikipedia"),
             maps_url=found.maps_url,
         )

@@ -102,3 +102,36 @@ def test_the_catalog_is_filled_from_analyses_before_it_once(make_app) -> None:
     assert catalog.places.count() == 1
     # Once: a later run doesn't file it again.
     assert catalog.fill(analyses.all()) == 0
+
+
+def test_a_places_card_lists_the_videos_that_recommend_it(make_app) -> None:
+    from scrollspot.domain.discovery import PlaceDetails
+
+    app = make_app()
+    container = app.state.container
+    for n, (name, google) in enumerate((("Roscioli", "G1"), ("Salumeria Roscioli", None))):
+        result = ExtractionResult(
+            post=_post(n, f"author{n}"),
+            places=[_place(name, 41.8940, 12.4740, f"Video {n} says so.", google=google)],
+        )
+        container.catalog.record(result)
+
+    class Maps:
+        def details(self, ref, language="en"):
+            google = ref.removeprefix("google:") if ref.startswith("google:") else None
+            return PlaceDetails(
+                ref=ref,
+                source="google" if google else "osm",
+                name="Roscioli Salumeria con Cucina",
+                lat=41.89401,
+                lon=12.47401,
+                maps_url="m",
+                google_place_id=google,
+            )
+
+    container.discovery.geocoder = Maps()
+    client = TestClient(app)
+    # By Google's id, and by name at its pin for a place OpenStreetMap found.
+    for ref in ("google:G1", "osm:node/5"):
+        card = client.get("/api/places/details", params={"ref": ref}).json()
+        assert [m["author"] for m in card["mentions"]] == ["author1", "author0"]

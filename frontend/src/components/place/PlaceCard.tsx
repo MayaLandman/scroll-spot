@@ -19,6 +19,7 @@ import { categoryEmoji, categoryLabel } from "../../lib/categories";
 import { clock } from "../../lib/links";
 import { WatchButton } from "../VideoPlayer";
 import { Hours } from "./Hours";
+import { Mentions } from "./Mentions";
 import { Rating } from "./Rating";
 
 export interface Pager {
@@ -104,6 +105,26 @@ export function PlaceCard({
         </div>
       </header>
 
+      {d?.summary && (
+        // What it is, as Wanderlog leads with: Google's summary, or Wikipedia's.
+        <p className="mt-3 leading-relaxed">
+          <bdi>{d.summary}</bdi>
+          {d.summary_url && (
+            <>
+              {" "}
+              <a
+                href={d.summary_url}
+                target="_blank"
+                rel="noreferrer"
+                className="text-[13px] font-semibold text-accent hover:underline"
+              >
+                {t.place.wikipedia}
+              </a>
+            </>
+          )}
+        </p>
+      )}
+
       {(place.why || place.quote || place.video) && (
         <section className="mt-3 space-y-1.5 rounded-2xl bg-soft px-3.5 py-3">
           {place.why && (
@@ -163,11 +184,7 @@ export function PlaceCard({
             </span>
           </a>
         )}
-        {d?.summary && (
-          <p className="text-[14px] leading-snug text-secondary">
-            <bdi>{d.summary}</bdi>
-          </p>
-        )}
+        {d && <Mentions mentions={d.mentions} shown={place.video?.url} />}
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2">

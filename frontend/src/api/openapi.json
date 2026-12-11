@@ -3275,6 +3275,81 @@
         ],
         "title": "Me"
       },
+      "Mention": {
+        "properties": {
+          "video": {
+            "type": "string",
+            "title": "Video"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why",
+            "default": ""
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At",
+            "description": "Second in the video where it appears"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language",
+            "description": "The language `why` is in"
+          },
+          "added_at": {
+            "type": "number",
+            "title": "Added At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "video",
+          "author",
+          "why",
+          "quote",
+          "at",
+          "language",
+          "added_at"
+        ],
+        "title": "Mention",
+        "description": "A video that recommends the place, and what it says."
+      },
       "NewPlace": {
         "properties": {
           "name": {
@@ -3798,7 +3873,32 @@
                 "type": "null"
               }
             ],
-            "title": "Summary"
+            "title": "Summary",
+            "description": "What it is, in a sentence or two"
+          },
+          "summary_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary Url",
+            "description": "Where the summary comes from, to read on (its Wikipedia page)"
+          },
+          "wikipedia": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wikipedia",
+            "description": "The Wikipedia article the map links it to, 'it:Reggia di Caserta'"
           },
           "photo": {
             "anyOf": [
@@ -3809,6 +3909,14 @@
                 "type": "null"
               }
             ]
+          },
+          "mentions": {
+            "items": {
+              "$ref": "#/components/schemas/Mention"
+            },
+            "type": "array",
+            "title": "Mentions",
+            "description": "The videos that recommend it, latest first (from the shared catalog)"
           },
           "maps_url": {
             "type": "string",
@@ -3846,7 +3954,10 @@
           "website",
           "reservable",
           "summary",
+          "summary_url",
+          "wikipedia",
           "photo",
+          "mentions",
           "maps_url",
           "google_place_id"
         ],

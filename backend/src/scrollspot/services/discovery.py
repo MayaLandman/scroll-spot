@@ -16,11 +16,17 @@ from scrollspot.adapters.llm.translate import Translator
 from scrollspot.adapters.maps.maps_tools import MapsTools, NameQuery
 from scrollspot.adapters.maps.matching import place_url
 from scrollspot.domain.catalog import CATALOG_REF
-from scrollspot.domain.discovery import FoundPlace, Kind, PlaceDetails, google_ref
+from scrollspot.domain.discovery import FoundPlace, Kind, Photo, PlaceDetails, google_ref
 from scrollspot.domain.geo import metres
 from scrollspot.domain.google import similar_names
 from scrollspot.domain.library import SavedPlace, has_hebrew
-from scrollspot.domain.ports import CatalogRepository, Gazetteer, Geocoder, PlaceRepository
+from scrollspot.domain.ports import (
+    CatalogRepository,
+    Encyclopedia,
+    Gazetteer,
+    Geocoder,
+    PlaceRepository,
+)
 from scrollspot.domain.trips import Destination
 
 log = logging.getLogger(__name__)
@@ -53,6 +59,7 @@ class Discovery:
         translator: Translator | None = None,
         gazetteer: Gazetteer | None = None,
         catalog: CatalogRepository | None = None,
+        encyclopedia: Encyclopedia | None = None,
     ) -> None:
         self.geocoder = geocoder
         self.places = places
@@ -60,6 +67,7 @@ class Discovery:
         self.translator = translator
         self.gazetteer = gazetteer
         self.catalog = catalog
+        self.encyclopedia = encyclopedia
 
     def search(
         self, query: str, near: tuple[float, float] | None, language: str, owner: str
@@ -111,7 +119,51 @@ class Discovery:
     def details(self, ref: str, language: str) -> PlaceDetails | None:
         if self.geocoder is None or ref.startswith(CATALOG_REF):  # no map knows it by id
             return None
-        return self.geocoder.details(ref, language)
+        return self._complete(self.geocoder.details(ref, language), language)
+
+    def _complete(self, details: PlaceDetails | None, language: str) -> PlaceDetails | None:
+        """A card's details with what the map doesn't say: what the place is, and the
+        videos that recommend it."""
+        details = self._described(details, language)
+        if details is None or self.catalog is None:
+            return details
+        entry = self.catalog.find(details.name, details.lat, details.lon, details.google_place_id)
+        if entry is None:
+            return details
+        return details.model_copy(update={"mentions": list(reversed(entry.mentions))[:10]})
+
+    def _described(self, details: PlaceDetails | None, language: str) -> PlaceDetails | None:
+        """What the place is, in a sentence or two, as Wanderlog shows it: the map's own
+        summary when it has one, else Wikipedia's (translated when Wikipedia has no article
+        in the reader's language), with its picture when the map has none."""
+        if details is None or details.summary or self.encyclopedia is None:
+            return details
+        try:
+            article = self.encyclopedia.about(
+                details.name, details.lat, details.lon, language, details.wikipedia
+            )
+        except httpx.HTTPError as e:
+            log.warning("wikipedia unavailable", extra={"error": str(e)})
+            return details
+        if article is None:
+            return details
+        text: str | None = article.text
+        if article.language != language:
+            text = self._translated(article.text, language)
+        update: dict[str, object] = {"summary": text, "summary_url": article.url}
+        if details.photo is None and article.image:
+            update["photo"] = Photo(url=article.image, credit="Wikipedia", credit_url=article.url)
+        return details.model_copy(update=update)
+
+    def _translated(self, text: str, language: str) -> str | None:
+        """A summary in the reader's language, or none: never one in another language."""
+        if self.translator is None:
+            return None
+        try:
+            return self.translator.translate([text], language)[0] or None
+        except Exception as e:  # the model is outside: the card goes without a summary
+            log.warning("summary translation failed", extra={"error": str(e)})
+            return None
 
     def details_of(self, place_id: str, owner: str, language: str) -> PlaceDetails | None:
         """A saved place's details: by Google's id when known, otherwise (or when Google
@@ -135,7 +187,7 @@ class Discovery:
             details = self.geocoder.details(match.ref, language) if match else None
         if details is not None:
             self._keep(saved, owner, details)
-        return details
+        return self._complete(details, language)
 
     def refresh_facts(self, saved: SavedPlace, owner: str) -> bool:
         """Google's rating and hours for a saved place it knows by id (for upkeep). Never

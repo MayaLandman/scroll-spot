@@ -103,6 +103,8 @@ export const en: Strings = {
   place: {
     from: "From:",
     close: "Close",
+    recommendedBy: (n) => (n === 1 ? "Recommended in one video" : `Recommended in ${n} videos`),
+    wikipedia: "More on Wikipedia",
     openNow: "Open now",
     closedNow: "Closed now",
     closed: "Closed",

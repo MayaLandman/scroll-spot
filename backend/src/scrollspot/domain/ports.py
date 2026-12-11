@@ -11,7 +11,7 @@ from collections.abc import Iterator
 from typing import Protocol
 
 from scrollspot.domain.catalog import CatalogPlace
-from scrollspot.domain.discovery import FoundPlace, Kind, PlaceDetails
+from scrollspot.domain.discovery import Article, FoundPlace, Kind, PlaceDetails
 from scrollspot.domain.google import GoogleList
 from scrollspot.domain.jobs import Job, JobStatus, JobSummary
 from scrollspot.domain.library import Locality, NewPlace, SavedPlace
@@ -73,10 +73,21 @@ class ResultCache(Protocol):
     def clear(self) -> int: ...
 
 
+class Encyclopedia(Protocol):
+    """What a place is, in a sentence or two (adapters/maps/wikipedia.py)."""
+
+    def about(
+        self, name: str, lat: float, lon: float, language: str, link: str | None = None
+    ) -> Article | None: ...
+
+
 class CatalogRepository(Protocol):
     def add(self, place: CatalogPlace) -> CatalogPlace: ...
     def near(self, lat: float, lon: float, radius_m: float, limit: int) -> list[CatalogPlace]: ...
     def count(self) -> int: ...
+    def find(
+        self, name: str, lat: float, lon: float, google_place_id: str | None = None
+    ) -> CatalogPlace | None: ...
 
 
 class JobQueue(Protocol):
