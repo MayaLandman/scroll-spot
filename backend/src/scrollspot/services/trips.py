@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from typing import cast
 
+from scrollspot.adapters.llm.translate import Chooser
+from scrollspot.domain.covers import COVER_NAMES, COVERS, CoverName
 from scrollspot.domain.library import SavedPlace
 from scrollspot.domain.ports import Gazetteer, Geocoder, PlaceRepository, TripRepository
 from scrollspot.domain.trips import Dates, Destination, Layout, Trip
@@ -23,11 +26,13 @@ class TripService:
         places: PlaceRepository,
         geocoder: Geocoder | None = None,
         gazetteer: Gazetteer | None = None,
+        chooser: Chooser | None = None,
     ) -> None:
         self.trips = trips
         self.places = places
         self.geocoder = geocoder
         self.gazetteer = gazetteer
+        self.chooser = chooser
         self._unlocatable: set[str] = set()
 
     def create(self, title: str | None, destination: Destination, dates: Dates, owner: str) -> Trip:
@@ -37,6 +42,7 @@ class TripService:
         shortlist = [p.id for p in reversed(saved) if destination.includes(p)]
         where = self._located(destination).with_known_names()
         trip = Trip(title=title, destination=where, **dates.model_dump())
+        trip = trip.model_copy(update={"cover": self.cover_for(trip)})
         return self.trips.save(trip.with_places(shortlist, day=None), owner)
 
     def get(self, trip_id: str, owner: str) -> Trip:
@@ -87,7 +93,39 @@ class TripService:
         return self.update(trip_id, owner, lambda t: t.touched(**fields))
 
     def reschedule(self, trip_id: str, owner: str, dates: Dates) -> Trip:
-        return self.update(trip_id, owner, lambda t: t.rescheduled(dates))
+        """New dates can mean a new season, so the cover is chosen again."""
+
+        def change(trip: Trip) -> Trip:
+            moved = trip.rescheduled(dates)
+            return moved.model_copy(update={"cover": self.cover_for(moved) or trip.cover})
+
+        return self.update(trip_id, owner, change)
+
+    def cover_for(self, trip: Trip) -> CoverName | None:
+        """The drawing that fits where and when the trip goes (Cervinia in December is a
+        ski trip, not Italy's lemons). None without the fast model: the interface then
+        draws the destination's own, by its country."""
+        if self.chooser is None:
+            return None
+        where = trip.destination
+        name = where.names.get("en") or where.label
+        place = ", ".join(x for x in (name, where.country_code) if x)
+        when = (
+            f" from {trip.start_date:%d %B %Y} to {trip.end_date:%d %B %Y}"
+            if trip.start_date and trip.end_date
+            else ""
+        )
+        question = (
+            f"A trip to {place}{when}. Which cover drawing fits it? Think of what people go "
+            "there for at that time of year (a ski resort in winter is skiing, a coast in "
+            "summer the beach); a city's own landmark beats its country's."
+        )
+        try:
+            answer = self.chooser.choose(question, COVERS).strip().casefold()
+        except Exception as e:  # the model is outside: the interface's own choice stands
+            log.warning("cover choice failed", extra={"error": str(e)})
+            return None
+        return cast(CoverName, answer) if answer in COVER_NAMES else None
 
     def add(self, trip_id: str, owner: str, place_ids: list[str], day: int | None) -> Trip:
         known = {p.id for p in self.places.all(owner)}

@@ -249,6 +249,7 @@ export const en: Strings = {
     count: (n) => (n === 1 ? "1 place" : `${n} places`),
   },
   trips: {
+    closedThatDay: "Closed that day",
     title: "My trips",
     new: "New trip",
     emptyTitle: "No trips yet",

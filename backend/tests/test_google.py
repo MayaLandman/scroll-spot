@@ -434,7 +434,10 @@ def test_osm_stands_in_when_google_refuses_the_key() -> None:
     assert geocoder.max_parallel == 4
     assert geocoder.locate(place).provider == "nominatim"
     assert geocoder.locate_address("x") == (1.0, 2.0)
-    assert Refusing.calls == 1 and geocoder.max_parallel == 1  # asked once, then off
+    assert Refusing.calls == 1 and geocoder.max_parallel == 1  # asked once, then rests
+    geocoder.resting_until = 0  # the rest is over (the API may have been enabled)
+    geocoder.locate(place)
+    assert Refusing.calls == 2
 
 
 def test_lists_in_another_shape_keep_their_places_notes_and_icon() -> None:

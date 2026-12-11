@@ -108,6 +108,8 @@ def build_container(
     nominatim = NominatimGeocoder(settings)
     library = Library(places, nominatim, translator)
     translations = Translations(places, jobs, trips, translator, library)
+    discovery = Discovery(geocoder, places, tools, translator, gazetteer=nominatim)
+    trip_service = TripService(trips, places, geocoder, gazetteer=nominatim, chooser=translator)
     container = Container(
         settings=settings,
         engine=engine,
@@ -117,17 +119,17 @@ def build_container(
         job_service=service,
         users=users,
         trips=trips,
-        trip_service=TripService(trips, places, geocoder, gazetteer=nominatim),
+        trip_service=trip_service,
         google_lists=google_lists,
         google=GoogleService(
             places, google_lists, tools, GoogleListReader(), library, classifier=translator
         ),
         library=library,
         geocoder=geocoder,
-        discovery=Discovery(geocoder, places, tools, translator, gazetteer=nominatim),
+        discovery=discovery,
         routes=Routes(OsrmRouter(settings)),
         translations=translations,
-        upkeep=Upkeep(places, library, translations),
+        upkeep=Upkeep(places, library, translations, trip_service, discovery),
     )
     if verifier is None and settings.google_client_id:
         from scrollspot.adapters.identity import GoogleIdentityVerifier

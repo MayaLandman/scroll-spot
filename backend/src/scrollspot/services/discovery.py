@@ -85,28 +85,49 @@ class Discovery:
         return self.geocoder.details(ref, language) if self.geocoder else None
 
     def details_of(self, place_id: str, owner: str, language: str) -> PlaceDetails | None:
-        """A saved place's details: by Google's id when known, otherwise from the map's
-        best match for its name at its pin (and Google's id is kept for next time)."""
+        """A saved place's details: by Google's id when known, otherwise (or when Google
+        doesn't answer) from the map's best match for its name at its pin. What is worth
+        keeping (Google's id, the rating, the hours) is kept on the place for its plans."""
         saved = self.places.get(place_id, owner)
         if saved is None or self.geocoder is None:
             return None
+        details = None
         if saved.google_place_id:
-            return self.geocoder.details(google_ref(saved.google_place_id), language)
-        if saved.lat is None or saved.lon is None:
-            return None
-        match = next(
-            (
-                f
-                for f in self.geocoder.search(saved.name, (saved.lat, saved.lon), language, 5)
-                if _is(saved, f)
-            ),
-            None,
-        )
-        if match is None:
-            return None
-        if match.google_place_id:
-            self.places.update(saved.id, owner, google_place_id=match.google_place_id)
-        return self.geocoder.details(match.ref, language)
+            details = self.geocoder.details(google_ref(saved.google_place_id), language)
+        if details is None and saved.lat is not None and saved.lon is not None:
+            match = next(
+                (
+                    f
+                    for f in self.geocoder.search(saved.name, (saved.lat, saved.lon), language, 5)
+                    if _is(saved, f)
+                ),
+                None,
+            )
+            details = self.geocoder.details(match.ref, language) if match else None
+        if details is not None:
+            self._keep(saved, owner, details)
+        return details
+
+    def refresh_facts(self, saved: SavedPlace, owner: str) -> bool:
+        """Google's rating and hours for a saved place it knows by id (for upkeep). Never
+        OpenStreetMap: its one request a second is kept for the user."""
+        if self.geocoder is None or not saved.google_place_id:
+            return False
+        details = self.geocoder.details(google_ref(saved.google_place_id), "en")
+        if details is None or details.source != "google":
+            return False
+        self._keep(saved, owner, details)
+        return True
+
+    def _keep(self, saved: SavedPlace, owner: str, details: PlaceDetails) -> None:
+        update: dict[str, object] = {}
+        # Google's facts aren't traded for OpenStreetMap's (no rating) while Google is off.
+        if not (saved.facts and saved.facts.source == "google" and details.source != "google"):
+            update["facts"] = details.facts()
+        if details.google_place_id and not saved.google_place_id:
+            update["google_place_id"] = details.google_place_id
+        if update:
+            self.places.update(saved.id, owner, **update)
 
     def _in_english(self, query: str) -> str | None:
         if self.translator is None:

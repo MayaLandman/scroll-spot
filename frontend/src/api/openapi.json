@@ -1934,6 +1934,79 @@
         ],
         "title": "ExtractionResult"
       },
+      "Facts": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "google",
+              "osm"
+            ],
+            "title": "Source"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          },
+          "rating_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating Count"
+          },
+          "price_level": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 4.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Level"
+          },
+          "hours": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpeningHours"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The week's openings; not whether it is open now"
+          },
+          "checked_at": {
+            "type": "number",
+            "title": "Checked At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "rating",
+          "rating_count",
+          "price_level",
+          "hours",
+          "checked_at"
+        ],
+        "title": "Facts",
+        "description": "What the map says of a saved place, kept so a plan shows it beside each stop without\nasking again, as Wanderlog shows Google's: the rating, the price, the week's hours."
+      },
       "FoundPlace": {
         "properties": {
           "name": {
@@ -4448,6 +4521,16 @@
           "saved_at": {
             "type": "number",
             "title": "Saved At"
+          },
+          "facts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Facts"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -4470,7 +4553,8 @@
           "id",
           "sources",
           "in_google",
-          "saved_at"
+          "saved_at",
+          "facts"
         ],
         "title": "SavedPlace"
       },
@@ -4688,6 +4772,46 @@
           "destination": {
             "$ref": "#/components/schemas/Destination-Output"
           },
+          "cover": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "lemons",
+                  "colosseum",
+                  "fuji",
+                  "eiffel",
+                  "oranges",
+                  "sagrada",
+                  "amphora",
+                  "lotus",
+                  "cactus",
+                  "palm",
+                  "sardines",
+                  "sun",
+                  "frangipani",
+                  "phonebox",
+                  "skyline",
+                  "pomegranate",
+                  "hat",
+                  "houses",
+                  "pyramids",
+                  "olives",
+                  "peaks",
+                  "balloon",
+                  "canal",
+                  "ski",
+                  "beach",
+                  "grapes"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover",
+            "description": "The drawing on its cover, chosen for where and when"
+          },
           "notes": {
             "type": "string",
             "title": "Notes",
@@ -4716,6 +4840,7 @@
           "id",
           "title",
           "destination",
+          "cover",
           "notes",
           "stops",
           "created_at",
@@ -4768,6 +4893,46 @@
           "destination": {
             "$ref": "#/components/schemas/Destination-Output"
           },
+          "cover": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "lemons",
+                  "colosseum",
+                  "fuji",
+                  "eiffel",
+                  "oranges",
+                  "sagrada",
+                  "amphora",
+                  "lotus",
+                  "cactus",
+                  "palm",
+                  "sardines",
+                  "sun",
+                  "frangipani",
+                  "phonebox",
+                  "skyline",
+                  "pomegranate",
+                  "hat",
+                  "houses",
+                  "pyramids",
+                  "olives",
+                  "peaks",
+                  "balloon",
+                  "canal",
+                  "ski",
+                  "beach",
+                  "grapes"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover",
+            "description": "The drawing on its cover, chosen for where and when"
+          },
           "notes": {
             "type": "string",
             "title": "Notes",
@@ -4803,6 +4968,7 @@
           "id",
           "title",
           "destination",
+          "cover",
           "notes",
           "stops",
           "created_at",

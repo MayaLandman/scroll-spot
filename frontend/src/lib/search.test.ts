@@ -23,6 +23,7 @@ const place = (name: string, city: string, cityHe: string, code: string): SavedP
   google_place_id: null,
   language: null,
   localized: {},
+  facts: null,
 });
 
 const saved = [

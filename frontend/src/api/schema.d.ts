@@ -665,6 +665,28 @@ export interface components {
              */
             complete: boolean;
         };
+        /**
+         * Facts
+         * @description What the map says of a saved place, kept so a plan shows it beside each stop without
+         *     asking again, as Wanderlog shows Google's: the rating, the price, the week's hours.
+         */
+        Facts: {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "google" | "osm";
+            /** Rating */
+            rating: number | null;
+            /** Rating Count */
+            rating_count: number | null;
+            /** Price Level */
+            price_level: number | null;
+            /** @description The week's openings; not whether it is open now */
+            hours: components["schemas"]["OpeningHours"] | null;
+            /** Checked At */
+            checked_at: number;
+        };
         /** FoundPlace */
         FoundPlace: {
             /** Name */
@@ -1605,6 +1627,7 @@ export interface components {
             in_google: boolean;
             /** Saved At */
             saved_at: number;
+            facts: components["schemas"]["Facts"] | null;
         };
         /** SignedIn */
         SignedIn: {
@@ -1682,6 +1705,11 @@ export interface components {
             title: string | null;
             destination: components["schemas"]["Destination-Output"];
             /**
+             * Cover
+             * @description The drawing on its cover, chosen for where and when
+             */
+            cover: ("lemons" | "colosseum" | "fuji" | "eiffel" | "oranges" | "sagrada" | "amphora" | "lotus" | "cactus" | "palm" | "sardines" | "sun" | "frangipani" | "phonebox" | "skyline" | "pomegranate" | "hat" | "houses" | "pyramids" | "olives" | "peaks" | "balloon" | "canal" | "ski" | "beach" | "grapes") | null;
+            /**
              * Notes
              * @default
              */
@@ -1710,6 +1738,11 @@ export interface components {
              */
             title: string | null;
             destination: components["schemas"]["Destination-Output"];
+            /**
+             * Cover
+             * @description The drawing on its cover, chosen for where and when
+             */
+            cover: ("lemons" | "colosseum" | "fuji" | "eiffel" | "oranges" | "sagrada" | "amphora" | "lotus" | "cactus" | "palm" | "sardines" | "sun" | "frangipani" | "phonebox" | "skyline" | "pomegranate" | "hat" | "houses" | "pyramids" | "olives" | "peaks" | "balloon" | "canal" | "ski" | "beach" | "grapes") | null;
             /**
              * Notes
              * @default

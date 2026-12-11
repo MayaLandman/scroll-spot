@@ -6,13 +6,14 @@ import hashlib
 import re
 import time
 import unicodedata
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import Field, model_validator
 
 from scrollspot.domain.base import Schema
 from scrollspot.domain.categories import Category, CategoryName
 from scrollspot.domain.geo import metres
+from scrollspot.domain.hours import OpeningHours
 
 # The languages the app speaks. English is every place's own (cities are kept in English);
 # the others get each place's words translated.
@@ -222,11 +223,33 @@ class NewPlace(PlaceFields):
         return None
 
 
+FACTS_DAYS = 30
+"""How long a place's rating and hours are kept before the map is asked again."""
+
+
+class Facts(Schema):
+    """What the map says of a saved place, kept so a plan shows it beside each stop without
+    asking again, as Wanderlog shows Google's: the rating, the price, the week's hours."""
+
+    source: Literal["google", "osm"]
+    rating: float | None = None
+    rating_count: int | None = None
+    price_level: int | None = Field(default=None, ge=1, le=4)
+    hours: OpeningHours | None = Field(
+        default=None, description="The week's openings; not whether it is open now"
+    )
+    checked_at: float = Field(default_factory=time.time)
+
+    def stale(self, now: float | None = None) -> bool:
+        return (now or time.time()) - self.checked_at > FACTS_DAYS * 24 * 3600
+
+
 class SavedPlace(PlaceFields):
     id: str
     sources: list[str] = Field(default_factory=list)
     in_google: bool = False
     saved_at: float = Field(default_factory=time.time)
+    facts: Facts | None = None
 
     @classmethod
     def from_new(cls, new: NewPlace, id: str | None = None) -> SavedPlace:

@@ -147,6 +147,7 @@ export function Planner({ trip }: { trip: TripDetail }) {
                   <PlanSection
                     key={i}
                     sectionKey={i}
+                    date={date}
                     title={
                       <h3 className="flex items-center gap-2.5 text-[21px] font-semibold">
                         <span className="size-3 rounded-full" style={{ background: dayColor(i) }} />

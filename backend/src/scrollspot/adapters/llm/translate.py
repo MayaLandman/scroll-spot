@@ -23,8 +23,12 @@ class Classifier(Protocol):
     def classify(self, places: list[dict[str, str]], categories: Sequence[str]) -> list[str]: ...
 
 
-class FastModel(Translator, Classifier, Protocol):
-    """The fast model, for both small jobs."""
+class Chooser(Protocol):
+    def choose(self, question: str, options: dict[str, str]) -> str: ...
+
+
+class FastModel(Translator, Classifier, Chooser, Protocol):
+    """The fast model, for the small jobs."""
 
 
 def build_prompt(texts: list[str], language: str, names: bool = False) -> str:
@@ -55,6 +59,14 @@ def build_classify_prompt(places: list[dict[str, str]], categories: Sequence[str
     )
 
 
+def build_choose_prompt(question: str, options: dict[str, str]) -> str:
+    return (
+        f"{question}\n\nPick the one option that fits best. Options (name: what it is):\n"
+        + "\n".join(f"- {name}: {about}" for name, about in options.items())
+        + '\n\nReply with only a JSON object {"texts": ["<name>"]}.'
+    )
+
+
 def parse_reply(text: str, count: int) -> list[str]:
     texts = parse_json_object(text).get("texts")
     if not isinstance(texts, list) or len(texts) != count:
@@ -74,6 +86,9 @@ class _FastModel:
     def classify(self, places: list[dict[str, str]], categories: Sequence[str]) -> list[str]:
         reply = self._complete(build_classify_prompt(places, categories))
         return parse_reply(reply, len(places))
+
+    def choose(self, question: str, options: dict[str, str]) -> str:
+        return parse_reply(self._complete(build_choose_prompt(question, options)), 1)[0]
 
 
 class ClaudeApiTranslator(_FastModel):

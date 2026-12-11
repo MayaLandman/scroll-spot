@@ -9,7 +9,7 @@ from pydantic import Field
 
 from scrollspot.domain.base import Schema
 from scrollspot.domain.hours import OpeningHours
-from scrollspot.domain.library import NewPlace
+from scrollspot.domain.library import Facts, NewPlace
 
 Kind = Literal["sights", "restaurants", "cafes", "bars"]
 Source = Literal["google", "osm"]
@@ -67,3 +67,18 @@ class PlaceDetails(Schema):
     photo: Photo | None = None
     maps_url: str
     google_place_id: str | None = None
+
+    def facts(self) -> Facts:
+        """What is worth keeping on the saved place. Not Google's lines for the week (they
+        are in the language asked; the interface writes the days in the reader's) nor
+        whether it is open now (true only now)."""
+        hours = (
+            self.hours.model_copy(update={"week": None, "open_now": None}) if self.hours else None
+        )
+        return Facts(
+            source=self.source,
+            rating=self.rating,
+            rating_count=self.rating_count,
+            price_level=self.price_level,
+            hours=hours,
+        )

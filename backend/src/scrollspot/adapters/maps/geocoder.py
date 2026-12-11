@@ -5,6 +5,7 @@ be reached."""
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Callable
 from typing import TypeVar
 
@@ -23,11 +24,18 @@ T = TypeVar("T")
 
 class FallbackGeocoder:
     """The first geocoder while it answers, the second otherwise. A refused key (401/403)
-    turns the first off for good, so a run doesn't ask Google again for every place."""
+    rests the first for a while, so a run doesn't ask Google again for every place, and an
+    API enabled meanwhile is used without restarting the server."""
+
+    REST_SECONDS = 600
 
     def __init__(self, first: Geocoder, second: Geocoder) -> None:
         self.first, self.second = first, second
-        self.first_on = True
+        self.resting_until = 0.0
+
+    @property
+    def first_on(self) -> bool:
+        return time.monotonic() >= self.resting_until
 
     @property
     def max_parallel(self) -> int:
@@ -42,7 +50,7 @@ class FallbackGeocoder:
                 # project ... or it is disabled"): log it, it is the fix.
                 reason = e.response.text[:300]
                 if e.response.status_code in (401, 403):
-                    self.first_on = False
+                    self.resting_until = time.monotonic() + self.REST_SECONDS
                     log.warning("google places refused the key; using OpenStreetMap: %s", reason)
                 else:
                     log.warning("google places failed (%s): %s", e.response.status_code, reason)

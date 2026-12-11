@@ -5,6 +5,9 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- **Covers chosen for where and when.** A trip's cover is chosen by the fast model from the destination and the dates (Cervinia in December is skiing, a coast in July the beach, a wine region in autumn the grapes) and chosen again when the dates move; without the model, the destination's own drawing as before. Trips from before get one in the background. New drawings: skiing, the beach, grapes.
+- **Google's rating and the day's hours beside each stop**, as in Wanderlog: ★ 4.6 (5,210), the price, and the place's openings on that day of the week, or "Closed that day". They are kept on the saved place when its card opens and filled in the background for places Google knows by id (refreshed monthly); OpenStreetMap's hours stand in without a rating while Google doesn't answer, and never replace Google's.
+- A place planned twice (two days, or a day and the shortlist) is one pin on the trip's map, numbered for the day in focus, the stop picked, or else its earliest day.
 - **Explore on the map, with a card before adding.** A trip's ideas (sights, restaurants, cafés, bars) and searches by name open as numbered pins on the map with "1 of 20" arrows. Each place's card shows its photo, rating and number of reviews, price, open now with today's hours and the whole week, address, phone, website and table booking; a place already in My lists shows its video and quote too. "Add to trip" adds it to the day it was looked for from, or any other. With Google, ideas are Google's most popular places of the kind; with OpenStreetMap, its best-known ones, labelled as such. The same card opens from every map: My lists, trips and video results (`/api/places/nearby`, `/api/places/details`, `/api/places/{id}/details`).
 - **A day's route on the map.** Tapping a day (its chip in the header, or "Show this day on the map") frames its stops, fades the rest and draws the walk or drive between them in the day's colour (`POST /api/routes`, OSRM; straight dashed lines when routing is down).
 - **Trip covers drawn for the destination:** one flat icon on a bold ground, like a travel book (the Colosseum for Rome, lemons for Italy, Fuji for Japan, and twenty more), the sun over hills anywhere else. A destination typed by hand gets its country, for its cover and flag.
@@ -37,6 +40,8 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - Code: map services are one package (`adapters/maps`: Google Places, Nominatim, Maps Tools, shared lists, routes) behind a `Geocoder` port; repositories are a module per aggregate; the trip page is split into planner, map, exploration and drag; place helpers are split into localisation, grouping and Maps links.
 
 ### Fixed
+- Sheets scroll inside themselves under their title (a long linked list's places and suggestions could not be scrolled), and are drawn outside the column that opens them, so the page behind no longer shows through.
+- A Google key refused once (before an API was enabled) rests Google for ten minutes instead of until the server restarts.
 - A second branch of a chain in the same city (another Zara) is saved as its own place instead of merging into the first, so importing a list no longer leaves it "missing".
 - Shared lists whose places sit elsewhere in Google's answer are read (places are found by their shape).
 - OpenStreetMap results showed the place's name again at the start of a long address; they show street and city now.

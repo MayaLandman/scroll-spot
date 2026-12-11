@@ -49,7 +49,7 @@ export function TripHeader({
 
   return (
     <header className="space-y-0">
-      <TripCover destination={trip.destination} className="h-44 sm:h-52">
+      <TripCover trip={trip} className="h-44 sm:h-52">
         <span className="sr-only">{destinationName(trip.destination, lang, places)}</span>
       </TripCover>
       <div className="relative mx-4 -mt-20 space-y-4 rounded-3xl bg-surface p-5 shadow-[var(--shadow-card)] ring-1 ring-hairline sm:mx-6 sm:p-6">

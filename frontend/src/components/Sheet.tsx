@@ -1,7 +1,11 @@
 import { X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
-/** A bottom sheet on phones, a centered panel on larger screens. Esc and the backdrop close it. */
+/** A bottom sheet on phones, a centered panel on larger screens. Esc and the backdrop close it.
+ * It is drawn at the end of the page's body, outside whatever opened it: inside a column
+ * with its own layer (sticky, transformed), the page behind would show through it. A long
+ * body scrolls under the title, and the page behind stays still. */
 export function Sheet({
   open,
   onClose,
@@ -25,8 +29,18 @@ export function Sheet({
     return () => document.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
+  useEffect(() => {
+    if (!open) return;
+    const { style } = document.body;
+    const before = style.overflow;
+    style.overflow = "hidden";
+    return () => {
+      style.overflow = before;
+    };
+  }, [open]);
+
   if (!open) return null;
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
       <div className="backdrop absolute inset-0 bg-black/35" onClick={onClose} aria-hidden />
       <div
@@ -35,7 +49,7 @@ export function Sheet({
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className="sheet relative w-full max-w-lg rounded-t-3xl bg-surface px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-2xl outline-none sm:rounded-3xl"
+        className="sheet relative flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-3xl bg-surface px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-2xl outline-none sm:rounded-3xl"
       >
         <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-hairline sm:hidden" aria-hidden />
         <div className="mb-4 flex items-center justify-between">
@@ -49,8 +63,12 @@ export function Sheet({
             <X className="size-4" strokeWidth={2.4} />
           </button>
         </div>
-        {children}
+        {/* The title stays; a long body scrolls under it. */}
+        <div className="-mx-6 min-h-0 flex-1 overflow-y-auto overscroll-contain px-6">
+          {children}
+        </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

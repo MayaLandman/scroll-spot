@@ -2,13 +2,15 @@ import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { clsx } from "clsx";
-import { Car, Footprints, GripVertical, Plus, Trash2 } from "lucide-react";
+import { Car, Clock, Footprints, GripVertical, Plus, Trash2 } from "lucide-react";
 
 import type { ReactNode } from "react";
 
 import { CategoryBadge } from "../../components/CategoryIcon";
 import { Fold } from "../../components/Fold";
+import { Rating } from "../../components/place/Rating";
 import { useI18n } from "../../i18n/context";
+import { hoursOn } from "../../lib/hours";
 import { cityName, nameOf, whyOf } from "../../lib/localize";
 import {
   dayColor,
@@ -29,6 +31,7 @@ export interface SectionChoice {
  * within it and into other sections, and a way to add places from the lists. */
 export function PlanSection({
   sectionKey,
+  date,
   title,
   stops,
   empty,
@@ -41,6 +44,8 @@ export function PlanSection({
   onSelect,
 }: {
   sectionKey: SectionKey;
+  /** A day's date: each stop shows its hours on that day of the week. */
+  date?: Date;
   title: ReactNode;
   stops: PlannedStop[];
   empty: string;
@@ -87,6 +92,7 @@ export function PlanSection({
               <StopRow
                 key={planned.stop.id}
                 planned={planned}
+                date={date}
                 number={day === null ? null : i + 1}
                 color={dayColor(day)}
                 next={day === null ? undefined : stops[i + 1]}
@@ -119,6 +125,7 @@ export function PlanSection({
 
 function StopRow({
   planned,
+  date,
   number,
   color,
   next,
@@ -129,6 +136,7 @@ function StopRow({
   onSelect,
 }: {
   planned: PlannedStop;
+  date?: Date;
   number: number | null;
   color: string;
   next?: PlannedStop;
@@ -142,6 +150,9 @@ function StopRow({
   const { stop, place } = planned;
   const sortable = useSortable({ id: stop.id });
   const city = cityName(place, lang);
+  // Google's rating and the hours on the stop's day, kept on the place, as Wanderlog shows.
+  const facts = place.facts;
+  const openings = facts?.hours && date ? hoursOn(facts.hours, date.getDay()) : null;
 
   return (
     <li
@@ -188,6 +199,24 @@ function StopRow({
           <span className="block text-[14px] text-secondary">
             {[categoryLabel(t.categories, place.category), city].filter(Boolean).join(" · ")}
           </span>
+          {(facts?.rating || facts?.price_level || openings) && (
+            <span className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[13px] text-secondary">
+              <Rating
+                rating={facts?.rating}
+                count={facts?.rating_count}
+                price={facts?.price_level}
+              />
+              {openings &&
+                (openings.length ? (
+                  <span className="inline-flex items-center gap-1">
+                    <Clock className="size-3.5 text-tertiary" aria-hidden />
+                    <bdi>{openings.join(", ")}</bdi>
+                  </span>
+                ) : (
+                  <span className="font-semibold text-warning">{t.trips.closedThatDay}</span>
+                ))}
+            </span>
+          )}
           {place.why && (
             <span className="line-clamp-2 block text-[15px] leading-snug">
               {whyOf(place, lang)}

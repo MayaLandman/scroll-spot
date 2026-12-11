@@ -162,6 +162,43 @@ export function stopsIn(plan: Plan, key: SectionKey): PlannedStop[] {
   return key === "short" ? plan.shortlist : (plan.days[key] ?? []);
 }
 
+/** A place's pin on the trip's map, where it may be planned more than once (two days, or a
+ * day and the shortlist). One pin, with one stop on top: the stop picked, else its stop in
+ * the day in focus, else its earliest day's; a place only on the shortlist has no day. */
+export interface Pin {
+  top: PlannedStop;
+  /** The day of the stop on top, and its number in that day. */
+  day: number | null;
+  number: number;
+  /** Every day the place is in. */
+  days: number[];
+}
+
+export function pinsOf(plan: Plan, picked: string | null, focusedDay: number | null): Pin[] {
+  const visits = new Map<string, { stop: PlannedStop; day: number | null; number: number }[]>();
+  [plan.shortlist, ...plan.days].forEach((section, s) =>
+    section.forEach((stop, i) => {
+      const day = s === 0 ? null : s - 1;
+      const list = visits.get(stop.place.id) ?? [];
+      list.push({ stop, day, number: i + 1 });
+      visits.set(stop.place.id, list);
+    }),
+  );
+  return [...visits.values()].map((all) => {
+    const top =
+      all.find((v) => v.stop.stop.id === picked) ??
+      all.find((v) => focusedDay !== null && v.day === focusedDay) ??
+      all.find((v) => v.day !== null) ??
+      all[0];
+    return {
+      top: top.stop,
+      day: top.day,
+      number: top.number,
+      days: all.flatMap((v) => (v.day === null ? [] : [v.day])),
+    };
+  });
+}
+
 /** Which section a stop is in. */
 export function sectionOf(plan: Plan, stopId: string): SectionKey | null {
   if (plan.shortlist.some((s) => s.stop.id === stopId)) return "short";

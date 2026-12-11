@@ -16,6 +16,7 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from scrollspot.domain.base import Schema
+from scrollspot.domain.covers import CoverName
 from scrollspot.domain.library import SavedPlace, has_hebrew
 
 MAX_DAYS = 60
@@ -108,6 +109,9 @@ class Trip(Dates):
         default=None, description="A name the user gave; none: named after the destination"
     )
     destination: Destination
+    cover: CoverName | None = Field(
+        default=None, description="The drawing on its cover, chosen for where and when"
+    )
     notes: str = ""
     stops: list[Stop] = Field(default_factory=list)
     created_at: float = Field(default_factory=time.time)

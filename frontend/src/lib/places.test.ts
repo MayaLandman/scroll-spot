@@ -31,6 +31,7 @@ const place = (
   google_place_id: null,
   language: null,
   localized: {},
+  facts: null,
 });
 
 describe("a city's name", () => {

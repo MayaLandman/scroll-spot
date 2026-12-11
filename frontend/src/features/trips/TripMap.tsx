@@ -8,7 +8,7 @@ import { MapView, type MapRoute } from "../../components/MapView";
 import { PlaceCard } from "../../components/place/PlaceCard";
 import { useI18n } from "../../i18n/context";
 import { foundCard, savedCard, type MapPoint } from "../../lib/cards";
-import { dayColor, legBetween, type Plan, type SectionKey } from "../../lib/trips";
+import { dayColor, legBetween, pinsOf, type Plan, type SectionKey } from "../../lib/trips";
 import { AddToTrip } from "./AddToTrip";
 import { foundId, foundIndex } from "./explore/exploration";
 import type { SectionChoice } from "./PlanSection";
@@ -16,8 +16,8 @@ import type { SectionChoice } from "./PlanSection";
 const RESULT_COLOR = "var(--accent)";
 const NONE: FoundPlace[] = [];
 
-/** The trip's map: every stop numbered in its day's colour; a chosen day framed, the
- * others faded, and its route drawn; places found by exploring numbered on top, each
+/** The trip's map: every place numbered in its day's colour (a place in two days shows the
+ * day in focus, else its earliest); a chosen day framed, the others faded, and its route drawn; places found by exploring numbered on top, each
  * with a card to look at before adding it. */
 export function TripMap({
   trip,
@@ -46,25 +46,24 @@ export function TripMap({
   const { t, lang } = useI18n();
   const results = exploring ? found.places : NONE;
 
+  // One pin a place, though it may be in more than one day: the day in focus on top.
   const stops = useMemo<MapPoint[]>(
     () =>
-      [plan.shortlist, ...plan.days].flatMap((section, s) =>
-        section.flatMap(({ stop, place }, i) => {
-          if (place.lat == null || place.lon == null) return [];
-          const day = s === 0 ? null : s - 1;
-          return [
-            {
-              ...savedCard(place, lang),
-              id: stop.id,
-              lat: place.lat,
-              lon: place.lon,
-              badge: day === null ? undefined : { text: String(i + 1), color: dayColor(day) },
-              muted: exploring !== null || (focusedDay !== null && day !== focusedDay),
-            },
-          ];
-        }),
-      ),
-    [plan, lang, exploring, focusedDay],
+      pinsOf(plan, active, focusedDay).flatMap(({ top, day, number, days }) => {
+        const { stop, place } = top;
+        if (place.lat == null || place.lon == null) return [];
+        return [
+          {
+            ...savedCard(place, lang),
+            id: stop.id,
+            lat: place.lat,
+            lon: place.lon,
+            badge: day === null ? undefined : { text: String(number), color: dayColor(day) },
+            muted: exploring !== null || (focusedDay !== null && !days.includes(focusedDay)),
+          },
+        ];
+      }),
+    [plan, lang, exploring, focusedDay, active],
   );
   const points = useMemo<MapPoint[]>(
     () => [

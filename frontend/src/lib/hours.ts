@@ -45,6 +45,14 @@ export function isOpen(hours: OpeningHours, now = new Date()): boolean | null {
   });
 }
 
+/** The openings on a day of the week, "12:30–15:00" each; empty when closed that day, and
+ * null when the week isn't known. */
+export function hoursOn(hours: OpeningHours, day: Weekday): string[] | null {
+  if (hours.always_open) return ["00:00–24:00"];
+  if (hours.periods.length === 0) return null;
+  return hours.periods.filter((p) => p.day === day).map((p) => `${p.opens}–${p.closes}`);
+}
+
 /** The week in the reader's order (Sunday first in Hebrew, Monday first in English),
  * today marked. Google's own lines are used when given, already in the right language. */
 export function weekOf(hours: OpeningHours, lang: string, now = new Date()): DayHours[] {
@@ -65,9 +73,6 @@ export function weekOf(hours: OpeningHours, lang: string, now = new Date()): Day
         today: day === today,
       };
     }
-    const ranges = hours.always_open
-      ? ["00:00–24:00"]
-      : hours.periods.filter((p) => p.day === day).map((p) => `${p.opens}–${p.closes}`);
-    return { day, label: label(day), ranges, today: day === today };
+    return { day, label: label(day), ranges: hoursOn(hours, day) ?? [], today: day === today };
   });
 }

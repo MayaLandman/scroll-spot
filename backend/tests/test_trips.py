@@ -390,3 +390,28 @@ def test_upkeep_brings_every_saved_place_up_to_date(make_app) -> None:
         "Bar": ("Ra'anana", "רעננה"),
         "Hut": ("Breuil-Cervinia", "ברויי-צ'רביניה"),
     }
+
+
+def test_a_trip_gets_the_cover_of_where_and_when_it_goes(make_app) -> None:
+    app = make_app()
+    asked: list[str] = []
+
+    class Model:
+        def choose(self, question, options):
+            asked.append(question)
+            assert "ski" in options and "lemons" in options
+            return "ski" if "December" in question else "not a cover"
+
+    app.state.container.trip_service.chooser = Model()
+    client = TestClient(app)
+    body = {
+        "destination": {"label": "Cervinia", "country_code": "IT"},
+        "start_date": "2026-12-11",
+        "end_date": "2026-12-18",
+    }
+    trip = client.post("/api/trips", json=body).json()
+    assert trip["cover"] == "ski" and "December" in asked[0]
+    # Moved to summer: an answer that isn't a cover keeps the one it had.
+    dates = {"start_date": "2027-07-01", "end_date": "2027-07-03"}
+    moved = client.put(f"/api/trips/{trip['id']}/dates", json=dates).json()
+    assert moved["cover"] == "ski" and "July" in asked[1]

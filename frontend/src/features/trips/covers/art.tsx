@@ -1,5 +1,11 @@
 import type { ReactNode } from "react";
 
+import type { TripDetail } from "../../../api/trips";
+
+/** The drawings the server knows (domain/covers.py), through the API types: a name
+ * there without a drawing here fails the build. */
+export type CoverName = NonNullable<TripDetail["cover"]>;
+
 /** One cover: a bold ground and one thing the place is known for, drawn flat, like the
  * covers of a shelf of travel books. Drawn in a 400 × 130 box, centred on x = 200, in the
  * top two thirds (the trip's card covers the rest). */
@@ -400,9 +406,69 @@ export const ART = {
       </>
     ),
   },
-} satisfies Record<string, Art>;
+  ski: {
+    ground: "#9CC3E4",
+    draw: () => (
+      <>
+        <path d="M120 100L176 30L204 62L224 44L284 100Z" fill="#FFFFFF" />
+        <path d="M176 30L204 62L188 100H164L182 64Z" fill="#E3EDF6" />
+        <path d="M150 16L262 40" stroke="#3A4E66" strokeWidth="1.5" />
+        {[170, 206, 242].map((x) => (
+          <g key={x} transform={`translate(${x} ${22 + (x - 150) * 0.21})`}>
+            <path d="M0 0V8" stroke="#3A4E66" strokeWidth="1.5" />
+            <rect x="-6" y="8" width="12" height="7" rx="2" fill="#D9473D" />
+          </g>
+        ))}
+        <g stroke="#D9473D" strokeWidth="4" strokeLinecap="round">
+          <path d="M208 92L246 70" />
+          <path d="M216 96L254 74" />
+        </g>
+      </>
+    ),
+  },
+  beach: {
+    ground: "#F4D9A6",
+    draw: () => (
+      <>
+        <path d="M0 70Q100 62 200 70T400 70V130H0Z" fill="#4BA3C7" />
+        <path d="M200 26V92" stroke="#7A5A3A" strokeWidth="3" />
+        <path d="M164 40Q200 4 236 40Z" fill="#E4583E" />
+        <path d="M176 40Q200 10 200 40M224 40Q200 10 200 40" fill="#F6F1E4" />
+        <circle cx="262" cy="24" r="12" fill="#FCE49A" />
+      </>
+    ),
+  },
+  grapes: {
+    ground: "#8E5B86",
+    draw: () => (
+      <>
+        <path d="M200 14Q204 22 200 28" stroke="#5B4632" strokeWidth="3" fill="none" />
+        {leaf(202, 22, 26, -20, "#7FA650")}
+        <g fill="#E2C3DE">
+          {[
+            [188, 34],
+            [200, 34],
+            [212, 34],
+            [194, 45],
+            [206, 45],
+            [182, 45],
+            [218, 45],
+            [188, 56],
+            [200, 56],
+            [212, 56],
+            [194, 67],
+            [206, 67],
+            [200, 78],
+          ].map(([cx, cy]) => (
+            <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="6.5" />
+          ))}
+        </g>
+      </>
+    ),
+  },
+} satisfies Record<CoverName, Art>;
 
-export type ArtName = keyof typeof ART;
+export type ArtName = CoverName;
 
 /** Anywhere without art of its own: the sun over two hills, on a ground of its own. */
 export function horizon(ground: string, hill: string): Art {

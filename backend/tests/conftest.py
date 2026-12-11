@@ -50,6 +50,7 @@ def make_app(settings: Settings, tmp_path: Path):
         container = app.state.container
         container.trip_service.geocoder = None
         container.trip_service.gazetteer = None
+        container.trip_service.chooser = None
         container.library.gazetteer = None
         container.library.translator = None
         container.discovery.geocoder = None

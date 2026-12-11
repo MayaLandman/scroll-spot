@@ -352,3 +352,77 @@ def test_places_are_named_after_the_town_at_their_pin(settings) -> None:
     )
     # And its Hebrew name from the map, at once.
     assert located.text_in("he").city == "ברויי-צ'רביניה"
+
+
+def test_saved_places_keep_googles_rating_and_hours_for_their_plans(make_app) -> None:
+    from fastapi.testclient import TestClient
+
+    from scrollspot.domain.discovery import PlaceDetails
+    from scrollspot.domain.hours import OpeningHours, Period
+
+    def card(source: str, rating: float | None) -> PlaceDetails:
+        hours = OpeningHours(
+            periods=[Period(day=4, opens="12:30", closes="15:00")],
+            week=["Monday: Closed"] * 7,
+            open_now=True,
+            utc_offset_minutes=60,
+        )
+        return PlaceDetails(
+            ref="g:G1" if source == "google" else "osm:node/1",
+            source=source,
+            name="Roscioli",
+            lat=41.894,
+            lon=12.474,
+            rating=rating,
+            rating_count=5210 if rating else None,
+            price_level=2,
+            hours=hours,
+            maps_url="m",
+            google_place_id="G1" if source == "google" else None,
+        )
+
+    class Maps:
+        google = True
+
+        def details(self, ref, language="en"):
+            if ref.startswith("osm:"):
+                return card("osm", None)
+            return card("google", 4.6) if Maps.google else None
+
+        def search(self, query, near=None, language="en", limit=10):
+            return [_found("Roscioli", lat=41.894, lon=12.474)]
+
+    app = make_app()
+    client = TestClient(app)
+    [saved] = client.post(
+        "/api/places",
+        json={"places": [{"name": "Roscioli", "lat": 41.894, "lon": 12.474, "maps_url": "m"}]},
+    ).json()
+    container = app.state.container
+    container.discovery.geocoder = Maps()
+
+    # Upkeep asks Google only about places it knows by id; this one isn't yet.
+    container.upkeep.run()
+    assert client.get("/api/places").json()[0]["facts"] is None
+
+    # Google doesn't answer: OpenStreetMap's card, kept without a rating.
+    Maps.google = False
+    client.get(f"/api/places/{saved['id']}/details")
+    facts = client.get("/api/places").json()[0]["facts"]
+    assert facts["source"] == "osm" and facts["rating"] is None
+
+    # Google answers: its rating and the week's openings are kept, not its English lines
+    # nor whether it was open at that moment; and its id, so upkeep can ask again.
+    Maps.google = True
+    container.places.update(saved["id"], google_place_id="G1")
+    container.upkeep.run()
+    place = client.get("/api/places").json()[0]
+    facts = place["facts"]
+    assert (facts["source"], facts["rating"], facts["rating_count"]) == ("google", 4.6, 5210)
+    assert facts["hours"]["periods"] == [{"day": 4, "opens": "12:30", "closes": "15:00"}]
+    assert facts["hours"]["week"] is None and facts["hours"]["open_now"] is None
+
+    # Google off again: its facts aren't traded for OpenStreetMap's.
+    Maps.google = False
+    client.get(f"/api/places/{saved['id']}/details")
+    assert client.get("/api/places").json()[0]["facts"]["source"] == "google"

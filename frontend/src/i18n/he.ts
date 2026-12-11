@@ -241,6 +241,7 @@ export const he = {
     count: (n: number) => (n === 1 ? "מקום אחד" : `${n} מקומות`),
   },
   trips: {
+    closedThatDay: "סגור ביום הזה",
     title: "הטיולים שלי",
     new: "טיול חדש",
     emptyTitle: "עוד אין כאן טיולים",

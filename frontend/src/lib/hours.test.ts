@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { OpeningHours } from "../api/client";
-import { isOpen, weekOf } from "./hours";
+import { hoursOn, isOpen, weekOf } from "./hours";
 
 const base: OpeningHours = {
   periods: [],
@@ -24,6 +24,13 @@ describe("opening hours", () => {
       { day: 5, opens: "18:00", closes: "02:00" },
     ],
   };
+
+  it("gives a day's openings for a plan, and tells closed from unknown", () => {
+    expect(hoursOn(rome, 2)).toEqual(["12:00–15:00", "19:00–23:30"]);
+    expect(hoursOn(rome, 1)).toEqual([]);
+    expect(hoursOn(base, 1)).toBeNull();
+    expect(hoursOn({ ...base, always_open: true }, 1)).toEqual(["00:00–24:00"]);
+  });
 
   it("tells whether a place is open in its own time zone", () => {
     expect(isOpen(rome, tuesdayNight)).toBe(true); // 22:30 in Rome

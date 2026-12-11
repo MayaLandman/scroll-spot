@@ -9,6 +9,7 @@ import {
   layoutOf,
   legBetween,
   moveStop,
+  pinsOf,
   planOf,
   sectionKey,
   tripDays,
@@ -35,12 +36,14 @@ const place = (id: string, city = "Rome", lat = 41.9, lon = 12.48): SavedPlace =
   google_place_id: null,
   language: null,
   localized: {},
+  facts: null,
 });
 
 const trip: TripDetail = {
   id: "t",
   title: "Rome",
   destination: { label: "Rome", city: "Rome", country_code: "IT", lat: null, lon: null, names: {} },
+  cover: null,
   start_date: "2026-10-30",
   end_date: "2026-11-01",
   notes: "",
@@ -147,5 +150,33 @@ describe("trip names and routes", () => {
     expect(url.searchParams.get("destination")).toBe("c, Rome");
     expect(url.searchParams.get("travelmode")).toBe("walking");
     expect(dayRouteUrl([place("a")])).toBeNull();
+  });
+});
+
+describe("the trip's map", () => {
+  // "a" is on the shortlist and in both days; "b" only in the second.
+  const twice: TripDetail = {
+    ...trip,
+    stops: [
+      { id: "short-a", place_id: "a", day: null },
+      { id: "first-a", place_id: "a", day: 0 },
+      { id: "second-b", place_id: "b", day: 1 },
+      { id: "second-a", place_id: "a", day: 1 },
+    ],
+  };
+  const plan = planOf(twice);
+  const pinOf = (picked: string | null, day: number | null) =>
+    pinsOf(plan, picked, day).find((p) => p.top.place.id === "a");
+
+  it("draws one pin a place, the earliest day on top", () => {
+    expect(pinsOf(plan, null, null)).toHaveLength(2);
+    expect(pinOf(null, null)).toMatchObject({ day: 0, number: 1, days: [0, 1] });
+    expect(pinOf(null, null)?.top.stop.id).toBe("first-a");
+  });
+
+  it("puts the day in focus on top, or the stop picked", () => {
+    expect(pinOf(null, 1)).toMatchObject({ day: 1, number: 2 });
+    expect(pinOf("second-a", null)?.top.stop.id).toBe("second-a");
+    expect(pinOf("short-a", 1)).toMatchObject({ day: null });
   });
 });
