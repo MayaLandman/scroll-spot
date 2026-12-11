@@ -224,6 +224,11 @@ export const en: Strings = {
     addToGoogleList: "Save in Google Maps",
     notInLists: "Not in My lists yet",
     openList: "Open the list",
+    toCreateTitle: "Lists worth starting",
+    toCreate: (what, n) => `${what} · ${n} saved, no list in Google Maps`,
+    createList: "Create a list in Google Maps",
+    createHint:
+      "Google Maps opens them as a list. Save it, share it, and paste its link here to link it.",
     saveDay: "This day in Google Maps",
   },
   evidence: {

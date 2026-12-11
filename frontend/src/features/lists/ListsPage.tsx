@@ -76,9 +76,11 @@ export function ListsPage() {
     );
   }
 
+  // Wide: My lists by country on the reading side, the Google Maps lists beside them. On a
+  // phone: the header, the Google lists, then the countries.
   return (
-    <div className="mx-auto max-w-3xl space-y-8 pt-8 pb-10">
-      <header className="space-y-4 px-1">
+    <div className="mx-auto flex max-w-6xl flex-col gap-8 pt-8 pb-10 lg:grid lg:grid-cols-[minmax(0,1fr)_21rem] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-10">
+      <header className="space-y-4 px-1 lg:col-start-1 lg:row-start-1">
         <div>
           <h1 className="text-[40px] font-semibold">{t.lists.title}</h1>
           <p className="text-secondary">{t.lists.count(all.length)}</p>
@@ -108,21 +110,25 @@ export function ListsPage() {
           <CategoryChips categories={categories} counts={all} selected={category} onPick={pick} />
         )}
       </header>
-      <GoogleLists />
-      {guest && (
-        <div className="rounded-3xl bg-accent-soft p-6">
-          <SignInPanel onSignedIn={() => undefined} message={t.account.guestPrompt} />
-        </div>
-      )}
-      {q && (
-        <p className="px-1 text-[15px] text-secondary">
-          {countries.length ? t.lists.results(q) : t.lists.noResults}
-        </p>
-      )}
-      {countries.map((country) => (
-        // Keyed by the search too: a new search opens every section it found something in.
-        <CountrySection key={`${country.key}|${q}`} country={country} open={!!q} />
-      ))}
+      <aside className="lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:pb-4">
+        <GoogleLists />
+      </aside>
+      <div className="min-w-0 space-y-8 lg:col-start-1 lg:row-start-2">
+        {guest && (
+          <div className="rounded-3xl bg-accent-soft p-6">
+            <SignInPanel onSignedIn={() => undefined} message={t.account.guestPrompt} />
+          </div>
+        )}
+        {q && (
+          <p className="px-1 text-[15px] text-secondary">
+            {countries.length ? t.lists.results(q) : t.lists.noResults}
+          </p>
+        )}
+        {countries.map((country) => (
+          // Keyed by the search too: a new search opens every section it found something in.
+          <CountrySection key={`${country.key}|${q}`} country={country} open={!!q} />
+        ))}
+      </div>
     </div>
   );
 }

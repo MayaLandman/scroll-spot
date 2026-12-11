@@ -291,5 +291,20 @@ def test_osm_names_cities_and_finds_destinations(settings) -> None:
     geo = _nominatim(settings, answer)
     assert geo.city_name("Barcelona", "ES", "he") == "ברצלונה"
     [tokyo] = geo.destinations("טוקיו", "he")
+    paris = [
+        {
+            "name": "פריז",
+            "lat": "48.85",
+            "lon": "2.35",
+            "importance": imp,
+            "address": {"country_code": cc},
+            "namedetails": {"name:en": "Paris"},
+        }
+        for imp, cc in ((0.5, "fr"), (0.9, "fr"), (0.4, "us"), (0.3, "fr"))
+    ]
+    geo2 = _nominatim(settings, lambda r: httpx.Response(200, json=paris))
+    found = geo2.destinations("פריז", "he")
+    # One Paris per country, the most prominent of each.
+    assert [d.country_code for d in found] == ["FR", "US"]
     assert (tokyo.label, tokyo.city, tokyo.country_code) == ("טוקיו", "Tokyo", "JP")
     assert tokyo.names == {"he": "טוקיו", "en": "Tokyo"} and tokyo.lat == 35.68

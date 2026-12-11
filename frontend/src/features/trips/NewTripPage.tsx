@@ -10,6 +10,7 @@ import { Button } from "../../components/Button";
 import { DateRangeField } from "../../components/DateRangeField";
 import { useI18n } from "../../i18n/context";
 import { allCountries } from "../../lib/countries";
+import { countryName } from "../../lib/localize";
 import { flag } from "../../lib/places";
 import { destinationsOf, type DestinationOption } from "../../lib/trips";
 
@@ -131,9 +132,13 @@ export function NewTripPage() {
                   {flag(option.country_code) || "📍"}
                 </span>
                 <span className="flex-1 font-semibold">{option.label}</span>
-                {option.count > 0 && (
-                  <span className="text-[14px] text-secondary">{t.trips.saved(option.count)}</span>
-                )}
+                <span className="text-[14px] text-secondary">
+                  {option.count > 0
+                    ? t.trips.saved(option.count)
+                    : option.city
+                      ? countryName(option.country_code, lang)
+                      : null}
+                </span>
               </li>
             ))}
           </ul>

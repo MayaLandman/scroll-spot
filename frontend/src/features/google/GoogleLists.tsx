@@ -3,10 +3,14 @@ import { Plus, RefreshCw } from "lucide-react";
 import { useState } from "react";
 
 import { useGoogle, useLiveGoogleSync, type LinkedList } from "../../api/google";
+import { usePlaces } from "../../api/hooks";
 import { useI18n } from "../../i18n/context";
+import { categoryEmoji, categoryLabel } from "../../lib/categories";
+import { listsToCreate } from "../../lib/googleLists";
 import { timeAgo } from "../../lib/time";
 import { LinkListForm } from "./LinkListForm";
 import { ListSheet } from "./ListSheet";
+import { SaveToGoogleButton } from "./SaveToGoogle";
 
 const ago = (seconds: number, lang: string) =>
   timeAgo(new Date(seconds * 1000).toISOString(), lang);
@@ -52,7 +56,7 @@ export function GoogleLists() {
       {last && last.errors.length > 0 && (
         <p className="px-1 text-[14px] text-pin">{t.google.errors(last.errors.join(", "))}</p>
       )}
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-2">
         {lists.map((item) => (
           <li key={item.list.id}>
             <ListCard item={item} onOpen={() => setOpen(item.list.id)} />
@@ -71,8 +75,46 @@ export function GoogleLists() {
         </li>
       </ul>
       {linking && <LinkListForm />}
+      <ListsToCreate lists={lists} onLink={() => setLinking(true)} />
       <ListSheet item={current} onClose={() => setOpen(null)} />
     </section>
+  );
+}
+
+/** Kinds of saved places with no Google Maps list yet ("8 bakeries"), each a tap from
+ * becoming one: Google Maps opens them as a list to save, and its link comes back here. */
+function ListsToCreate({ lists, onLink }: { lists: LinkedList[]; onLink: () => void }) {
+  const { t } = useI18n();
+  const places = usePlaces().data ?? [];
+  const groups = listsToCreate(places, lists);
+  if (groups.length === 0) return null;
+  return (
+    <div className="space-y-2 pt-2">
+      <h3 className="px-1 text-[17px] font-semibold">{t.google.toCreateTitle}</h3>
+      <ul className="space-y-2">
+        {groups.map(({ category, places: group }) => (
+          <li key={category} className="space-y-2 rounded-3xl bg-soft p-4">
+            <p className="flex items-center gap-2 text-[15px] font-semibold">
+              <span aria-hidden className="text-[20px]">
+                {categoryEmoji(category)}
+              </span>
+              {t.google.toCreate(categoryLabel(t.categoriesPlural, category), group.length)}
+            </p>
+            <SaveToGoogleButton
+              variant="secondary"
+              label={t.google.createList}
+              ids={group.map((p) => p.id)}
+            />
+          </li>
+        ))}
+      </ul>
+      <p className="px-1 text-[13px] text-secondary">
+        {t.google.createHint}{" "}
+        <button type="button" onClick={onLink} className="font-semibold text-accent">
+          {t.google.addList}
+        </button>
+      </p>
+    </div>
   );
 }
 

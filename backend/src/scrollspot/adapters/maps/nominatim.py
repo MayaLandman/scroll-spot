@@ -174,23 +174,29 @@ class NominatimGeocoder:
 
     def destinations(self, query: str, language: str, limit: int = 6) -> list[Destination]:
         """Cities and towns a name could mean, anywhere, named in the app's language and
-        keeping their English name (which the lists group by)."""
+        keeping their English name (which the lists group by). One per name and country:
+        OpenStreetMap also returns a city's district and its administrative area ("Paris"
+        three times), the most prominent first."""
         hits = self._get(
             "search",
             q=query,
             featureType="settlement",
             namedetails=1,
-            limit=limit,
+            limit=limit * 2,
             **{"accept-language": language},
         )
         found: list[Destination] = []
-        for hit in hits:
+        seen: set[tuple[str, str | None]] = set()
+        for hit in sorted(hits, key=lambda h: -float(h.get("importance") or 0)):
             names: dict[str, str] = hit.get("namedetails") or {}
             label = hit.get("name") or names.get("name")
             if not label:
                 continue
             english = names.get("name:en") or names.get("name")
             code = ((hit.get("address") or {}).get("country_code") or "").upper() or None
+            if (label.casefold(), code) in seen:
+                continue
+            seen.add((label.casefold(), code))
             found.append(
                 Destination(
                     label=label,
@@ -201,7 +207,7 @@ class NominatimGeocoder:
                     names={language: label, **({"en": english} if english else {})},
                 )
             )
-        return found
+        return found[:limit]
 
     # --- Pinning places from videos ---------------------------------------------------
 

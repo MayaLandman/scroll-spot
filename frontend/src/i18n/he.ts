@@ -218,6 +218,10 @@ export const he = {
     addToGoogleList: "שמירה בגוגל מפות",
     notInLists: "עוד לא ברשימות שלי",
     openList: "פתיחת הרשימה",
+    toCreateTitle: "רשימות שכדאי לפתוח",
+    toCreate: (what: string, n: number) => `${what} · ${n} שמורים, בלי רשימה בגוגל מפות`,
+    createList: "יצירת רשימה בגוגל מפות",
+    createHint: "גוגל מפות יפתח אותם כרשימה. שומרים אותה, משתפים, ומדביקים כאן את הקישור כדי לקשר.",
   },
   evidence: {
     sponsored: "ממומן",
