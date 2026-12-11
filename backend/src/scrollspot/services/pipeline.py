@@ -334,6 +334,7 @@ class Pipeline:
 
         def pictures() -> list[Frame]:
             s = self.settings
+            frames: list[Frame] = []
             if post.video_path:
                 frames = extract_frames(
                     post.video_path,
@@ -342,8 +343,8 @@ class Pipeline:
                     interval=s.frame_interval,
                     max_frames=s.max_frames,
                 )
-            else:
-                frames = frames_from_images(post.image_paths)
+            # A carousel can hold photos beside its videos: every one is read.
+            frames += frames_from_images(post.image_paths)
             if options.ocr and frames:
                 try:
                     frames = self.ocr(frames)

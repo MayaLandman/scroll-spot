@@ -45,6 +45,8 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - Code: map services are one package (`adapters/maps`: Google Places, Nominatim, Maps Tools, shared lists, routes) behind a `Geocoder` port; repositories are a module per aggregate; the trip page is split into planner, map, exploration and drag; place helpers are split into localisation, grouping and Maps links.
 
 ### Fixed
+- **Photo posts are read whole.** An Instagram carousel brings every photo (each slide's largest picture; its videos as videos), a photo-only post its photo, and a TikTok photo post every slide (from the post's own page, through yt-dlp's TikTok extractor) instead of the cover alone. A carousel's photos are read beside its videos.
+- A place's row shows only "Watch the video", without "From:" and the link.
 - Sheets scroll inside themselves under their title (a long linked list's places and suggestions could not be scrolled), and are drawn outside the column that opens them, so the page behind no longer shows through.
 - A Google key refused once (before an API was enabled) rests Google for ten minutes instead of until the server restarts.
 - A second branch of a chain in the same city (another Zara) is saved as its own place instead of merging into the first, so importing a list no longer leaves it "missing".

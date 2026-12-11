@@ -156,3 +156,84 @@ def test_without_any_ffmpeg_only_ready_made_files_are_requested(settings, tmp_pa
     monkeypatch.setattr(ffmpeg, "ffmpeg_exe", missing)
     opts = _ydl_options(settings, tmp_path, with_comments=False)
     assert "ffmpeg_location" not in opts and "+" not in opts["format"]
+
+
+def test_every_photo_of_a_carousel_is_kept_not_only_the_cover() -> None:
+    small = {"url": "https://cdn/1-small.jpg", "width": 320, "height": 400}
+    big = {"url": "https://cdn/1-big.jpg", "width": 1080, "height": 1350}
+    info = {
+        "entries": [
+            {"thumbnails": [small, big]},
+            # A video slide is downloaded as a video; its cover is not a photo.
+            {
+                "thumbnails": [{"url": "https://cdn/2.jpg"}],
+                "requested_downloads": [{"filepath": "/tmp/v_02.mp4"}],
+            },
+            {"thumbnail": "https://cdn/3.jpg"},
+        ]
+    }
+    assert download.carousel_pictures(info) == ["https://cdn/1-big.jpg", "https://cdn/3.jpg"]
+    # A single photo post: its own picture.
+    assert download.carousel_pictures({"thumbnail": "https://cdn/only.jpg"}) == [
+        "https://cdn/only.jpg"
+    ]
+
+
+def test_every_slide_of_a_tiktok_photo_post() -> None:
+    data = {
+        "imagePost": {
+            "images": [
+                {"imageURL": {"urlList": ["https://p16/1.jpeg", "https://p19/1.jpeg"]}},
+                {"imageURL": {"urlList": ["https://p16/2.jpeg"]}},
+                {"imageURL": {}},
+            ]
+        }
+    }
+    assert download.tiktok_photos(data) == ["https://p16/1.jpeg", "https://p16/2.jpeg"]
+    assert download.tiktok_photos({"video": {}}) == []
+
+
+def test_a_tiktok_photo_post_downloads_its_slides(monkeypatch, tmp_path: Path, settings) -> None:
+    import httpx
+    import yt_dlp
+
+    class PhotoPost(FakeYDL):
+        def extract_info(self, url, download=True):
+            assert self.opts["ignore_no_formats_error"] is True
+            # yt-dlp sees only the post's sound and cover.
+            out = tmp_path / "p1_01.m4a"
+            out.write_bytes(b"\x00")
+            return {
+                "id": "p1",
+                "webpage_url": url,
+                "thumbnail": "https://p16/cover.jpeg",
+                "requested_downloads": [{"filepath": str(out)}],
+            }
+
+        def get_info_extractor(self, name):
+            assert name == "TikTok"
+
+            class Extractor:
+                def _extract_web_data_and_status(self, url, video_id, fatal):
+                    slides = [
+                        {"imageURL": {"urlList": [f"https://p16/{i}.jpeg"]}} for i in (1, 2, 3)
+                    ]
+                    return {"imagePost": {"images": slides}}, 0
+
+            return Extractor()
+
+    fetched: list[str] = []
+    real_client = httpx.Client
+
+    def client(**kwargs):
+        def answer(request: httpx.Request) -> httpx.Response:
+            fetched.append(str(request.url))
+            return httpx.Response(200, content=b"jpeg")
+
+        return real_client(transport=httpx.MockTransport(answer), **kwargs)
+
+    monkeypatch.setattr(yt_dlp, "YoutubeDL", PhotoPost)
+    monkeypatch.setattr(download.httpx, "Client", client)
+    post = download.download_post("https://www.tiktok.com/@chef/photo/1", tmp_path, settings)
+    assert fetched == [f"https://p16/{i}.jpeg" for i in (1, 2, 3)]
+    assert post.is_slideshow and len(post.image_paths) == 3

@@ -1,31 +1,16 @@
 import { useI18n } from "../i18n/context";
-import { shortLink } from "../lib/links";
-import { embedUrl } from "../lib/video";
 import { WatchButton } from "./VideoPlayer";
 
-/** Which video a recommendation came from: "מתוך:", the link to it, and a button that
- * plays it here. */
+/** The videos a recommendation came from, each a button that plays it here (or opens it
+ * where it can't be played here). */
 export function VideoSource({ urls }: { urls: string[] }) {
   const { t } = useI18n();
   if (urls.length === 0) return null;
   return (
-    <p className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 text-[13px] text-secondary">
-      <span>{t.place.from}</span>
+    <p className="mt-1.5 flex flex-wrap items-baseline gap-x-4 text-[13px]">
       {urls.map((url) => (
-        <a
-          key={url}
-          href={url}
-          target="_blank"
-          rel="noreferrer"
-          dir="ltr"
-          className="font-medium text-accent underline-offset-2 hover:underline"
-        >
-          {shortLink(url)}
-        </a>
+        <WatchButton key={url} url={url} label={t.video.watch} />
       ))}
-      {urls.some((url) => embedUrl(url)) && (
-        <WatchButton url={urls.find((url) => embedUrl(url))!} label={t.video.watch} />
-      )}
     </p>
   );
 }

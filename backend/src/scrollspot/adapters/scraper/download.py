@@ -61,6 +61,9 @@ def _ydl_options(settings: Settings, workdir: Path, with_comments: bool) -> dict
         "socket_timeout": 30,
         "retries": 3,
         "match_filter": _duration_filter(settings.max_video_seconds),
+        # A carousel's photos have no video: keep them as entries with their pictures
+        # (and a photo-only post at all) instead of failing on "no video formats".
+        "ignore_no_formats_error": True,
         "getcomments": with_comments,
         "extractor_args": {
             "tiktok": {"max_comments": [str(settings.max_comments)]},
@@ -106,10 +109,67 @@ def _collect_files(info: dict[str, Any]) -> list[Path]:
     return files
 
 
+MAX_PHOTOS = 20
+"""A carousel holds up to 20 photos (Instagram's limit); TikTok's slideshows up to 35."""
+
+
+def _best_picture(entry: dict[str, Any]) -> str | None:
+    """An item's largest picture: yt-dlp lists thumbnails smallest first."""
+    thumbs = [t for t in entry.get("thumbnails") or [] if t.get("url")]
+    if thumbs:
+        best = max(
+            enumerate(thumbs),
+            key=lambda it: ((it[1].get("width") or 0) * (it[1].get("height") or 0), it[0]),
+        )
+        return str(best[1]["url"])
+    url = entry.get("thumbnail")
+    return str(url) if url else None
+
+
+def _has_video(entry: dict[str, Any]) -> bool:
+    return any(
+        Path(d.get("filepath") or d.get("_filename") or "").suffix.lower() in VIDEO_EXTS
+        for d in entry.get("requested_downloads") or []
+    )
+
+
+def carousel_pictures(info: dict[str, Any]) -> list[str]:
+    """The photo of every item of a post that is not a video, in the post's order: each
+    slide of an Instagram carousel (its videos are downloaded as videos), or the one
+    photo of a photo post."""
+    entries = [e for e in info.get("entries") or [] if e] or [info]
+    pictures = [_best_picture(e) for e in entries if not _has_video(e)]
+    return [p for p in pictures if p][:MAX_PHOTOS]
+
+
+def tiktok_photos(data: dict[str, Any]) -> list[str]:
+    """Every slide of a TikTok photo post, from the page's own data (yt-dlp sees only its
+    sound and cover)."""
+    images = ((data.get("imagePost") or {}).get("images")) or []
+    urls = [
+        next(iter((image.get("imageURL") or {}).get("urlList") or []), None) for image in images
+    ]
+    return [u for u in urls if u][:MAX_PHOTOS]
+
+
+def _tiktok_page_photos(ydl: Any, info: dict[str, Any]) -> list[str]:
+    """A TikTok photo post's slides, read through yt-dlp's own TikTok extractor (it gets
+    past TikTok's checks); none when that fails or the post is a video."""
+    try:
+        extractor = ydl.get_info_extractor("TikTok")
+        url = info.get("webpage_url") or info.get("original_url")
+        data, status = extractor._extract_web_data_and_status(url, str(info.get("id")), False)
+    except Exception as exc:  # a private yt-dlp method: if it changes, posts keep their cover
+        log.info("tiktok photos unavailable: %s", exc)
+        return []
+    return tiktok_photos(data or {}) if status == 0 else []
+
+
 def _fetch_images(urls: list[str], workdir: Path, post_id: str) -> list[Path]:
-    """Carousel photos are often exposed only as thumbnails; fetch them directly."""
+    """Fetch photos by their links (the sites serve them to anyone with the link)."""
     paths: list[Path] = []
-    with httpx.Client(timeout=30, follow_redirects=True) as client:
+    headers = {"User-Agent": "Mozilla/5.0"}
+    with httpx.Client(timeout=30, follow_redirects=True, headers=headers) as client:
         for i, url in enumerate(urls, start=1):
             try:
                 resp = client.get(url)
@@ -221,6 +281,7 @@ def download_post(
     opts = _ydl_options(settings, workdir, with_comments)
 
     info: dict[str, Any] | None = None
+    slides: list[str] = []
     errors: list[str] = []
     canonical = resolve_short_url(url)
     candidates = list(dict.fromkeys([canonical, *_alternate_urls(canonical), url]))
@@ -229,6 +290,8 @@ def download_post(
             with yt_dlp.YoutubeDL(opts) as ydl:
                 raw = ydl.extract_info(candidate, download=True)
                 info = ydl.sanitize_info(raw) if raw else None
+                if info and detect_platform(url) is Platform.TIKTOK and not _has_video(info):
+                    slides = _tiktok_page_photos(ydl, info)
             if info:
                 break
         except yt_dlp.utils.DownloadError as exc:
@@ -252,10 +315,11 @@ def download_post(
     images = [p for p in files if p.suffix.lower() in IMAGE_EXTS]
 
     entries = [e for e in (info.get("entries") or []) if e]
-    if not videos and not images:
-        # Photo carousel: no video stream, but every entry has an image URL.
-        thumbs = [e.get("url") or e.get("thumbnail") for e in entries] or [info.get("thumbnail")]
-        images = _fetch_images([t for t in thumbs if t], workdir, str(info.get("id", "post")))
+    if not images:
+        # Photos have no file of their own: every slide of a TikTok photo post, else the
+        # photo of each carousel item that is not a video (all of them, not the cover).
+        pictures = slides or carousel_pictures(info)
+        images = _fetch_images(pictures, workdir, str(info.get("id", "post")))
 
     description = info.get("description") or ""
     title = info.get("title")

@@ -86,7 +86,10 @@ export function PlaceRow({ data, actions }: { data: PlaceRowData; actions?: Reac
             )}
           </p>
         )}
-        {data.videos && <VideoSource urls={data.videos} />}
+        {data.videos && (
+          // The video the moment above plays is not offered twice.
+          <VideoSource urls={data.videos.filter((url) => url !== data.moment?.video)} />
+        )}
         {data.webSource && (
           <a
             href={data.webSource}

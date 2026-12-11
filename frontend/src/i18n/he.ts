@@ -102,7 +102,6 @@ export const he = {
     other: "אחר",
   } satisfies Record<Category, string>,
   place: {
-    from: "מתוך:",
     close: "סגירה",
     recommendedBy: (n: number) => (n === 1 ? "מומלץ בסרטון אחד" : `מומלץ ב-${n} סרטונים`),
     wikipedia: "עוד בוויקיפדיה",
