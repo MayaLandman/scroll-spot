@@ -182,6 +182,11 @@ export const en: Strings = {
       n === 1
         ? "1 place wasn't found in Google Maps:"
         : `${n} places weren't found in Google Maps:`,
+    notKnownYet: (n) =>
+      n === 1
+        ? "1 place Google doesn't know by id yet, to add on its own:"
+        : `${n} places Google doesn't know by id yet, to add one by one:`,
+    oneByOne: "Add one by one",
     linkHint:
       "Want what's already saved marked for you? After saving, share the list from Google Maps to ScrollSpot, or paste its link here.",
     panelTitle: "My Google Maps lists",

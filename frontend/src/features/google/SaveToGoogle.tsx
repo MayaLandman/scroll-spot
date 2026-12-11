@@ -3,11 +3,16 @@ import { ExternalLink, MapPinned } from "lucide-react";
 import { useState } from "react";
 
 import { useSaveToMaps, useGoogleEnabled, type SaveToMaps } from "../../api/google";
-import { usePlaces } from "../../api/hooks";
+import type { SavedPlace } from "../../api/client";
+import { usePlaces, useUpdatePlace } from "../../api/hooks";
 import { Button, LinkButton } from "../../components/Button";
 import { Sheet } from "../../components/Sheet";
 import { useI18n } from "../../i18n/context";
+import { categoryLabel } from "../../lib/categories";
 import { shortlistOf } from "../../lib/googleLists";
+import { nameOf, whyOf } from "../../lib/localize";
+import { placeNote } from "../../lib/places";
+import { GuidedAdd } from "../guided/GuidedAdd";
 import { LinkListForm } from "./LinkListForm";
 
 /** Saves places in Google Maps as one list (one per 20 places: Google's limit). Takes the
@@ -35,18 +40,25 @@ export function SaveToGoogleButton({
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState<SaveToMaps | null>(null);
   const [failed, setFailed] = useState(false);
+  const [guided, setGuided] = useState<SavedPlace[]>([]);
   // Without a key on the server, the places Google already knows by id are still a link
-  // away (its shortlist link needs no key); with none of those, there is nothing to offer.
+  // away (its shortlist link needs no key); the rest are added one by one.
   const byId = new Map(saved.map((p) => [p.id, p]));
-  const local = (placeIds: string[]) => shortlistOf(placeIds.flatMap((id) => byId.get(id) ?? []));
-  if (!enabled && (!ids || local(ids).links.length === 0)) return null;
+  const placesOf = (placeIds: string[]) => placeIds.flatMap((id) => byId.get(id) ?? []);
+  if (!enabled && !ids) return null;
 
   const run = async () => {
     setBusy(true);
     setFailed(false);
     try {
       const placeIds = ids ?? (await prepare?.()) ?? [];
-      if (placeIds.length) setReady(enabled ? await save.mutateAsync(placeIds) : local(placeIds));
+      if (!placeIds.length) return;
+      if (enabled) setReady(await save.mutateAsync(placeIds));
+      else {
+        const local = shortlistOf(placesOf(placeIds));
+        if (local.links.length) setReady(local);
+        else setGuided(placesOf(placeIds));
+      }
     } catch {
       setFailed(true);
     } finally {
@@ -66,14 +78,55 @@ export function SaveToGoogleButton({
         {busy ? t.google.saving : (label ?? t.google.save)}
       </Button>
       {failed && <p className="text-[14px] text-pin">{t.errors.generic}</p>}
-      <ListReady result={ready} onClose={() => setReady(null)} />
+      <ListReady
+        result={ready}
+        local={!enabled}
+        onClose={() => setReady(null)}
+        onRest={(rest) => {
+          setReady(null);
+          setGuided(placesOf(rest));
+        }}
+      />
+      <OneByOne places={guided} onClose={() => setGuided([])} />
     </>
+  );
+}
+
+/** Places to add to Google Maps one at a time: those Google gave no id here yet. */
+function OneByOne({ places, onClose }: { places: SavedPlace[]; onClose: () => void }) {
+  const { t, lang } = useI18n();
+  const update = useUpdatePlace();
+  return (
+    <GuidedAdd
+      open={places.length > 0}
+      onClose={onClose}
+      items={places.map((p) => ({
+        key: p.id,
+        name: nameOf(p, lang),
+        place: categoryLabel(t.categories, p.category),
+        why: whyOf(p, lang),
+        mapsUrl: p.maps_url,
+        note: placeNote(whyOf(p, lang), p.sources[0]),
+      }))}
+      onAdded={(item) => update.mutateAsync({ id: item.key, in_google: true })}
+    />
   );
 }
 
 /** The list is ready in Google Maps: open it (and save it there), then link it back so
  * what is in it gets marked here by itself. */
-function ListReady({ result, onClose }: { result: SaveToMaps | null; onClose: () => void }) {
+function ListReady({
+  result,
+  local,
+  onClose,
+  onRest,
+}: {
+  result: SaveToMaps | null;
+  /** Made here without a key: the places left out were not looked for, only unknown. */
+  local: boolean;
+  onClose: () => void;
+  onRest: (placeIds: string[]) => void;
+}) {
   const { t } = useI18n();
   const names = new Map((usePlaces().data ?? []).map((p) => [p.id, p.name]));
   const links = result?.links ?? [];
@@ -104,9 +157,17 @@ function ListReady({ result, onClose }: { result: SaveToMaps | null; onClose: ()
           ))}
         </div>
         {missing.length > 0 && (
-          <p className="rounded-2xl bg-warning-soft px-4 py-3 text-[14px]">
-            {t.google.unresolved(missing.length)} {missing.join(", ")}
-          </p>
+          <div className="space-y-2 rounded-2xl bg-warning-soft px-4 py-3 text-[14px]">
+            <p>
+              {local ? t.google.notKnownYet(missing.length) : t.google.unresolved(missing.length)}{" "}
+              {missing.join(", ")}
+            </p>
+            {local && (
+              <Button variant="secondary" onClick={() => onRest(result?.unresolved ?? [])}>
+                {t.google.oneByOne}
+              </Button>
+            )}
+          </div>
         )}
         {links.length > 0 && (
           <div className="space-y-2 border-t border-hairline pt-4">
