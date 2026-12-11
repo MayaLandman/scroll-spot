@@ -110,7 +110,12 @@ class Trip(Dates):
     )
     destination: Destination
     cover: CoverName | None = Field(
-        default=None, description="The drawing on its cover, chosen for where and when"
+        default=None,
+        description="The drawing on its cover when where and when call for one (a ski "
+        "resort in winter); none for the destination's own",
+    )
+    cover_chosen_for: str | None = Field(
+        default=None, description="The rule, place and dates the cover was chosen for"
     )
     notes: str = ""
     stops: list[Stop] = Field(default_factory=list)

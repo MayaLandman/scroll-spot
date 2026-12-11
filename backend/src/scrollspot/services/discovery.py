@@ -15,16 +15,20 @@ import httpx
 from scrollspot.adapters.llm.translate import Translator
 from scrollspot.adapters.maps.maps_tools import MapsTools, NameQuery
 from scrollspot.adapters.maps.matching import place_url
+from scrollspot.domain.catalog import CATALOG_REF
 from scrollspot.domain.discovery import FoundPlace, Kind, PlaceDetails, google_ref
 from scrollspot.domain.geo import metres
 from scrollspot.domain.google import similar_names
 from scrollspot.domain.library import SavedPlace, has_hebrew
-from scrollspot.domain.ports import Gazetteer, Geocoder, PlaceRepository
+from scrollspot.domain.ports import CatalogRepository, Gazetteer, Geocoder, PlaceRepository
 from scrollspot.domain.trips import Destination
 
 log = logging.getLogger(__name__)
 
 SAME_PLACE_METRES = 250
+RECOMMENDED_METRES = 25_000
+"""How far around a trip's destination videos' places are recommended: the city and its
+day trips."""
 
 
 def _is(saved: SavedPlace, found: FoundPlace) -> bool:
@@ -48,12 +52,14 @@ class Discovery:
         tools: MapsTools | None = None,
         translator: Translator | None = None,
         gazetteer: Gazetteer | None = None,
+        catalog: CatalogRepository | None = None,
     ) -> None:
         self.geocoder = geocoder
         self.places = places
         self.tools = tools
         self.translator = translator
         self.gazetteer = gazetteer
+        self.catalog = catalog
 
     def search(
         self, query: str, near: tuple[float, float] | None, language: str, owner: str
@@ -76,13 +82,36 @@ class Discovery:
             return []
         return self._finish(self.geocoder.nearby(kind, near, language), owner)
 
+    def recommended(
+        self,
+        near: tuple[float, float],
+        language: str,
+        owner: str,
+        radius_m: float = RECOMMENDED_METRES,
+        limit: int = 40,
+    ) -> list[FoundPlace]:
+        """Places videos recommend near a point, those more videos praise first, each with
+        what its video says. Google's id is looked up for those without, so their cards
+        get Google's photo and hours."""
+        if self.catalog is None:
+            return []
+        found = [c.found(language) for c in self.catalog.near(*near, radius_m, limit)]
+        return [
+            f.model_copy(update={"ref": google_ref(f.google_place_id)})
+            if f.google_place_id and f.ref.startswith(CATALOG_REF)
+            else f
+            for f in self._finish(found, owner)
+        ]
+
     def destinations(self, query: str, language: str) -> list[Destination]:
         """Where a trip could go: cities and towns anywhere (countries the app names
         itself)."""
         return self.gazetteer.destinations(query, language) if self.gazetteer else []
 
     def details(self, ref: str, language: str) -> PlaceDetails | None:
-        return self.geocoder.details(ref, language) if self.geocoder else None
+        if self.geocoder is None or ref.startswith(CATALOG_REF):  # no map knows it by id
+            return None
+        return self.geocoder.details(ref, language)
 
     def details_of(self, place_id: str, owner: str, language: str) -> PlaceDetails | None:
         """A saved place's details: by Google's id when known, otherwise (or when Google

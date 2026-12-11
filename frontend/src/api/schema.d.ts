@@ -210,6 +210,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/places/recommended": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Places videos recommend around a point, most praised first
+         * @description From every video analysed with the app (public videos only), each with what its
+         *     video says and a link to it.
+         */
+        get: operations["recommended_places_api_places_recommended_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/places/destinations": {
         parameters: {
             query?: never;
@@ -763,6 +784,11 @@ export interface components {
              * @description The user's saved place it is
              */
             saved_id: string | null;
+            /**
+             * Videos
+             * @description How many videos recommend it, for places videos found
+             */
+            videos: number | null;
         };
         /** Frame */
         Frame: {
@@ -1706,9 +1732,14 @@ export interface components {
             destination: components["schemas"]["Destination-Output"];
             /**
              * Cover
-             * @description The drawing on its cover, chosen for where and when
+             * @description The drawing on its cover when where and when call for one (a ski resort in winter); none for the destination's own
              */
             cover: ("lemons" | "colosseum" | "fuji" | "eiffel" | "oranges" | "sagrada" | "amphora" | "lotus" | "cactus" | "palm" | "sardines" | "sun" | "frangipani" | "phonebox" | "skyline" | "pomegranate" | "hat" | "houses" | "pyramids" | "olives" | "peaks" | "balloon" | "canal" | "ski" | "beach" | "grapes") | null;
+            /**
+             * Cover Chosen For
+             * @description The rule, place and dates the cover was chosen for
+             */
+            cover_chosen_for: string | null;
             /**
              * Notes
              * @default
@@ -1740,9 +1771,14 @@ export interface components {
             destination: components["schemas"]["Destination-Output"];
             /**
              * Cover
-             * @description The drawing on its cover, chosen for where and when
+             * @description The drawing on its cover when where and when call for one (a ski resort in winter); none for the destination's own
              */
             cover: ("lemons" | "colosseum" | "fuji" | "eiffel" | "oranges" | "sagrada" | "amphora" | "lotus" | "cactus" | "palm" | "sardines" | "sun" | "frangipani" | "phonebox" | "skyline" | "pomegranate" | "hat" | "houses" | "pyramids" | "olives" | "peaks" | "balloon" | "canal" | "ski" | "beach" | "grapes") | null;
+            /**
+             * Cover Chosen For
+             * @description The rule, place and dates the cover was chosen for
+             */
+            cover_chosen_for: string | null;
             /**
              * Notes
              * @default
@@ -2166,6 +2202,40 @@ export interface operations {
         parameters: {
             query: {
                 kind: "sights" | "restaurants" | "cafes" | "bars";
+                lat: number;
+                lon: number;
+                /** @description The app's language */
+                lang?: "he" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundPlace"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recommended_places_api_places_recommended_get: {
+        parameters: {
+            query: {
                 lat: number;
                 lon: number;
                 /** @description The app's language */

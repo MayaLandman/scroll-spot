@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Iterator
 
 from sqlalchemy import CursorResult, Engine, delete, select
 
@@ -34,6 +35,12 @@ class SqlResultCache(_Repo):
                     key=key, url=url, created_at=time.time(), result=result.model_dump(mode="json")
                 )
             )
+
+    def all(self) -> Iterator[ExtractionResult]:
+        """Every finished analysis kept, fresh or not (to fill the catalog from)."""
+        with self.session() as s:
+            for data in s.execute(select(ResultRow.result)).scalars():
+                yield ExtractionResult.model_validate(data)
 
     def clear(self) -> int:
         with self.session() as s, s.begin():

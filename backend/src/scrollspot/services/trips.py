@@ -7,7 +7,7 @@ from collections.abc import Callable
 from typing import cast
 
 from scrollspot.adapters.llm.translate import Chooser
-from scrollspot.domain.covers import COVER_NAMES, COVERS, CoverName
+from scrollspot.domain.covers import COVER_RULE, SEASONAL, CoverName
 from scrollspot.domain.library import SavedPlace
 from scrollspot.domain.ports import Gazetteer, Geocoder, PlaceRepository, TripRepository
 from scrollspot.domain.trips import Dates, Destination, Layout, Trip
@@ -42,7 +42,7 @@ class TripService:
         shortlist = [p.id for p in reversed(saved) if destination.includes(p)]
         where = self._located(destination).with_known_names()
         trip = Trip(title=title, destination=where, **dates.model_dump())
-        trip = trip.model_copy(update={"cover": self.cover_for(trip)})
+        trip = self.with_cover(trip)
         return self.trips.save(trip.with_places(shortlist, day=None), owner)
 
     def get(self, trip_id: str, owner: str) -> Trip:
@@ -94,38 +94,52 @@ class TripService:
 
     def reschedule(self, trip_id: str, owner: str, dates: Dates) -> Trip:
         """New dates can mean a new season, so the cover is chosen again."""
+        return self.update(trip_id, owner, lambda t: self.with_cover(t.rescheduled(dates)))
 
-        def change(trip: Trip) -> Trip:
-            moved = trip.rescheduled(dates)
-            return moved.model_copy(update={"cover": self.cover_for(moved) or trip.cover})
-
-        return self.update(trip_id, owner, change)
-
-    def cover_for(self, trip: Trip) -> CoverName | None:
-        """The drawing that fits where and when the trip goes (Cervinia in December is a
-        ski trip, not Italy's lemons). None without the fast model: the interface then
-        draws the destination's own, by its country."""
-        if self.chooser is None:
-            return None
+    @staticmethod
+    def cover_key(trip: Trip) -> str:
         where = trip.destination
-        name = where.names.get("en") or where.label
-        place = ", ".join(x for x in (name, where.country_code) if x)
-        when = (
-            f" from {trip.start_date:%d %B %Y} to {trip.end_date:%d %B %Y}"
-            if trip.start_date and trip.end_date
-            else ""
+        return "|".join(
+            str(x)
+            for x in (
+                COVER_RULE,
+                where.label,
+                where.city,
+                where.country_code,
+                trip.start_date,
+                trip.end_date,
+            )
         )
+
+    def with_cover(self, trip: Trip) -> Trip:
+        """The trip with the cover its place and dates call for, if any: a specific place
+        visited for one thing at that time of year (Cervinia in December is skiing). A
+        country or a city keeps its own drawing (the interface's), whatever the season.
+        Unchanged when the model can't be asked, to ask again later."""
+        key = self.cover_key(trip)
+        if trip.cover_chosen_for == key:
+            return trip
+        where = trip.destination
+        if not where.city or not (trip.start_date and trip.end_date):
+            return trip.model_copy(update={"cover": None, "cover_chosen_for": key})
+        if self.chooser is None:
+            return trip
+        name = where.names.get("en") or where.city
         question = (
-            f"A trip to {place}{when}. Which cover drawing fits it? Think of what people go "
-            "there for at that time of year (a ski resort in winter is skiing, a coast in "
-            "summer the beach); a city's own landmark beats its country's."
+            f"A trip to {', '.join(x for x in (name, where.country_code) if x)} from "
+            f"{trip.start_date:%d %B %Y} to {trip.end_date:%d %B %Y}. Is this specific place "
+            "visited almost only for one of these at that time of year? Answer that one's "
+            "name, or 'none' for anything else: a city, a region, a place people visit for "
+            "many things, or the wrong season."
         )
         try:
-            answer = self.chooser.choose(question, COVERS).strip().casefold()
-        except Exception as e:  # the model is outside: the interface's own choice stands
+            answer = self.chooser.choose(question, SEASONAL | {"none": "anything else"})
+        except Exception as e:  # the model is outside: asked again later
             log.warning("cover choice failed", extra={"error": str(e)})
-            return None
-        return cast(CoverName, answer) if answer in COVER_NAMES else None
+            return trip
+        answer = answer.strip().casefold()
+        cover = cast(CoverName, answer) if answer in SEASONAL else None
+        return trip.model_copy(update={"cover": cover, "cover_chosen_for": key})
 
     def add(self, trip_id: str, owner: str, place_ids: list[str], day: int | None) -> Trip:
         known = {p.id for p in self.places.all(owner)}

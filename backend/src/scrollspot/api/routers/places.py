@@ -52,6 +52,18 @@ def nearby_places(
         raise HTTPException(502, UNAVAILABLE) from e
 
 
+@router.get("/recommended", summary="Places videos recommend around a point, most praised first")
+def recommended_places(
+    lat: Lat, lon: Lon, discovery: DiscoveryDep, owner: Owner, lang: Language = "en"
+) -> list[FoundPlace]:
+    """From every video analysed with the app (public videos only), each with what its
+    video says and a link to it."""
+    try:
+        return discovery.recommended((lat, lon), lang, owner)
+    except httpx.HTTPError as e:
+        raise HTTPException(502, UNAVAILABLE) from e
+
+
 @router.get("/destinations", summary="Cities and towns anywhere, for a trip's destination")
 def destinations(
     q: Annotated[str, Query(min_length=2, max_length=100)],
@@ -66,7 +78,7 @@ def destinations(
 
 @router.get("/details", summary="A found place's photo, rating, hours and phone")
 def place_details(
-    ref: Annotated[str, Query(pattern=r"^(google|osm):[\w/-]+$")],
+    ref: Annotated[str, Query(pattern=r"^(google|osm|catalog):[\w/-]+$")],
     discovery: DiscoveryDep,
     lang: Language = "en",
 ) -> PlaceDetails:

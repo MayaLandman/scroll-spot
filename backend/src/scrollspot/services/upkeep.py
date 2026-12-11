@@ -7,7 +7,8 @@ from __future__ import annotations
 import logging
 
 from scrollspot.domain.library import LANGUAGES, NewPlace
-from scrollspot.domain.ports import PlaceRepository
+from scrollspot.domain.ports import PlaceRepository, ResultCache
+from scrollspot.services.catalog import Catalog
 from scrollspot.services.discovery import Discovery
 from scrollspot.services.library import Library
 from scrollspot.services.translations import Translations
@@ -26,14 +27,22 @@ class Upkeep:
         translations: Translations,
         trips: TripService | None = None,
         discovery: Discovery | None = None,
+        catalog: tuple[Catalog, ResultCache] | None = None,
     ) -> None:
         self.places = places
         self.library = library
         self.translations = translations
         self.trips = trips
         self.discovery = discovery
+        self.catalog = catalog
 
     def run(self) -> None:
+        if self.catalog:
+            catalog, analyses = self.catalog
+            try:
+                catalog.fill(analyses.all())
+            except Exception:
+                log.exception("filling the catalog failed")
         for owner in self.places.owners():
             try:
                 self._places(owner)
@@ -55,14 +64,13 @@ class Upkeep:
                 self.places.update(place.id, owner, **changed)
 
     def _covers(self, owner: str) -> None:
-        """Trips from before covers were chosen get one."""
+        """Trips whose cover was chosen by an older rule, or never, get theirs."""
         if self.trips is None:
             return
         for trip in self.trips.trips.all(owner):
-            if trip.cover is None:
-                cover = self.trips.cover_for(trip)
-                if cover:
-                    self.trips.trips.save(trip.model_copy(update={"cover": cover}), owner)
+            covered = self.trips.with_cover(trip)
+            if covered is not trip:
+                self.trips.trips.save(covered, owner)
 
     def _facts(self, owner: str) -> None:
         """Google's rating and hours for saved places without them, with only

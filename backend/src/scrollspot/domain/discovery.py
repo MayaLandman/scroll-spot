@@ -31,6 +31,9 @@ class FoundPlace(NewPlace):
     price_level: int | None = Field(default=None, ge=1, le=4)
     open_now: bool | None = None
     saved_id: str | None = Field(default=None, description="The user's saved place it is")
+    videos: int | None = Field(
+        default=None, description="How many videos recommend it, for places videos found"
+    )
 
 
 class Photo(Schema):

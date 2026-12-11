@@ -44,6 +44,7 @@ const trip: TripDetail = {
   title: "Rome",
   destination: { label: "Rome", city: "Rome", country_code: "IT", lat: null, lon: null, names: {} },
   cover: null,
+  cover_chosen_for: null,
   start_date: "2026-10-30",
   end_date: "2026-11-01",
   notes: "",

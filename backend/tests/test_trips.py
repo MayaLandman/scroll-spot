@@ -392,26 +392,43 @@ def test_upkeep_brings_every_saved_place_up_to_date(make_app) -> None:
     }
 
 
-def test_a_trip_gets_the_cover_of_where_and_when_it_goes(make_app) -> None:
+def test_only_a_place_visited_for_one_thing_then_gets_a_seasons_cover(make_app) -> None:
     app = make_app()
     asked: list[str] = []
 
     class Model:
         def choose(self, question, options):
             asked.append(question)
-            assert "ski" in options and "lemons" in options
-            return "ski" if "December" in question else "not a cover"
+            assert set(options) == {"ski", "beach", "grapes", "none"}
+            return "ski" if "Breuil-Cervinia" in question and "December" in question else "none"
 
-    app.state.container.trip_service.chooser = Model()
+    container = app.state.container
+    container.trip_service.chooser = Model()
     client = TestClient(app)
-    body = {
-        "destination": {"label": "Cervinia", "country_code": "IT"},
-        "start_date": "2026-12-11",
-        "end_date": "2026-12-18",
-    }
-    trip = client.post("/api/trips", json=body).json()
+    december = {"start_date": "2026-12-11", "end_date": "2026-12-18"}
+    cervinia = {"label": "Breuil-Cervinia", "city": "Breuil-Cervinia", "country_code": "IT"}
+    trip = client.post("/api/trips", json={"destination": cervinia, **december}).json()
     assert trip["cover"] == "ski" and "December" in asked[0]
-    # Moved to summer: an answer that isn't a cover keeps the one it had.
-    dates = {"start_date": "2027-07-01", "end_date": "2027-07-03"}
-    moved = client.put(f"/api/trips/{trip['id']}/dates", json=dates).json()
-    assert moved["cover"] == "ski" and "July" in asked[1]
+
+    # A country is never asked: Switzerland in December keeps its own drawing.
+    swiss = {"label": "Switzerland", "country_code": "CH"}
+    assert (
+        client.post("/api/trips", json={"destination": swiss, **december}).json()["cover"] is None
+    )
+    assert len(asked) == 1
+
+    # Moved to July: not the ski season, its own drawing again.
+    july = {"start_date": "2027-07-01", "end_date": "2027-07-03"}
+    moved = client.put(f"/api/trips/{trip['id']}/dates", json=july).json()
+    assert moved["cover"] is None and "July" in asked[1]
+
+    # A cover chosen by an older rule (skis for all of Japan in June) is chosen again.
+    japan = {"label": "Japan", "country_code": "JP"}
+    old = client.post("/api/trips", json={"destination": japan, **july}).json()
+    stored = container.trips.get(old["id"], "local")
+    container.trips.save(
+        stored.model_copy(update={"cover": "ski", "cover_chosen_for": "1|Japan"}), "local"
+    )
+    container.upkeep.translations = None  # only covers here
+    container.upkeep._covers("local")
+    assert client.get(f"/api/trips/{old['id']}").json()["cover"] is None

@@ -613,6 +613,82 @@
         }
       }
     },
+    "/api/places/recommended": {
+      "get": {
+        "tags": [
+          "places"
+        ],
+        "summary": "Places videos recommend around a point, most praised first",
+        "description": "From every video analysed with the app (public videos only), each with what its\nvideo says and a link to it.",
+        "operationId": "recommended_places_api_places_recommended_get",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 90,
+              "minimum": -90,
+              "title": "Lat"
+            }
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 180,
+              "minimum": -180,
+              "title": "Lon"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "he",
+                "en"
+              ],
+              "type": "string",
+              "description": "The app's language",
+              "default": "en",
+              "title": "Lang"
+            },
+            "description": "The app's language"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FoundPlace"
+                  },
+                  "title": "Response Recommended Places Api Places Recommended Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/places/destinations": {
       "get": {
         "tags": [
@@ -691,7 +767,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "pattern": "^(google|osm):[\\w/-]+$",
+              "pattern": "^(google|osm|catalog):[\\w/-]+$",
               "title": "Ref"
             }
           },
@@ -2241,6 +2317,18 @@
             ],
             "title": "Saved Id",
             "description": "The user's saved place it is"
+          },
+          "videos": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Videos",
+            "description": "How many videos recommend it, for places videos found"
           }
         },
         "type": "object",
@@ -2266,7 +2354,8 @@
           "rating_count",
           "price_level",
           "open_now",
-          "saved_id"
+          "saved_id",
+          "videos"
         ],
         "title": "FoundPlace"
       },
@@ -4810,7 +4899,19 @@
               }
             ],
             "title": "Cover",
-            "description": "The drawing on its cover, chosen for where and when"
+            "description": "The drawing on its cover when where and when call for one (a ski resort in winter); none for the destination's own"
+          },
+          "cover_chosen_for": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Chosen For",
+            "description": "The rule, place and dates the cover was chosen for"
           },
           "notes": {
             "type": "string",
@@ -4841,6 +4942,7 @@
           "title",
           "destination",
           "cover",
+          "cover_chosen_for",
           "notes",
           "stops",
           "created_at",
@@ -4931,7 +5033,19 @@
               }
             ],
             "title": "Cover",
-            "description": "The drawing on its cover, chosen for where and when"
+            "description": "The drawing on its cover when where and when call for one (a ski resort in winter); none for the destination's own"
+          },
+          "cover_chosen_for": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Chosen For",
+            "description": "The rule, place and dates the cover was chosen for"
           },
           "notes": {
             "type": "string",
@@ -4969,6 +5083,7 @@
           "title",
           "destination",
           "cover",
+          "cover_chosen_for",
           "notes",
           "stops",
           "created_at",

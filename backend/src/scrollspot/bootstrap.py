@@ -14,6 +14,7 @@ from pathlib import Path
 from sqlalchemy import Engine
 
 from scrollspot.adapters.db import (
+    SqlCatalog,
     SqlGoogleListRepository,
     SqlJobRepository,
     SqlPlaceRepository,
@@ -34,6 +35,7 @@ from scrollspot.domain.library import NewPlace, SavedPlace
 from scrollspot.domain.ports import Geocoder, IdentityVerifier, JobQueue
 from scrollspot.services.accounts import AccountService
 from scrollspot.services.backends import make_translator
+from scrollspot.services.catalog import Catalog, CataloguingCache
 from scrollspot.services.discovery import Discovery
 from scrollspot.services.google import GoogleService
 from scrollspot.services.jobs import JobService, PipelineFactory
@@ -62,6 +64,7 @@ class Container:
     google: GoogleService
     geocoder: Geocoder
     discovery: Discovery
+    catalog: Catalog
     library: Library
     upkeep: Upkeep
     routes: Routes
@@ -90,9 +93,13 @@ def build_container(
     _import_places_json(settings, places)
     jobs = SqlJobRepository(engine)
     cache = SqlResultCache(engine, ttl_days=settings.cache_ttl_days)
+    catalog_places = SqlCatalog(engine)
+    catalog = Catalog(catalog_places)
+    # Every finished analysis is kept for the same link, and filed in the shared catalog.
+    analyses = CataloguingCache(cache, catalog)
 
     def default_pipelines(language: str) -> Pipeline:
-        return Pipeline(settings.model_copy(update={"output_language": language}), cache=cache)
+        return Pipeline(settings.model_copy(update={"output_language": language}), cache=analyses)
 
     if pipelines is None and settings.demo:
         from scrollspot.services.demo import DemoPipeline
@@ -108,7 +115,9 @@ def build_container(
     nominatim = NominatimGeocoder(settings)
     library = Library(places, nominatim, translator)
     translations = Translations(places, jobs, trips, translator, library)
-    discovery = Discovery(geocoder, places, tools, translator, gazetteer=nominatim)
+    discovery = Discovery(
+        geocoder, places, tools, translator, gazetteer=nominatim, catalog=catalog_places
+    )
     trip_service = TripService(trips, places, geocoder, gazetteer=nominatim, chooser=translator)
     container = Container(
         settings=settings,
@@ -129,7 +138,10 @@ def build_container(
         discovery=discovery,
         routes=Routes(OsrmRouter(settings)),
         translations=translations,
-        upkeep=Upkeep(places, library, translations, trip_service, discovery),
+        catalog=catalog,
+        upkeep=Upkeep(
+            places, library, translations, trip_service, discovery, catalog=(catalog, cache)
+        ),
     )
     if verifier is None and settings.google_client_id:
         from scrollspot.adapters.identity import GoogleIdentityVerifier

@@ -92,3 +92,19 @@ class GoogleListRow(Base):
     id: Mapped[str] = mapped_column(String(128), primary_key=True)
     synced_at: Mapped[float] = mapped_column(Float)
     data: Mapped[dict[str, Any]] = mapped_column(JsonType)
+
+
+class CatalogRow(Base):
+    """A place videos recommend, shared by everyone (no owner): see domain/catalog.py.
+    Its pin and how many videos name it are columns, to find the best near a point."""
+
+    __tablename__ = "catalog"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    lat: Mapped[float] = mapped_column(Float)
+    lon: Mapped[float] = mapped_column(Float)
+    videos: Mapped[int] = mapped_column(Integer, default=1)
+    updated_at: Mapped[float] = mapped_column(Float)
+    data: Mapped[dict[str, Any]] = mapped_column(JsonType)
+
+    __table_args__ = (Index("ix_catalog_lat_lon", "lat", "lon"),)

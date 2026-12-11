@@ -7,8 +7,10 @@ the composition root only (`scrollspot.bootstrap`).
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from typing import Protocol
 
+from scrollspot.domain.catalog import CatalogPlace
 from scrollspot.domain.discovery import FoundPlace, Kind, PlaceDetails
 from scrollspot.domain.google import GoogleList
 from scrollspot.domain.jobs import Job, JobStatus, JobSummary
@@ -67,7 +69,14 @@ class GoogleListRepository(Protocol):
 class ResultCache(Protocol):
     def get(self, key: str) -> ExtractionResult | None: ...
     def put(self, key: str, url: str, result: ExtractionResult) -> None: ...
+    def all(self) -> Iterator[ExtractionResult]: ...
     def clear(self) -> int: ...
+
+
+class CatalogRepository(Protocol):
+    def add(self, place: CatalogPlace) -> CatalogPlace: ...
+    def near(self, lat: float, lon: float, radius_m: float, limit: int) -> list[CatalogPlace]: ...
+    def count(self) -> int: ...
 
 
 class JobQueue(Protocol):
