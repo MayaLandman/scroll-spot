@@ -40,6 +40,7 @@ export function PlaceCard({
   onClose,
   action,
   pager,
+  inline = false,
 }: {
   place: CardPlace;
   onClose: () => void;
@@ -47,6 +48,8 @@ export function PlaceCard({
   action?: ReactNode;
   /** "3 of 20" with arrows, when the card steps through results. */
   pager?: Pager;
+  /** Opened in a list, in its flow (not floating over a map): no height of its own. */
+  inline?: boolean;
 }) {
   const { t, lang, dir } = useI18n();
   const details = usePlaceDetails(place.details, lang);
@@ -58,7 +61,12 @@ export function PlaceCard({
   return (
     <article
       aria-label={place.name}
-      className="max-h-[62dvh] overflow-y-auto rounded-3xl bg-surface p-4 text-[15px] shadow-[0_18px_40px_-18px_rgb(31_42_29_/_0.45)] ring-1 ring-hairline"
+      className={clsx(
+        "rounded-3xl bg-surface p-4 text-[15px] ring-1 ring-hairline",
+        inline
+          ? "shadow-[var(--shadow-card)]"
+          : "max-h-[62dvh] overflow-y-auto shadow-[0_18px_40px_-18px_rgb(31_42_29_/_0.45)]",
+      )}
     >
       <header className="flex gap-3">
         {d?.photo ? (

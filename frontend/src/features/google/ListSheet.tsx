@@ -1,19 +1,22 @@
 import { Check, ExternalLink, Unlink } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import type { SavedPlace } from "../../api/client";
 import { useImportGoogleList, useUnlinkGoogleList, type LinkedList } from "../../api/google";
 import { usePlaces } from "../../api/hooks";
 import { Button } from "../../components/Button";
 import { CategoryBadge } from "../../components/CategoryIcon";
+import { CopyNote } from "../../components/CopyNote";
 import { Fold } from "../../components/Fold";
+import { PlaceCard } from "../../components/place/PlaceCard";
 import { Sheet } from "../../components/Sheet";
 import { useI18n } from "../../i18n/context";
 import { groupByCity, groupByCountry } from "../../lib/grouping";
 import { categoryLabel } from "../../lib/categories";
 import { nameOf, whyOf } from "../../lib/localize";
 import { googleMapsUrl } from "../../lib/mapsLinks";
-import { flag } from "../../lib/places";
+import { savedCard } from "../../lib/cards";
+import { flag, placeNote } from "../../lib/places";
 
 /** One linked list, to manage: its places by country and city (which are in My lists,
  * saving the rest), the saved places in the same cities that would fit it, each a tap
@@ -195,6 +198,8 @@ function ByPlace({ places, row }: { places: SavedPlace[]; row: (place: SavedPlac
   );
 }
 
+/** A place in the sheet: tapped, it opens in place as its card (what it is, hours,
+ * rating, its videos, Google Maps), with its note to copy into the Google list. */
 function PlaceLine({
   place,
   note,
@@ -207,7 +212,19 @@ function PlaceLine({
   action?: ReactNode;
 }) {
   const { t, lang } = useI18n();
+  const [open, setOpen] = useState(false);
   const why = note ?? whyOf(place, lang);
+  if (open) {
+    return (
+      <PlaceCard
+        inline
+        place={savedCard(place, lang)}
+        onClose={() => setOpen(false)}
+        // The card has its own Google Maps link, where the place is saved to a list.
+        action={<CopyNote note={placeNote(whyOf(place, lang), place.sources[0])} />}
+      />
+    );
+  }
   return (
     <div className="flex items-start gap-3 rounded-2xl px-1 py-1.5">
       {mark ? (
@@ -217,7 +234,12 @@ function PlaceLine({
       ) : (
         <CategoryBadge category={place.category} size="sm" />
       )}
-      <span className="min-w-0 flex-1">
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-expanded={false}
+        className="min-w-0 flex-1 rounded-xl text-start hover:bg-soft"
+      >
         <span className="block font-semibold">
           <bdi>{nameOf(place, lang)}</bdi>
         </span>
@@ -230,7 +252,7 @@ function PlaceLine({
             </>
           ) : null}
         </span>
-      </span>
+      </button>
       {action}
     </div>
   );

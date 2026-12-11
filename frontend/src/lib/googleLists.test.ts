@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { LinkedList } from "../api/google";
 import type { SavedPlace } from "../api/client";
 import type { Category } from "./categories";
-import { kindOfList, listsToCreate } from "./googleLists";
+import { kindOfList, listsToCreate, shortlistOf } from "./googleLists";
 
 const place = (id: string, category: Category) => ({ id, category }) as SavedPlace;
 const linked = (title: string, saved: string[] = []) =>
@@ -26,9 +26,29 @@ describe("Google lists to create", () => {
     expect(kindOfList(linked("Mixed", ["b1", "r1"]), places)).toBeNull();
   });
 
-  it("offers a list for each kind with enough places and no list yet", () => {
-    expect(listsToCreate(places, []).map((g) => g.category)).toEqual(["restaurant", "bakery"]);
+  it("offers a list for every kind with no list yet, one place is enough", () => {
+    expect(listsToCreate(places, []).map((g) => g.category)).toEqual([
+      "restaurant",
+      "bakery",
+      "cafe",
+    ]);
     const offered = listsToCreate(places, [linked("Restaurants")]);
-    expect(offered.map((g) => [g.category, g.places.length])).toEqual([["bakery", 3]]);
+    expect(offered.map((g) => [g.category, g.places.length])).toEqual([
+      ["bakery", 3],
+      ["cafe", 2],
+    ]);
+  });
+
+  it("makes Google's shortlist links itself, 20 places each, for places with Google's id", () => {
+    const many = Array.from({ length: 23 }, (_, i) => ({
+      ...place(`p${i}`, "hotel"),
+      google_place_id: i === 22 ? null : `G${i}`,
+    }));
+    const { links, unresolved } = shortlistOf(many);
+    expect(links.map((l) => l.place_ids.length)).toEqual([20, 2]);
+    expect(links[1].url).toBe(
+      "https://www.google.com/maps/@?api=1&map_action=shortlist&place_ids=G20%2CG21",
+    );
+    expect(unresolved).toEqual(["p22"]);
   });
 });

@@ -1,10 +1,10 @@
-import type { LinkedList } from "../api/google";
+import type { LinkedList, SaveToMaps } from "../api/google";
 import type { SavedPlace } from "../api/client";
 import { categoriesOf } from "./grouping";
 import { categoryNamed } from "./search";
 
-/** Enough saved places of a kind to be worth a list of their own in Google Maps. */
-const ENOUGH = 3;
+/** Places Google Maps opens as one list to save (its shortlist link takes up to 20). */
+const SHORTLIST = 20;
 const MOST = 0.6;
 
 /** The kind a linked list is for: named in its title ("מסעדות", "Street food"), or
@@ -20,18 +20,33 @@ export function kindOfList(list: LinkedList, places: SavedPlace[]): string | nul
   return top && top !== "other" && count(top) >= MOST * kinds.length ? top : null;
 }
 
-/** Kinds of saved places with no list in Google Maps yet, the biggest first: each could
- * become a Google Maps list, linked back here. */
+/** Every kind of saved place with no list in Google Maps yet (one hotel is enough), the
+ * biggest first: each could become a Google Maps list, linked back here. "Other" is no
+ * kind of its own. */
 export function listsToCreate(
   places: SavedPlace[],
   linked: LinkedList[],
-  most = 3,
 ): { category: string; places: SavedPlace[] }[] {
   const covered = new Set(linked.map((l) => kindOfList(l, places)).filter(Boolean));
   return categoriesOf(places)
     .filter((c) => c !== "other" && !covered.has(c))
     .map((category) => ({ category, places: places.filter((p) => p.category === category) }))
-    .filter((g) => g.places.length >= ENOUGH)
-    .sort((a, b) => b.places.length - a.places.length)
-    .slice(0, most);
+    .sort((a, b) => b.places.length - a.places.length);
+}
+
+/** Saved places as Google Maps lists to save, made here without asking Google: its
+ * shortlist link opens up to 20 places by their Google ids, ready to save as a list.
+ * Places Google has given no id are left out (the server finds theirs, with a key). */
+export function shortlistOf(places: SavedPlace[]): SaveToMaps {
+  const known = places.filter((p) => p.google_place_id);
+  const links = [];
+  for (let i = 0; i < known.length; i += SHORTLIST) {
+    const part = known.slice(i, i + SHORTLIST);
+    const ids = part.map((p) => p.google_place_id).join(",");
+    links.push({
+      url: `https://www.google.com/maps/@?api=1&map_action=shortlist&place_ids=${encodeURIComponent(ids)}`,
+      place_ids: part.map((p) => p.id),
+    });
+  }
+  return { links, unresolved: places.filter((p) => !p.google_place_id).map((p) => p.id) };
 }

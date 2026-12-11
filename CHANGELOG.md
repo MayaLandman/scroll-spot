@@ -5,6 +5,9 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- A place in a linked list's sheet (in the list, or fitting it) opens in place as its card: what it is, hours, rating, its videos, Google Maps, and its note to copy into the Google list.
+- "Lists worth starting" offers a Google Maps list for every kind of saved place without one, from a single place (hotels too), not only kinds with three.
+- Without a Google key on the server, "Save in Google Maps" still works for places Google already knows by id: the app builds Google's shortlist link itself (up to 20 places a link, no key needed).
 - **A place's card says what it is and which videos recommend it**, as Wanderlog leads with a description: Google's summary, or Wikipedia's (the article OpenStreetMap links the place to, or one at its pin named like it), in the reader's language (translated when Wikipedia has no article in it, never shown in another language), with its picture when the map has none and a link to read on. Under the details, "Recommended in 3 videos" opens the videos from the shared catalog that name the place, each to watch at its moment (`SCROLLSPOT_WIKIPEDIA`).
 - "Where to?" shows each town's region beside its country, and keeps towns of one name apart (Cervino in Campania is not Breuil-Cervinia under the Matterhorn). A trip's season cover is chosen knowing the destination's region and point, and a destination typed by hand is asked about too.
 - **"Recommended in videos" on a trip's map.** Where videos analysed with the app recommend places near the destination, the trip's ideas open with them: numbered on the map, most recommended first, each card with what its video says and the video to watch; added to the trip, a place keeps its why and its video.

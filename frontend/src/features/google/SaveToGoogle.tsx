@@ -7,6 +7,7 @@ import { usePlaces } from "../../api/hooks";
 import { Button, LinkButton } from "../../components/Button";
 import { Sheet } from "../../components/Sheet";
 import { useI18n } from "../../i18n/context";
+import { shortlistOf } from "../../lib/googleLists";
 import { LinkListForm } from "./LinkListForm";
 
 /** Saves places in Google Maps as one list (one per 20 places: Google's limit). Takes the
@@ -29,18 +30,23 @@ export function SaveToGoogleButton({
 }) {
   const { t } = useI18n();
   const enabled = useGoogleEnabled();
+  const saved = usePlaces().data ?? [];
   const save = useSaveToMaps();
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState<SaveToMaps | null>(null);
   const [failed, setFailed] = useState(false);
-  if (!enabled) return null;
+  // Without a key on the server, the places Google already knows by id are still a link
+  // away (its shortlist link needs no key); with none of those, there is nothing to offer.
+  const byId = new Map(saved.map((p) => [p.id, p]));
+  const local = (placeIds: string[]) => shortlistOf(placeIds.flatMap((id) => byId.get(id) ?? []));
+  if (!enabled && (!ids || local(ids).links.length === 0)) return null;
 
   const run = async () => {
     setBusy(true);
     setFailed(false);
     try {
       const placeIds = ids ?? (await prepare?.()) ?? [];
-      if (placeIds.length) setReady(await save.mutateAsync(placeIds));
+      if (placeIds.length) setReady(enabled ? await save.mutateAsync(placeIds) : local(placeIds));
     } catch {
       setFailed(true);
     } finally {
