@@ -16,6 +16,11 @@ interface Wordy {
 
 const HEBREW = /[\u0590-\u05FF]/;
 
+/** Whether a name is written in a language's script: Hebrew letters for Hebrew, none for
+ * English. */
+export const inLanguage = (text: string, lang: string): boolean =>
+  HEBREW.test(text) === (lang === "he");
+
 /** A place's city in the app's language, by the same rule as the server: a Hebrew-script
  * name for Hebrew; for English, the analysis' English name (it names the city in English
  * and in the app's language) or a translation. Until a translation arrives, the city as

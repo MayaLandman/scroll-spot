@@ -14,9 +14,10 @@ export function useTranslateSaved(lang: string) {
   const client = useQueryClient();
   const asked = useRef(new Set<string>());
   const places = usePlaces().data;
-  // What is saved, in short: a new place changes it, a translation arriving doesn't.
+  // What is saved, in short: a new place or a renamed town changes it, a translation
+  // arriving doesn't.
   const saved = (places ?? [])
-    .map((p) => p.id)
+    .map((p) => `${p.id}:${p.city ?? ""}`)
     .sort()
     .join(",");
   const translate = useMutation({

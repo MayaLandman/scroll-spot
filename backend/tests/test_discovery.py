@@ -315,6 +315,9 @@ def test_places_are_named_after_the_town_at_their_pin(settings) -> None:
     from scrollspot.services.library import Library
 
     def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/search"):
+            assert request.url.params["city"] == "Breuil-Cervinia"
+            return httpx.Response(200, json=[{"namedetails": {"name:he": "ברויי-צ'רביניה"}}])
         assert request.url.path.endswith("/reverse") and request.url.params["zoom"] == "13"
         address = {
             "village": "Breuil-Cervinia",
@@ -343,3 +346,5 @@ def test_places_are_named_after_the_town_at_their_pin(settings) -> None:
         None,
         "IT",
     )
+    # And its Hebrew name from the map, at once.
+    assert located.text_in("he").city == "ברויי-צ'רביניה"

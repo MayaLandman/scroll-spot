@@ -14,6 +14,10 @@ from scrollspot.domain.base import Schema
 from scrollspot.domain.categories import Category, CategoryName
 from scrollspot.domain.geo import metres
 
+# The languages the app speaks. English is every place's own (cities are kept in English);
+# the others get each place's words translated.
+LANGUAGES = ("he", "en")
+
 
 def has_hebrew(text: str | None) -> bool:
     return any("\u0590" <= c <= "\u05ff" for c in text or "")

@@ -1,5 +1,5 @@
 import type { SavedPlace } from "../api/client";
-import { cityName, countryName } from "./localize";
+import { cityName, countryName, inLanguage } from "./localize";
 
 /** My lists' structure: places by country, city and category. */
 
@@ -24,6 +24,9 @@ export function groupByCity(places: SavedPlace[], unknown: string, lang = "he"):
       countryCode: place.country_code ?? null,
       places: [],
     };
+    // The name a group goes by is the first one written in the reader's language: one
+    // place not yet translated doesn't make the whole city read in another.
+    if (!inLanguage(group.city, lang) && inLanguage(city, lang)) group.city = city;
     group.places.push(place);
     groups.set(key, group);
   }

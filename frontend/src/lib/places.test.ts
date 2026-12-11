@@ -33,6 +33,16 @@ const place = (
   localized: {},
 });
 
+describe("a city's name", () => {
+  it("is the first one written in the reader's language", () => {
+    const fresh = { ...place("Supplizio", "Rome"), city_local: null };
+    const known = { ...place("Roscioli", "Rome"), city_local: "רומא" };
+    const [rome] = groupByCity([fresh, known], "?", "he");
+    expect(rome.city).toBe("רומא");
+    expect(rome.places).toHaveLength(2);
+  });
+});
+
 describe("groupByCity", () => {
   it("groups by local city name, biggest city first", () => {
     const groups = groupByCity(
