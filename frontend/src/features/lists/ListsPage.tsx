@@ -12,6 +12,7 @@ import { CopyNote } from "../../components/CopyNote";
 import { MapView } from "../../components/MapView";
 import { PlaceCard } from "../../components/place/PlaceCard";
 import { savedCard, type MapPoint } from "../../lib/cards";
+import { placesMap } from "../../lib/myMaps";
 import { PlaceRow } from "../../components/PlaceRow";
 import { useI18n } from "../../i18n/context";
 import {
@@ -30,7 +31,9 @@ import { useGoogleEnabled } from "../../api/google";
 import { SignInPanel } from "../account/AccountSheet";
 import { GoogleLists } from "../google/GoogleLists";
 import { CategoryChips } from "./CategoryChips";
+import { MyMapButton } from "../google/MyMapButton";
 import { SaveToGoogleButton } from "../google/SaveToGoogle";
+import { useMyMapWords } from "../google/useMyMapWords";
 import { GuidedAdd } from "../guided/GuidedAdd";
 import { categoryLabel } from "../../lib/categories";
 
@@ -166,6 +169,7 @@ function CitySection({ group, open }: { group: CityGroup; open: boolean }) {
   const [showMap, setShowMap] = useState(false);
   const [guided, setGuided] = useState(false);
   const google = useGoogleEnabled();
+  const words = useMyMapWords();
   const done = group.places.filter((p) => p.in_google).length;
   const pending = group.places.filter((p) => !p.in_google);
   const categories = groupByCategory(group.places);
@@ -210,6 +214,7 @@ function CitySection({ group, open }: { group: CityGroup; open: boolean }) {
             {showMap ? t.lists.hideMap : t.lists.showMap}
           </Button>
         )}
+        <MyMapButton title={group.city} pins={placesMap(group.places, lang, words)} />
       </div>
       {showMap && (
         <MapView

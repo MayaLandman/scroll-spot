@@ -329,6 +329,19 @@ export const en: Strings = {
     working: "Opening the video you shared",
     none: "The share didn't include a video link.",
   },
+  myMaps: {
+    button: "Google map with icons",
+    title: "Map downloaded, now to Google",
+    steps: [
+      "Open Google My Maps and create a new map.",
+      "Click “Import” and choose the file that just downloaded.",
+      "That's it: the map shows in the Google Maps app too, with your saved places, under “Maps”.",
+    ],
+    hint: "Each place has its kind's emoji and colour, and inside it why you saved it, the video and its Google Maps link.",
+    open: "Open Google My Maps",
+    category: "Kind",
+    day: "Day",
+  },
   errors: { generic: "Something went wrong. Check your connection and try again." },
   account: {
     signIn: "Sign in",
