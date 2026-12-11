@@ -68,9 +68,10 @@ export function foundCard(place: FoundPlace): CardPlace {
     details: { ref: place.ref },
     address: place.address,
     city: place.city,
-    why: null,
-    quote: null,
-    video: null,
+    // A place videos recommend comes with what its video says, and the video.
+    why: place.why || null,
+    quote: place.quote ?? null,
+    video: place.source ? { url: place.source, at: null } : null,
     mapsUrl: place.maps_url,
     directions: directionsUrl({
       name: place.name,

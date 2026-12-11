@@ -296,6 +296,12 @@ export const en: Strings = {
     exploreIn: (what, where) => `${what} in ${where}`,
     kinds: { sights: "Sights", restaurants: "Restaurants", cafes: "Cafés", bars: "Bars" },
     results: (what) => `Results: ${what}`,
+    recommendedIn: (where) => `Recommended in videos in ${where}`,
+    recommendedHint: (n) =>
+      n === 1
+        ? "One place videos recommend"
+        : `${n} places videos recommend, the most recommended first`,
+    rankedByVideos: "By how many videos recommend them",
     rankedByGoogle: "Ranked by popularity on Google",
     rankedByOsm: "From OpenStreetMap, without ratings",
     closeResults: "Close results",

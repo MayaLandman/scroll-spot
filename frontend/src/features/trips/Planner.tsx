@@ -220,9 +220,11 @@ export function Planner({ trip }: { trip: TripDetail }) {
             exploring={
               exploring === null
                 ? null
-                : "kind" in exploring
-                  ? t.trips.exploreIn(t.trips.kinds[exploring.kind], here)
-                  : exploring.query
+                : "recommended" in exploring
+                  ? t.trips.recommendedIn(here)
+                  : "kind" in exploring
+                    ? t.trips.exploreIn(t.trips.kinds[exploring.kind], here)
+                    : exploring.query
             }
             active={active}
             onActive={choosePin}

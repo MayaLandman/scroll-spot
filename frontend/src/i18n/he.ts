@@ -288,6 +288,12 @@ export const he = {
     exploreIn: (what: string, where: string) => `${what} ב${where}`,
     kinds: { sights: "אטרקציות", restaurants: "מסעדות", cafes: "בתי קפה", bars: "ברים" },
     results: (what: string) => `תוצאות: ${what}`,
+    recommendedIn: (where: string) => `מומלץ בסרטונים ב${where}`,
+    recommendedHint: (n: number) =>
+      n === 1
+        ? "מקום אחד שהמליצו עליו בסרטונים"
+        : `${n} מקומות שהמליצו עליהם בסרטונים, המומלצים ביותר קודם`,
+    rankedByVideos: "לפי מספר הסרטונים שממליצים",
     rankedByGoogle: "לפי הפופולריות בגוגל",
     rankedByOsm: "מ-OpenStreetMap, בלי דירוגים",
     closeResults: "סגירת התוצאות",

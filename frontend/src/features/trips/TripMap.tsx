@@ -10,7 +10,7 @@ import { useI18n } from "../../i18n/context";
 import { foundCard, savedCard, type MapPoint } from "../../lib/cards";
 import { dayColor, legBetween, pinsOf, type Plan, type SectionKey } from "../../lib/trips";
 import { AddToTrip } from "./AddToTrip";
-import { foundId, foundIndex } from "./explore/exploration";
+import { foundId, foundIndex, type Ranking } from "./explore/exploration";
 import type { SectionChoice } from "./PlanSection";
 
 const RESULT_COLOR = "var(--accent)";
@@ -33,7 +33,7 @@ export function TripMap({
 }: {
   trip: TripDetail;
   plan: Plan;
-  found: { places: FoundPlace[]; loading: boolean; source: "google" | "osm" | null };
+  found: { places: FoundPlace[]; loading: boolean; source: Ranking | null };
   /** What the results are, "Restaurants in Rome"; null when not exploring. */
   exploring: string | null;
   active: string | null;
@@ -163,7 +163,13 @@ export function TripMap({
             </span>
             {found.source && (
               <span className="hidden shrink-0 text-[13px] text-tertiary sm:inline">
-                {found.source === "google" ? t.trips.rankedByGoogle : t.trips.rankedByOsm}
+                {
+                  {
+                    google: t.trips.rankedByGoogle,
+                    osm: t.trips.rankedByOsm,
+                    videos: t.trips.rankedByVideos,
+                  }[found.source]
+                }
               </span>
             )}
             <button

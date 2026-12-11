@@ -177,3 +177,42 @@ describe("directions to an event", () => {
     );
   });
 });
+
+describe("saving a place found on the map", () => {
+  it("keeps a recommended place's why and video, not what only the search knew", async () => {
+    const { newPlaceFrom } = await import("./places");
+    const { foundCard } = await import("./cards");
+    const found = {
+      ref: "catalog:abc",
+      name: "Armando al Pantheon",
+      category: "restaurant" as const,
+      city: "Rome",
+      country: null,
+      country_code: "IT",
+      city_local: null,
+      address: null,
+      why: "Classic Roman food.",
+      quote: null,
+      language: "en",
+      localized: {},
+      maps_url: "https://maps.google.com/?q=Armando",
+      lat: 41.8988,
+      lon: 12.477,
+      google_place_id: null,
+      source: "https://www.tiktok.com/@romefood/video/2",
+      rating: 4.5,
+      rating_count: 100,
+      price_level: 2,
+      open_now: true,
+      saved_id: null,
+      videos: 3,
+    };
+    const saved = newPlaceFrom(found);
+    expect(saved.source).toBe(found.source);
+    expect(saved.why).toBe("Classic Roman food.");
+    expect("videos" in saved || "rating" in saved || "ref" in saved).toBe(false);
+    const card = foundCard(found);
+    expect(card.video?.url).toBe(found.source);
+    expect(card.why).toBe("Classic Roman food.");
+  });
+});

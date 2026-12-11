@@ -55,6 +55,22 @@ export function useNearby(kind: Kind | null, near: Point | null, lang: "he" | "e
   });
 }
 
+/** Places videos recommend around a point, most praised first, each with its video
+ * (the shared catalog of every video analysed). */
+export function useRecommended(near: Point | null, lang: "he" | "en") {
+  return useQuery({
+    queryKey: ["recommended", near?.lat, near?.lon, lang],
+    enabled: near !== null,
+    staleTime: 10 * MINUTES,
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/api/places/recommended", {
+          params: { query: { lat: near!.lat, lon: near!.lon, lang } },
+        }),
+      ),
+  });
+}
+
 /** A place's photo, rating, hours and phone, fetched when its card opens. Google's terms
  * allow showing these but not storing them, so they live only in the query cache. */
 export function usePlaceDetails(key: DetailsKey | null, lang: "he" | "en") {

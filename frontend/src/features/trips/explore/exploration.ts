@@ -1,10 +1,13 @@
 import type { FoundPlace, Kind } from "../../../api/client";
-import { useFindPlaces, useNearby, type Point } from "../../../api/places";
+import { useFindPlaces, useNearby, useRecommended, type Point } from "../../../api/places";
 import type { TripDetail } from "../../../api/trips";
 
-/** What the map is showing besides the plan: the best places of a kind near the trip,
- * or the results of a search by name. */
-export type Exploration = { kind: Kind } | { query: string };
+/** What the map is showing besides the plan: the places videos recommend near the trip,
+ * the best places of a kind there, or the results of a search by name. */
+export type Exploration = { recommended: true } | { kind: Kind } | { query: string };
+
+/** Who ranked the places found: Google's popularity, OpenStreetMap, or how many videos. */
+export type Ranking = "google" | "osm" | "videos";
 
 const FOUND = "found:";
 
@@ -33,21 +36,23 @@ export function useExploration(
   trip: TripDetail,
   exploring: Exploration | null,
   lang: "he" | "en",
-): { places: FoundPlace[]; loading: boolean; failed: boolean; source: "google" | "osm" | null } {
+): { places: FoundPlace[]; loading: boolean; failed: boolean; source: Ranking | null } {
   const near = destinationPoint(trip);
   const kind = exploring && "kind" in exploring ? exploring.kind : null;
   const query = exploring && "query" in exploring ? exploring.query : "";
+  const videos = !!exploring && "recommended" in exploring;
   // With no point to search around, the destination's name narrows the search instead.
   const named = near || !query ? query : `${query}, ${trip.destination.label}`;
   const nearby = useNearby(kind, near, lang);
   const found = useFindPlaces(named, near, lang);
-  const result = kind ? nearby : found;
+  const recommended = useRecommended(videos ? near : null, lang);
+  const result = videos ? recommended : kind ? nearby : found;
   const places = exploring ? (result.data ?? []) : [];
   const first = places[0]?.ref;
   return {
     places,
     loading: !!exploring && result.isFetching,
     failed: !!exploring && result.isError,
-    source: first ? (first.startsWith("google:") ? "google" : "osm") : null,
+    source: !first ? null : videos ? "videos" : first.startsWith("google:") ? "google" : "osm",
   };
 }

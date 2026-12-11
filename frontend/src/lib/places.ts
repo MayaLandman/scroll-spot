@@ -36,7 +36,8 @@ export function placeNote(why: string | null | undefined, source: string | null 
 }
 
 /** What to send when saving a place found on the map: the place, without what only the
- * search knew (its rating, whether it was open). */
+ * search knew (its rating, whether it was open, how many videos recommend it). A place
+ * videos recommend keeps its why and its video. */
 export function newPlaceFrom(found: FoundPlace): NewPlace {
   const {
     ref: _ref,
@@ -45,7 +46,8 @@ export function newPlaceFrom(found: FoundPlace): NewPlace {
     price_level: _price,
     open_now: _open,
     saved_id: _saved,
+    videos: _videos,
     ...place
   } = found;
-  return { ...place, source: null };
+  return { ...place, source: place.source ?? null };
 }
