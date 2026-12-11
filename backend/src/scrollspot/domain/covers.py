@@ -37,7 +37,7 @@ CoverName = Literal[
 ]
 COVER_NAMES: tuple[str, ...] = get_args(CoverName)
 
-COVER_RULE = 3
+COVER_RULE = 4
 """Which rule chose a trip's cover; covers chosen by an older one are chosen again."""
 
 # The drawings for what a place is visited for at one time of year, the only ones the

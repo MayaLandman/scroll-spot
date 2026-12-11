@@ -104,6 +104,8 @@ export interface DestinationOption {
   label: string;
   city: string | null;
   country_code: string | null;
+  /** Its region, to tell two towns of one name apart; for towns from the world. */
+  region?: string | null;
   /** Saved places there; 0 for a destination from the world at large. */
   count: number;
   lat?: number | null;

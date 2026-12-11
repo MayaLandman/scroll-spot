@@ -615,6 +615,11 @@ export interface components {
             /** Country Code */
             country_code?: string | null;
             /**
+             * Region
+             * @description Its region or state, to tell places of one name apart (Cervino in Campania, not the Matterhorn)
+             */
+            region?: string | null;
+            /**
              * Lat
              * @description Where to centre the map
              */
@@ -641,6 +646,11 @@ export interface components {
             city: string | null;
             /** Country Code */
             country_code: string | null;
+            /**
+             * Region
+             * @description Its region or state, to tell places of one name apart (Cervino in Campania, not the Matterhorn)
+             */
+            region: string | null;
             /**
              * Lat
              * @description Where to centre the map

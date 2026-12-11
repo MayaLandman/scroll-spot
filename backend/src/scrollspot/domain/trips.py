@@ -38,6 +38,11 @@ class Destination(Schema):
     label: str = Field(min_length=1, max_length=120)
     city: str | None = None
     country_code: str | None = None
+    region: str | None = Field(
+        default=None,
+        description="Its region or state, to tell places of one name apart (Cervino in "
+        "Campania, not the Matterhorn)",
+    )
     lat: float | None = Field(default=None, description="Where to centre the map")
     lon: float | None = None
     names: dict[str, str] = Field(

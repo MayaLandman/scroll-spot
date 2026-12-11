@@ -74,6 +74,7 @@ export function NewTripPage() {
                 label,
                 city: picked.city,
                 country_code: picked.country_code,
+                region: picked.region ?? null,
                 lat: picked.lat ?? null,
                 lon: picked.lon ?? null,
                 names: picked.names ?? {},
@@ -121,7 +122,7 @@ export function NewTripPage() {
           >
             {options.map((option) => (
               <li
-                key={`${option.label}|${option.city ?? ""}|${option.country_code ?? ""}`}
+                key={`${option.label}|${option.city ?? ""}|${option.country_code ?? ""}|${option.region ?? ""}`}
                 role="option"
                 aria-selected={picked === option}
                 onMouseDown={(e) => e.preventDefault()}
@@ -136,7 +137,10 @@ export function NewTripPage() {
                   {option.count > 0
                     ? t.trips.saved(option.count)
                     : option.city
-                      ? countryName(option.country_code, lang)
+                      ? // The region tells two towns of one name apart (Cervino, Campania).
+                        [option.region, countryName(option.country_code, lang)]
+                          .filter(Boolean)
+                          .join(", ")
                       : null}
                 </span>
               </li>

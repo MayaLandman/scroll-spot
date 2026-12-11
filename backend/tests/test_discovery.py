@@ -306,6 +306,16 @@ def test_osm_names_cities_and_finds_destinations(settings) -> None:
     found = geo2.destinations("פריז", "he")
     # One Paris per country, the most prominent of each.
     assert [d.country_code for d in found] == ["FR", "US"]
+    # Two towns of one name in one country, told apart by their region.
+    cervino = [
+        {"name": "Cervino", "lat": lat, "lon": lon, "importance": imp, "address": address}
+        for lat, lon, imp, address in (
+            ("41.04", "14.42", 0.4, {"country_code": "it", "state": "Campania"}),
+            ("45.93", "7.63", 0.3, {"country_code": "it", "state": "Valle d'Aosta"}),
+        )
+    ]
+    geo3 = _nominatim(settings, lambda r: httpx.Response(200, json=cervino))
+    assert [d.region for d in geo3.destinations("Cervino", "en")] == ["Campania", "Valle d'Aosta"]
     assert (tokyo.label, tokyo.city, tokyo.country_code) == ("טוקיו", "Tokyo", "JP")
     assert tokyo.names == {"he": "טוקיו", "en": "Tokyo"} and tokyo.lat == 35.68
 

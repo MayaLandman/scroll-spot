@@ -408,9 +408,18 @@ def test_only_a_place_visited_for_one_thing_then_gets_a_seasons_cover(make_app) 
     container.trip_service.chooser = Model()
     client = TestClient(app)
     december = {"start_date": "2026-12-11", "end_date": "2026-12-18"}
-    cervinia = {"label": "Breuil-Cervinia", "city": "Breuil-Cervinia", "country_code": "IT"}
+    cervinia = {
+        "label": "Breuil-Cervinia",
+        "city": "Breuil-Cervinia",
+        "country_code": "IT",
+        "region": "Valle d'Aosta",
+        "lat": 45.934,
+        "lon": 7.629,
+    }
     trip = client.post("/api/trips", json={"destination": cervinia, **december}).json()
     assert trip["cover"] == "ski" and "December" in asked[0]
+    # Its region and point, to tell it from another place of its name.
+    assert "Valle d'Aosta, IT (at 45.934, 7.629)" in asked[0]
 
     # Typed by hand, with no city: still the resort it is.
     typed = client.post("/api/trips", json={"destination": {"label": "צרויניה"}, **december})

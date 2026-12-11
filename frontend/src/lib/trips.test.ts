@@ -42,7 +42,15 @@ const place = (id: string, city = "Rome", lat = 41.9, lon = 12.48): SavedPlace =
 const trip: TripDetail = {
   id: "t",
   title: "Rome",
-  destination: { label: "Rome", city: "Rome", country_code: "IT", lat: null, lon: null, names: {} },
+  destination: {
+    label: "Rome",
+    city: "Rome",
+    country_code: "IT",
+    region: null,
+    lat: null,
+    lon: null,
+    names: {},
+  },
   cover: null,
   cover_chosen_for: null,
   start_date: "2026-10-30",
@@ -122,7 +130,15 @@ describe("moving stops", () => {
 
 describe("trip names and routes", () => {
   it("names the trip after its destination in the app's language", () => {
-    const rome = { label: "רומא", city: null, country_code: null, lat: null, lon: null, names: {} };
+    const rome = {
+      label: "רומא",
+      city: null,
+      country_code: null,
+      region: null,
+      lat: null,
+      lon: null,
+      names: {},
+    };
     const saved = [place("a")];
     expect(tripTitle({ title: "טיול לרומא", destination: rome }, "en", saved)).toBe("Trip to Rome");
     expect(tripTitle({ title: null, destination: rome }, "he", saved)).toBe("טיול לרומא");
@@ -131,6 +147,7 @@ describe("trip names and routes", () => {
       label: "איטליה",
       city: null,
       country_code: "IT",
+      region: null,
       lat: null,
       lon: null,
       names: {},

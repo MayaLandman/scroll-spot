@@ -1812,6 +1812,18 @@
             ],
             "title": "Country Code"
           },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region",
+            "description": "Its region or state, to tell places of one name apart (Cervino in Campania, not the Matterhorn)"
+          },
           "lat": {
             "anyOf": [
               {
@@ -1881,6 +1893,18 @@
             ],
             "title": "Country Code"
           },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region",
+            "description": "Its region or state, to tell places of one name apart (Cervino in Campania, not the Matterhorn)"
+          },
           "lat": {
             "anyOf": [
               {
@@ -1918,6 +1942,7 @@
           "label",
           "city",
           "country_code",
+          "region",
           "lat",
           "lon",
           "names"

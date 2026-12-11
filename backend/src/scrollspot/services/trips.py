@@ -127,8 +127,13 @@ class TripService:
         if self.chooser is None:
             return trip
         name = where.names.get("en") or where.city or where.label
+        place = ", ".join(x for x in (name, where.region, where.country_code) if x)
+        if where.lat is not None and where.lon is not None:
+            # The point tells a place from another of its name (Cervino the Matterhorn, or
+            # the town in Campania).
+            place += f" (at {where.lat:.3f}, {where.lon:.3f})"
         question = (
-            f"A trip to {', '.join(x for x in (name, where.country_code) if x)} from "
+            f"A trip to {place} from "
             f"{trip.start_date:%d %B %Y} to {trip.end_date:%d %B %Y}. Is this destination one "
             "specific resort, village or island that people visit almost only for one of "
             "these, at that time of year? Answer that one's name. Answer 'none' for a "

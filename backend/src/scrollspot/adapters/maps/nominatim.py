@@ -188,9 +188,10 @@ class NominatimGeocoder:
 
     def destinations(self, query: str, language: str, limit: int = 6) -> list[Destination]:
         """Cities and towns a name could mean, anywhere, named in the app's language and
-        keeping their English name (which the lists group by). One per name and country:
-        OpenStreetMap also returns a city's district and its administrative area ("Paris"
-        three times), the most prominent first."""
+        keeping their English name (which the lists group by), with their region to tell
+        two of a name apart. One per name, country and region: OpenStreetMap also returns
+        a city's district and its administrative area ("Paris" three times), the most
+        prominent first."""
         hits = self._get(
             "search",
             q=query,
@@ -200,22 +201,28 @@ class NominatimGeocoder:
             **{"accept-language": language},
         )
         found: list[Destination] = []
-        seen: set[tuple[str, str | None]] = set()
+        seen: set[tuple[str, str | None, str | None]] = set()
         for hit in sorted(hits, key=lambda h: -float(h.get("importance") or 0)):
             names: dict[str, str] = hit.get("namedetails") or {}
             label = hit.get("name") or names.get("name")
             if not label:
                 continue
             english = names.get("name:en") or names.get("name")
-            code = ((hit.get("address") or {}).get("country_code") or "").upper() or None
-            if (label.casefold(), code) in seen:
+            address = hit.get("address") or {}
+            code = (address.get("country_code") or "").upper() or None
+            region = next(
+                (address[k] for k in ("state", "region", "province", "county") if address.get(k)),
+                None,
+            )
+            if (label.casefold(), code, region) in seen:
                 continue
-            seen.add((label.casefold(), code))
+            seen.add((label.casefold(), code, region))
             found.append(
                 Destination(
                     label=label,
                     city=english,
                     country_code=code,
+                    region=region,
                     lat=float(hit["lat"]),
                     lon=float(hit["lon"]),
                     names={language: label, **({"en": english} if english else {})},
