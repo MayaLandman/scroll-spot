@@ -400,7 +400,9 @@ def test_only_a_place_visited_for_one_thing_then_gets_a_seasons_cover(make_app) 
         def choose(self, question, options):
             asked.append(question)
             assert set(options) == {"ski", "beach", "grapes", "none"}
-            return "ski" if "Breuil-Cervinia" in question and "December" in question else "none"
+            assert "'none' for a country" in question
+            resort = "Cervinia" in question or "צרויניה" in question
+            return "ski" if resort and "December" in question else "none"
 
     container = app.state.container
     container.trip_service.chooser = Model()
@@ -410,17 +412,24 @@ def test_only_a_place_visited_for_one_thing_then_gets_a_seasons_cover(make_app) 
     trip = client.post("/api/trips", json={"destination": cervinia, **december}).json()
     assert trip["cover"] == "ski" and "December" in asked[0]
 
-    # A country is never asked: Switzerland in December keeps its own drawing.
+    # Typed by hand, with no city: still the resort it is.
+    typed = client.post("/api/trips", json={"destination": {"label": "צרויניה"}, **december})
+    assert typed.json()["cover"] == "ski"
+
+    # A country keeps its own drawing: Switzerland in December is not one ski resort.
     swiss = {"label": "Switzerland", "country_code": "CH"}
-    assert (
-        client.post("/api/trips", json={"destination": swiss, **december}).json()["cover"] is None
-    )
-    assert len(asked) == 1
+    covered = client.post("/api/trips", json={"destination": swiss, **december}).json()
+    assert covered["cover"] is None
 
     # Moved to July: not the ski season, its own drawing again.
     july = {"start_date": "2027-07-01", "end_date": "2027-07-03"}
     moved = client.put(f"/api/trips/{trip['id']}/dates", json=july).json()
-    assert moved["cover"] is None and "July" in asked[1]
+    assert moved["cover"] is None and "July" in asked[-1]
+
+    # Without dates, no season: not asked.
+    count = len(asked)
+    undated = client.post("/api/trips", json={"destination": cervinia}).json()
+    assert undated["cover"] is None and len(asked) == count
 
     # A cover chosen by an older rule (skis for all of Japan in June) is chosen again.
     japan = {"label": "Japan", "country_code": "JP"}

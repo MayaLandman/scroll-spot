@@ -115,22 +115,24 @@ class TripService:
         """The trip with the cover its place and dates call for, if any: a specific place
         visited for one thing at that time of year (Cervinia in December is skiing). A
         country or a city keeps its own drawing (the interface's), whatever the season.
+        Only the model can tell a resort from a country (a destination typed by hand
+        carries neither a city nor a kind), so it is asked, and told countries are none.
         Unchanged when the model can't be asked, to ask again later."""
         key = self.cover_key(trip)
         if trip.cover_chosen_for == key:
             return trip
         where = trip.destination
-        if not where.city or not (trip.start_date and trip.end_date):
+        if not (trip.start_date and trip.end_date):
             return trip.model_copy(update={"cover": None, "cover_chosen_for": key})
         if self.chooser is None:
             return trip
-        name = where.names.get("en") or where.city
+        name = where.names.get("en") or where.city or where.label
         question = (
             f"A trip to {', '.join(x for x in (name, where.country_code) if x)} from "
-            f"{trip.start_date:%d %B %Y} to {trip.end_date:%d %B %Y}. Is this specific place "
-            "visited almost only for one of these at that time of year? Answer that one's "
-            "name, or 'none' for anything else: a city, a region, a place people visit for "
-            "many things, or the wrong season."
+            f"{trip.start_date:%d %B %Y} to {trip.end_date:%d %B %Y}. Is this destination one "
+            "specific resort, village or island that people visit almost only for one of "
+            "these, at that time of year? Answer that one's name. Answer 'none' for a "
+            "country, a region, a city, a place visited for many things, or another season."
         )
         try:
             answer = self.chooser.choose(question, SEASONAL | {"none": "anything else"})
