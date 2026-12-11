@@ -96,7 +96,6 @@ def _nearest(saved: list[SavedPlace], g: GooglePlace, km: float = 25) -> SavedPl
 
 
 CLASSIFY_BATCH = 40
-PLACE_BATCH = 10
 SUGGEST_KM = 15
 SUGGEST_MAX = 20
 
@@ -145,8 +144,6 @@ class GoogleService:
         self.classifier = classifier
         # Places the model was asked about in this run, so "other" isn't asked again.
         self._classified: set[str] = set()
-        # Places whose town was checked against their pin in this run.
-        self._placed: set[str] = set()
 
     # --- out -------------------------------------------------------------------------
 
@@ -311,27 +308,7 @@ class GoogleService:
                         update["country_code"], update["country"] = here.country_code, here.country
             if update:
                 self.places.update(place.id, owner, **update)
-        self._rename_towns(owner)
         self._classify(owner, titles)
-
-    def _rename_towns(self, owner: str) -> None:
-        """Places saved before they were named after the town at their pin get that name
-        now, a few each run (each new town is one request to the map)."""
-        todo = [p for p in self.places.all(owner) if p.id not in self._placed and p.lat is not None]
-        for place in todo[:PLACE_BATCH]:
-            self._placed.add(place.id)
-            new = NewPlace.model_validate(place.model_dump(exclude={"id", "sources"}))
-            located = self.library.located(new)
-            if located.city != place.city or located.country_code != place.country_code:
-                self.places.update(
-                    place.id,
-                    owner,
-                    city=located.city,
-                    city_local=located.city_local,
-                    localized=located.localized,
-                    country=located.country,
-                    country_code=located.country_code,
-                )
 
     def _classify(self, owner: str, titles: dict[str, str]) -> None:
         """Places no word gave a category to ("Bao Bao - Ravioleria") are categorised by

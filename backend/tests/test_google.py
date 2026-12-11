@@ -287,8 +287,12 @@ def test_linked_lists_mark_saved_places_and_stay_in_sync(setup) -> None:
     class Rome:
         """The map: every pin here is in Rome, Italy."""
 
-        def locality_at(self, lat, lon):
-            return Locality(city="Rome", country_code="IT", country="Italy")
+        def locality_at(self, lat, lon, language="en"):
+            city = {"en": "Rome", "he": "רומא"}[language]
+            return Locality(city=city, country_code="IT", country="Italy")
+
+        def city_name(self, city, country_code, language):
+            return None
 
     google.library.gazetteer = Rome()
     state = client.post("/api/google/lists", json={"url": url}).json()
@@ -301,6 +305,7 @@ def test_linked_lists_mark_saved_places_and_stay_in_sync(setup) -> None:
     bonci = by_name["Pizzarium Bonci"]
     # Named after the town at its pin ("Rome", not the address's "Roma"), in the right
     # country, its category from its name, and marked as in Google Maps.
+    assert bonci["localized"]["he"]["city"] == "רומא"  # in Hebrew from the map, at once
     assert (bonci["city"], bonci["country_code"], bonci["category"], bonci["in_google"]) == (
         "Rome",
         "IT",

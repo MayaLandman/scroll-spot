@@ -65,6 +65,10 @@ class Settings(BaseSettings):
     # --- Geocoding ---
     user_agent: str = "scrollspot/0.3 (https://github.com/MayaLandman/scroll-spot)"
     nominatim_url: str = "https://nominatim.openstreetmap.org"
+    upkeep_on_start: bool = Field(
+        default=True,
+        description="Bring saved places up to date (towns, names in every language) on start",
+    )
     routing_url: str = Field(
         default="https://routing.openstreetmap.de",
         description="OSRM servers for the routes drawn between a day's stops",

@@ -325,7 +325,7 @@ def test_a_city_is_named_in_each_language_by_its_script() -> None:
     assert mapped.city_in("en") == "Rome" and mapped.missing_in("he") == {"city": "Roma"}
 
 
-def test_city_names_come_from_the_map_before_the_model(make_app) -> None:
+def test_city_names_come_from_the_map_as_places_are_saved(make_app) -> None:
     app = make_app()
     asked: list[tuple[str, str | None, str]] = []
 
@@ -337,13 +337,56 @@ def test_city_names_come_from_the_map_before_the_model(make_app) -> None:
         def country_at(self, lat, lon):
             return None
 
-    translations = app.state.container.translations
-    translations.gazetteer = Cities()
+    container = app.state.container
+    container.library.gazetteer = Cities()
+    container.translations.library = container.library
     client = TestClient(app)
     place = {"name": "Bar Calders", "city": "Barcelona", "city_local": "Barcelona"}
     client.post("/api/places", json={"places": [place | {"country_code": "ES", "maps_url": "m"}]})
-    # No model at all: the city is still named in Hebrew.
-    assert client.post("/api/translate", json={"language": "he"}).json()["places"] == 1
+    # Named in Hebrew as it is saved, with no model at all; nothing left to translate.
     [saved] = client.get("/api/places").json()
     assert saved["localized"]["he"]["city"] == "ברצלונה"
+    assert client.post("/api/translate", json={"language": "he"}).json()["places"] == 0
     assert asked == [("Barcelona", "ES", "he")]
+
+
+def test_upkeep_brings_every_saved_place_up_to_date(make_app) -> None:
+    from scrollspot.domain.library import Locality
+
+    app = make_app()
+    container = app.state.container
+    client = TestClient(app)
+    places = [
+        {"name": "Bar", "city": "Raanana", "lat": 32.18, "lon": 34.87, "maps_url": "m"},
+        {"name": "Hut", "city": "Valtournenche", "lat": 45.93, "lon": 7.63, "maps_url": "m"},
+    ]
+    client.post("/api/places", json={"places": places})  # saved before the map was asked
+
+    towns = {
+        (32.18, "en"): "Ra'anana",
+        (32.18, "he"): "רעננה",
+        (45.93, "en"): "Breuil-Cervinia",
+        (45.93, "he"): "Breuil-Cervinia",  # no Hebrew name: the model's turn
+    }
+
+    class Map:
+        def locality_at(self, lat, lon, language="en"):
+            return Locality(city=towns[(lat, language)], country_code="IT", country="x")
+
+        def city_name(self, city, country_code, language):
+            return None
+
+    class Model:
+        def translate(self, texts, language, names=False):
+            return [{"Breuil-Cervinia": "ברויי-צ'רביניה"}.get(t, t) for t in texts]
+
+    container.library.gazetteer, container.library.translator = Map(), Model()
+    container.upkeep.run()
+    towns = {
+        p["name"]: (p["city"], p["localized"]["he"]["city"])
+        for p in client.get("/api/places").json()
+    }
+    assert towns == {
+        "Bar": ("Ra'anana", "רעננה"),
+        "Hut": ("Breuil-Cervinia", "ברויי-צ'רביניה"),
+    }

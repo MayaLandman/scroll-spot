@@ -10,6 +10,11 @@ from scrollspot.domain.library import NewPlace, SavedPlace, place_id
 
 
 class SqlPlaceRepository(_Repo):
+    def owners(self) -> list[str]:
+        """Everyone with saved places."""
+        with self.session() as s:
+            return list(s.scalars(select(PlaceRow.owner).distinct()))
+
     def get(self, place_id: str, owner: str = "local") -> SavedPlace | None:
         with self.session() as s:
             row = s.get(PlaceRow, (owner, place_id))

@@ -8,6 +8,7 @@ runs on a queue (threads in-process, or Redis workers). The built web app is ser
 from __future__ import annotations
 
 import logging
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -52,6 +53,9 @@ def create_app(
             interrupted = container.jobs.fail_interrupted()
             if interrupted:
                 log.warning("marked %d interrupted jobs as failed", interrupted)
+        if settings.upkeep_on_start:
+            # Everything saved is brought up to date in the background.
+            threading.Thread(target=container.upkeep.run, name="upkeep", daemon=True).start()
         yield
         container.close()
 

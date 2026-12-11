@@ -23,6 +23,12 @@ def has_hebrew(text: str | None) -> bool:
     return any("\u0590" <= c <= "\u05ff" for c in text or "")
 
 
+def written_in(text: str | None, language: str) -> bool:
+    """Whether a name is in a language's script: Hebrew letters for Hebrew, none for
+    English. A map answers in the local name when it has none in the language asked."""
+    return bool(text) and has_hebrew(text) == (language == "he")
+
+
 VIDEO_LINK = re.compile(
     r"https?://(?:www\.|m\.|vt\.|vm\.)?"
     r"(?:instagram\.com/(?:reel|reels|p|tv)/|tiktok\.com/|youtube\.com/(?:watch|shorts)|youtu\.be/)"

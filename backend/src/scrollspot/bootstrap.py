@@ -42,6 +42,7 @@ from scrollspot.services.pipeline import Pipeline
 from scrollspot.services.routes import Routes
 from scrollspot.services.translations import Translations
 from scrollspot.services.trips import TripService
+from scrollspot.services.upkeep import Upkeep
 
 log = logging.getLogger(__name__)
 
@@ -62,6 +63,7 @@ class Container:
     geocoder: Geocoder
     discovery: Discovery
     library: Library
+    upkeep: Upkeep
     routes: Routes
     translations: Translations
     accounts: AccountService | None = None
@@ -104,7 +106,8 @@ def build_container(
     geocoder = make_geocoder(settings)
     translator = make_translator(settings)
     nominatim = NominatimGeocoder(settings)
-    library = Library(places, nominatim)
+    library = Library(places, nominatim, translator)
+    translations = Translations(places, jobs, trips, translator, library)
     container = Container(
         settings=settings,
         engine=engine,
@@ -123,7 +126,8 @@ def build_container(
         geocoder=geocoder,
         discovery=Discovery(geocoder, places, tools, translator, gazetteer=nominatim),
         routes=Routes(OsrmRouter(settings)),
-        translations=Translations(places, jobs, trips, translator, gazetteer=nominatim),
+        translations=translations,
+        upkeep=Upkeep(places, library, translations),
     )
     if verifier is None and settings.google_client_id:
         from scrollspot.adapters.identity import GoogleIdentityVerifier

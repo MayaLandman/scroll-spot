@@ -31,6 +31,7 @@ def settings(tmp_path: Path) -> Settings:
         data_dir=tmp_path / "data",
         web_dist=tmp_path / "no-web",
         research_max=0,  # tests that need web research enable it with a fake researcher
+        upkeep_on_start=False,
     )
 
 
@@ -50,6 +51,7 @@ def make_app(settings: Settings, tmp_path: Path):
         container.trip_service.geocoder = None
         container.trip_service.gazetteer = None
         container.library.gazetteer = None
+        container.library.translator = None
         container.discovery.geocoder = None
         container.discovery.tools = None
         container.discovery.gazetteer = None
@@ -58,7 +60,7 @@ def make_app(settings: Settings, tmp_path: Path):
         container.google.classifier = None
         container.discovery.translator = None
         container.translations.translator = None
-        container.translations.gazetteer = None
+        container.translations.library = None
         apps.append(app)
         return app
 

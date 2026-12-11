@@ -116,7 +116,7 @@ class NominatimGeocoder:
         self.client = client or httpx.Client(
             timeout=20, headers={"User-Agent": settings.user_agent}
         )
-        self._localities: dict[tuple[float, float], Locality | None] = {}
+        self._localities: dict[tuple[float, float, str], Locality | None] = {}
         self._cities: dict[tuple[str, str, str], str | None] = {}
 
     def _throttle(self) -> None:
@@ -126,10 +126,11 @@ class NominatimGeocoder:
                 time.sleep(wait)
             NominatimGeocoder._last = time.monotonic()
 
-    def locality_at(self, lat: float, lon: float) -> Locality | None:
-        """The village, town or city at a point and its country, named in English. Points
-        about a kilometre apart share an answer, so a list in one town costs one request."""
-        cell = (round(lat, 2), round(lon, 2))
+    def locality_at(self, lat: float, lon: float, language: str = "en") -> Locality | None:
+        """The town at a point and its country, named in a language as the map names them
+        (Ra'anana / רעננה). Points about a kilometre apart share an answer, so a list in
+        one town costs one request per language."""
+        cell = (round(lat, 2), round(lon, 2), language)
         if cell not in self._localities:
             self._throttle()
             resp = self.client.get(
@@ -139,7 +140,7 @@ class NominatimGeocoder:
                     "lon": lon,
                     "zoom": 13,
                     "format": "jsonv2",
-                    "accept-language": "en",
+                    "accept-language": language,
                 },
             )
             resp.raise_for_status()

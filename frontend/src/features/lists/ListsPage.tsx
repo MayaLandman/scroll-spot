@@ -163,7 +163,7 @@ function CountrySection({ country, open }: { country: CountryGroup; open: boolea
 function CitySection({ group, open }: { group: CityGroup; open: boolean }) {
   const { t, lang } = useI18n();
   const update = useUpdatePlace();
-  const [showMap, setShowMap] = useState(true);
+  const [showMap, setShowMap] = useState(false);
   const [guided, setGuided] = useState(false);
   const google = useGoogleEnabled();
   const done = group.places.filter((p) => p.in_google).length;

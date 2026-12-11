@@ -17,8 +17,9 @@ from scrollspot.adapters.llm.translate import Translator
 from scrollspot.domain.base import Schema
 from scrollspot.domain.jobs import JobSummary
 from scrollspot.domain.library import Localized, has_hebrew
-from scrollspot.domain.ports import Gazetteer, JobRepository, PlaceRepository, TripRepository
+from scrollspot.domain.ports import JobRepository, PlaceRepository, TripRepository
 from scrollspot.domain.trips import Trip
+from scrollspot.services.library import Library
 
 log = logging.getLogger(__name__)
 
@@ -50,16 +51,16 @@ class Translations:
         jobs: JobRepository,
         trips: TripRepository,
         translator: Translator | None,
-        gazetteer: Gazetteer | None = None,
+        library: Library | None = None,
     ) -> None:
         self.places = places
         self.jobs = jobs
         self.trips = trips
         self.translator = translator
-        self.gazetteer = gazetteer
+        self.library = library
 
     def into(self, owner: str, language: str) -> Translated:
-        if self.translator is None and self.gazetteer is None:
+        if self.translator is None and self.library is None:
             return Translated(places=0, jobs=0, trips=0)
         return Translated(
             places=self._places(owner, language),
@@ -81,7 +82,11 @@ class Translations:
 
                 # A city's name comes from the map's own records when it has them: the
                 # same in every run, and no model needed.
-                known = self._city(text, place.country_code, language) if field == "city" else None
+                known = (
+                    self.library.city_in(place, language)
+                    if field == "city" and self.library
+                    else None
+                )
                 if known:
                     keep(known)
                 else:
@@ -120,22 +125,17 @@ class Translations:
                 destination = trip.destination.model_copy(update={"names": names})
                 self.trips.save(trip.model_copy(update={"destination": destination}), owner)
 
-            known = self._city(where.label, where.country_code, language)
+            known = (
+                self.library.town_name(where.label, where.country_code, language)
+                if self.library
+                else None
+            )
             if known:
                 keep(known)
                 done += 1
             else:
                 texts.append(_Text(where.label, keep))
         return done + self._run(texts, language, names=True)
-
-    def _city(self, city: str, country_code: str | None, language: str) -> str | None:
-        if self.gazetteer is None:
-            return None
-        try:
-            return self.gazetteer.city_name(city, country_code, language)
-        except Exception as e:  # the map service is outside: the model translates instead
-            log.warning("city name unavailable", extra={"city": city, "error": str(e)})
-            return None
 
     def _run(self, texts: list[_Text], language: str, names: bool = False) -> int:
         """Translate in batches; a batch that fails is left for the next time."""
