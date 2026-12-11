@@ -282,6 +282,15 @@ def test_linked_lists_mark_saved_places_and_stay_in_sync(setup) -> None:
             ),
         ],
     )
+    from scrollspot.domain.library import Locality
+
+    class Rome:
+        """The map: every pin here is in Rome, Italy."""
+
+        def locality_at(self, lat, lon):
+            return Locality(city="Rome", country_code="IT", country="Italy")
+
+    google.library.gazetteer = Rome()
     state = client.post("/api/google/lists", json={"url": url}).json()
     # Roscioli is marked; Bonci, only in Google, is saved to My lists at once.
     assert (state["marked"], state["added"]) == (1, 1)
@@ -290,8 +299,8 @@ def test_linked_lists_mark_saved_places_and_stay_in_sync(setup) -> None:
     by_name = {p["name"]: p for p in client.get("/api/places").json()}
     assert by_name["Roscioli"]["in_google"] and not by_name["Giolitti"]["in_google"]
     bonci = by_name["Pizzarium Bonci"]
-    # Named like the saved places nearby ("Rome", not the address's "Roma"), in the
-    # right country, its category from its name, and marked as in Google Maps.
+    # Named after the town at its pin ("Rome", not the address's "Roma"), in the right
+    # country, its category from its name, and marked as in Google Maps.
     assert (bonci["city"], bonci["country_code"], bonci["category"], bonci["in_google"]) == (
         "Rome",
         "IT",

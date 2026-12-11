@@ -92,6 +92,15 @@ def category_of(kinds: list[str]) -> Category:
     return next((_KINDS[k] for k in kinds if k in _KINDS), "other")
 
 
+class Locality(Schema):
+    """The settlement a point is in, as the map names it in English: the village or town
+    people go to (Breuil-Cervinia), not the municipality it belongs to (Valtournenche)."""
+
+    city: str | None = None
+    country_code: str | None = None
+    country: str | None = None
+
+
 class Localized(Schema):
     """A place's words in one language, for the ones saved in another."""
 

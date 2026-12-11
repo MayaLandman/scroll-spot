@@ -14,8 +14,6 @@ from collections.abc import Iterator
 from typing import Protocol
 from urllib.parse import quote_plus
 
-import httpx
-
 from scrollspot.adapters.llm.translate import Classifier
 from scrollspot.adapters.maps.maps_tools import MapsTools, NameQuery
 from scrollspot.adapters.maps.shared_lists import ListUnavailable
@@ -40,7 +38,8 @@ from scrollspot.domain.google import (
 )
 from scrollspot.domain.library import NewPlace, SavedPlace, has_hebrew, video_links
 from scrollspot.domain.names import city_country
-from scrollspot.domain.ports import Gazetteer, GoogleListRepository, PlaceRepository
+from scrollspot.domain.ports import GoogleListRepository, PlaceRepository
+from scrollspot.services.library import Library
 
 log = logging.getLogger(__name__)
 
@@ -97,6 +96,7 @@ def _nearest(saved: list[SavedPlace], g: GooglePlace, km: float = 25) -> SavedPl
 
 
 CLASSIFY_BATCH = 40
+PLACE_BATCH = 10
 SUGGEST_KM = 15
 SUGGEST_MAX = 20
 
@@ -134,17 +134,19 @@ class GoogleService:
         lists: GoogleListRepository,
         tools: MapsTools | None,
         reader: ListReader,
-        gazetteer: Gazetteer | None = None,
+        library: Library,
         classifier: Classifier | None = None,
     ) -> None:
         self.places = places
         self.lists = lists
         self.tools = tools
         self.reader = reader
-        self.gazetteer = gazetteer
+        self.library = library
         self.classifier = classifier
         # Places the model was asked about in this run, so "other" isn't asked again.
         self._classified: set[str] = set()
+        # Places whose town was checked against their pin in this run.
+        self._placed: set[str] = set()
 
     # --- out -------------------------------------------------------------------------
 
@@ -234,7 +236,9 @@ class GoogleService:
             for g in lst.places
             if (again or g.key not in lst.imported) and not any(same_place(p, g) for p in saved)
         ]
-        added = self.places.add([self._new_place(g, lst, saved) for g in new], owner) if new else []
+        added = (
+            self.library.save([self._new_place(g, lst, saved) for g in new], owner) if new else []
+        )
         for p in added:
             self.places.update(p.id, owner, in_google=True)
         imported = sorted({*lst.imported, *(g.key for g in lst.places)})
@@ -243,17 +247,12 @@ class GoogleService:
         return len(added)
 
     def _new_place(self, g: GooglePlace, lst: GoogleList, saved: list[SavedPlace]) -> NewPlace:
+        # The address names a city; the library renames it after the town at the pin.
         city, country = city_country(g.address)
-        code = None
         near = _nearest(saved, g)
-        if near:
-            # A saved place nearby names the city the way the lists already do ("Rome",
-            # not the "Roma" of a local address), so both land in one city.
-            city, country, code = near.city, near.country, near.country_code
-        elif g.lat is not None and g.lon is not None:
-            found = self._country_at(g.lat, g.lon)
-            if found:
-                code, country = found
+        code = near.country_code if near else None
+        if near and not city:
+            city, country = near.city, near.country
         # A note often carries the video the place came from: it becomes the place's
         # video, watched in the app, and the rest of the note is why it was saved.
         why, videos = video_links(g.note)
@@ -263,7 +262,6 @@ class GoogleService:
             city=city,
             country=country,
             country_code=code,
-            city_local=near.city_local if near else None,
             address=g.address,
             why=why,
             language=("he" if has_hebrew(why) else "en") if why else None,
@@ -282,15 +280,6 @@ class GoogleService:
         if own or self.classifier is not None:
             return own or "other"
         return guess_category(title) or "other"
-
-    def _country_at(self, lat: float, lon: float) -> tuple[str, str] | None:
-        if self.gazetteer is None:
-            return None
-        try:
-            return self.gazetteer.country_at(lat, lon)
-        except httpx.HTTPError as e:
-            log.warning("country lookup failed", extra={"error": str(e)})
-            return None
 
     def _fill_gaps(self, owner: str) -> None:
         """Places saved without a country or a category get them (the country of a saved
@@ -314,16 +303,35 @@ class GoogleService:
                     [p for p in saved if p.country_code and p.id != place.id],
                     GooglePlace(name=place.name, lat=place.lat, lon=place.lon),
                 )
-                found = (
-                    (near.country_code, near.country)
-                    if near and near.country_code and near.country
-                    else self._country_at(place.lat, place.lon)
-                )
-                if found:
-                    update["country_code"], update["country"] = found
+                if near and near.country_code:
+                    update["country_code"], update["country"] = near.country_code, near.country
+                else:
+                    here = self.library.locality(place.lat, place.lon)
+                    if here and here.country_code:
+                        update["country_code"], update["country"] = here.country_code, here.country
             if update:
                 self.places.update(place.id, owner, **update)
+        self._rename_towns(owner)
         self._classify(owner, titles)
+
+    def _rename_towns(self, owner: str) -> None:
+        """Places saved before they were named after the town at their pin get that name
+        now, a few each run (each new town is one request to the map)."""
+        todo = [p for p in self.places.all(owner) if p.id not in self._placed and p.lat is not None]
+        for place in todo[:PLACE_BATCH]:
+            self._placed.add(place.id)
+            new = NewPlace.model_validate(place.model_dump(exclude={"id", "sources"}))
+            located = self.library.located(new)
+            if located.city != place.city or located.country_code != place.country_code:
+                self.places.update(
+                    place.id,
+                    owner,
+                    city=located.city,
+                    city_local=located.city_local,
+                    localized=located.localized,
+                    country=located.country,
+                    country_code=located.country_code,
+                )
 
     def _classify(self, owner: str, titles: dict[str, str]) -> None:
         """Places no word gave a category to ("Bao Bao - Ravioleria") are categorised by

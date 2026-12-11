@@ -12,7 +12,7 @@ from typing import Protocol
 from scrollspot.domain.discovery import FoundPlace, Kind, PlaceDetails
 from scrollspot.domain.google import GoogleList
 from scrollspot.domain.jobs import Job, JobStatus, JobSummary
-from scrollspot.domain.library import NewPlace, SavedPlace
+from scrollspot.domain.library import Locality, NewPlace, SavedPlace
 from scrollspot.domain.models import ExtractionResult, Finding, GeoMatch, LLMUsage, Place
 from scrollspot.domain.trips import Destination, TravelMode, Trip
 from scrollspot.domain.users import Identity, User
@@ -112,10 +112,10 @@ class Geocoder(Protocol):
 
 
 class Gazetteer(Protocol):
-    """Names of places: which country a point is in, what a city is called in each
-    language, and the cities and towns a name could mean (a trip's destination)."""
+    """Names of places: the town and country a point is in, what a city is called in
+    each language, and the cities and towns a name could mean (a trip's destination)."""
 
-    def country_at(self, lat: float, lon: float) -> tuple[str, str] | None: ...
+    def locality_at(self, lat: float, lon: float) -> Locality | None: ...
     def city_name(self, city: str, country_code: str | None, language: str) -> str | None: ...
     def destinations(self, query: str, language: str, limit: int = 6) -> list[Destination]: ...
 

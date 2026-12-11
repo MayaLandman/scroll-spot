@@ -37,6 +37,7 @@ from scrollspot.services.backends import make_translator
 from scrollspot.services.discovery import Discovery
 from scrollspot.services.google import GoogleService
 from scrollspot.services.jobs import JobService, PipelineFactory
+from scrollspot.services.library import Library
 from scrollspot.services.pipeline import Pipeline
 from scrollspot.services.routes import Routes
 from scrollspot.services.translations import Translations
@@ -60,6 +61,7 @@ class Container:
     google: GoogleService
     geocoder: Geocoder
     discovery: Discovery
+    library: Library
     routes: Routes
     translations: Translations
     accounts: AccountService | None = None
@@ -102,6 +104,7 @@ def build_container(
     geocoder = make_geocoder(settings)
     translator = make_translator(settings)
     nominatim = NominatimGeocoder(settings)
+    library = Library(places, nominatim)
     container = Container(
         settings=settings,
         engine=engine,
@@ -114,13 +117,9 @@ def build_container(
         trip_service=TripService(trips, places, geocoder, gazetteer=nominatim),
         google_lists=google_lists,
         google=GoogleService(
-            places,
-            google_lists,
-            tools,
-            GoogleListReader(),
-            gazetteer=nominatim,
-            classifier=translator,
+            places, google_lists, tools, GoogleListReader(), library, classifier=translator
         ),
+        library=library,
         geocoder=geocoder,
         discovery=Discovery(geocoder, places, tools, translator, gazetteer=nominatim),
         routes=Routes(OsrmRouter(settings)),

@@ -49,7 +49,7 @@ def make_app(settings: Settings, tmp_path: Path):
         container = app.state.container
         container.trip_service.geocoder = None
         container.trip_service.gazetteer = None
-        container.google.gazetteer = None
+        container.library.gazetteer = None
         container.discovery.geocoder = None
         container.discovery.tools = None
         container.discovery.gazetteer = None

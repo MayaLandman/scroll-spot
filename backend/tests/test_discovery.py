@@ -308,3 +308,38 @@ def test_osm_names_cities_and_finds_destinations(settings) -> None:
     assert [d.country_code for d in found] == ["FR", "US"]
     assert (tokyo.label, tokyo.city, tokyo.country_code) == ("טוקיו", "Tokyo", "JP")
     assert tokyo.names == {"he": "טוקיו", "en": "Tokyo"} and tokyo.lat == 35.68
+
+
+def test_places_are_named_after_the_town_at_their_pin(settings) -> None:
+    from scrollspot.domain.library import Locality, NewPlace
+    from scrollspot.services.library import Library
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        assert request.url.path.endswith("/reverse") and request.url.params["zoom"] == "13"
+        address = {
+            "village": "Breuil-Cervinia",
+            "town": "Valtournenche",
+            "country": "Italy",
+            "country_code": "it",
+        }
+        return httpx.Response(200, json={"address": address})
+
+    geo = _nominatim(settings, answer)
+    here = geo.locality_at(45.9337, 7.6303)
+    assert here == Locality(city="Breuil-Cervinia", country_code="IT", country="Italy")
+
+    hotel = NewPlace(
+        name="Aux Pieds du Roi",
+        city="Valtournenche",
+        city_local="ולטורננש",
+        lat=45.9337,
+        lon=7.6303,
+        maps_url="m",
+    )
+    located = Library(places=None, gazetteer=geo).located(hotel)  # type: ignore[arg-type]
+    # The village people go to, and the old local name goes with the old name.
+    assert (located.city, located.city_local, located.country_code) == (
+        "Breuil-Cervinia",
+        None,
+        "IT",
+    )

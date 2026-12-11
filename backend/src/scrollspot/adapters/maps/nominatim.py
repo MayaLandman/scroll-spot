@@ -22,7 +22,7 @@ from scrollspot.adapters.maps.matching import (
 from scrollspot.core.config import Settings
 from scrollspot.domain.discovery import FoundPlace, Kind, PlaceDetails, osm_ref
 from scrollspot.domain.hours import parse_osm_hours
-from scrollspot.domain.library import category_of
+from scrollspot.domain.library import Locality, category_of
 from scrollspot.domain.models import GeoMatch, Place
 from scrollspot.domain.trips import Destination
 
@@ -43,8 +43,14 @@ def _box(near: tuple[float, float], degrees: float) -> str:
     return f"{lon - degrees},{lat + degrees},{lon + degrees},{lat - degrees}"
 
 
-def _city(address: dict[str, str]) -> str | None:
-    return address.get("city") or address.get("town") or address.get("village")
+def settlement(address: dict[str, str]) -> str | None:
+    """The place people would say a spot is in: the village or town before the city or
+    the municipality it belongs to (Breuil-Cervinia, not Valtournenche). A city's own
+    districts (suburb, quarter) are never it."""
+    for kind in ("village", "town", "city", "hamlet", "municipality"):
+        if address.get(kind):
+            return address[kind]
+    return None
 
 
 def street_address(hit: dict[str, Any]) -> str | None:
@@ -53,7 +59,7 @@ def street_address(hit: dict[str, Any]) -> str | None:
     a = hit.get("address") or {}
     road = a.get("road") or a.get("pedestrian") or a.get("square") or a.get("footway")
     street = " ".join(x for x in (road, a.get("house_number")) if x)
-    line = ", ".join(x for x in (street, _city(a)) if x)
+    line = ", ".join(x for x in (street, settlement(a)) if x)
     return line or None
 
 
@@ -88,7 +94,7 @@ def _found(hit: dict[str, Any]) -> FoundPlace | None:
         ref=_ref(hit),
         name=name,
         category=category_of([hit.get("type", ""), hit.get("category", "")]),
-        city=_city(address),
+        city=settlement(address),
         country=address.get("country"),
         country_code=(address.get("country_code") or "").upper() or None,
         address=short,
@@ -109,7 +115,7 @@ class NominatimGeocoder:
         self.client = client or httpx.Client(
             timeout=20, headers={"User-Agent": settings.user_agent}
         )
-        self._countries: dict[tuple[float, float], tuple[str, str] | None] = {}
+        self._localities: dict[tuple[float, float], Locality | None] = {}
         self._cities: dict[tuple[str, str, str], str | None] = {}
 
     def _throttle(self) -> None:
@@ -119,27 +125,33 @@ class NominatimGeocoder:
                 time.sleep(wait)
             NominatimGeocoder._last = time.monotonic()
 
-    def country_at(self, lat: float, lon: float) -> tuple[str, str] | None:
-        """The country at a point, as (ISO code, name in English). Points about 10 km
-        apart share an answer, so a list in one city costs one request."""
-        cell = (round(lat, 1), round(lon, 1))
-        if cell not in self._countries:
+    def locality_at(self, lat: float, lon: float) -> Locality | None:
+        """The village, town or city at a point and its country, named in English. Points
+        about a kilometre apart share an answer, so a list in one town costs one request."""
+        cell = (round(lat, 2), round(lon, 2))
+        if cell not in self._localities:
             self._throttle()
             resp = self.client.get(
                 f"{self.base}/reverse",
                 params={
                     "lat": lat,
                     "lon": lon,
-                    "zoom": 3,
+                    "zoom": 13,
                     "format": "jsonv2",
                     "accept-language": "en",
                 },
             )
             resp.raise_for_status()
             address = resp.json().get("address") or {}
-            code, name = address.get("country_code"), address.get("country")
-            self._countries[cell] = (code.upper(), name) if code and name else None
-        return self._countries[cell]
+            code = (address.get("country_code") or "").upper() or None
+            self._localities[cell] = (
+                Locality(
+                    city=settlement(address), country_code=code, country=address.get("country")
+                )
+                if code
+                else None
+            )
+        return self._localities[cell]
 
     def _get(self, path: str, **params: str | int) -> list[dict[str, Any]]:
         self._throttle()

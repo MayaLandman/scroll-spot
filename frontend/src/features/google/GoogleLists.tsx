@@ -21,7 +21,9 @@ const ago = (seconds: number, lang: string) =>
 export function GoogleLists() {
   const { t, lang } = useI18n();
   const lists = useGoogle().data?.lists ?? [];
-  const { last, syncing, refresh } = useLiveGoogleSync(lists.length > 0);
+  // Kept running without linked lists too: the same pass tidies saved places (their
+  // town, country and category).
+  const { last, syncing, refresh } = useLiveGoogleSync(true);
   const [open, setOpen] = useState<string | null>(null);
   const [linking, setLinking] = useState(false);
   const current = lists.find((l) => l.list.id === open) ?? null;

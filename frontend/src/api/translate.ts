@@ -2,16 +2,23 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
 import { api, unwrap } from "./client";
-import { keys } from "./hooks";
+import { keys, usePlaces } from "./hooks";
 import { tripKeys } from "./trips";
 
-/** Everything saved follows the app's language: on each language (once per visit), the
- * server translates what isn't in it yet, and the lists, history and trips are fetched
- * again. English is asked for too, whatever the language: cities are grouped by their
- * English name, so "Roma" from a map and "Rome" from a video land in one list. */
+/** Everything saved follows the app's language: on each language, and again whenever
+ * places are added, the server translates what isn't in it yet, and the lists, history
+ * and trips are fetched again. English is asked for too, whatever the language: cities
+ * are grouped by their English name, so "Roma" from a map and "Rome" from a video land
+ * in one list. */
 export function useTranslateSaved(lang: string) {
   const client = useQueryClient();
   const asked = useRef(new Set<string>());
+  const places = usePlaces().data;
+  // What is saved, in short: a new place changes it, a translation arriving doesn't.
+  const saved = (places ?? [])
+    .map((p) => p.id)
+    .sort()
+    .join(",");
   const translate = useMutation({
     mutationFn: async (language: string) =>
       unwrap(await api.POST("/api/translate", { body: { language } })),
@@ -23,10 +30,15 @@ export function useTranslateSaved(lang: string) {
   });
   const { mutate } = translate;
   useEffect(() => {
-    for (const language of new Set([lang, "en"])) {
-      if (asked.current.has(language)) continue;
-      asked.current.add(language);
-      mutate(language);
-    }
-  }, [lang, mutate]);
+    // A moment's wait, so saving several places asks once.
+    const wait = setTimeout(() => {
+      for (const language of new Set([lang, "en"])) {
+        const key = `${language}|${saved}`;
+        if (asked.current.has(key)) continue;
+        asked.current.add(key);
+        mutate(language);
+      }
+    }, 800);
+    return () => clearTimeout(wait);
+  }, [lang, saved, mutate]);
 }

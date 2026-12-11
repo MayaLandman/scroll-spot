@@ -12,6 +12,7 @@ from scrollspot.domain.users import LOCAL_OWNER, new_guest_id
 from scrollspot.services.discovery import Discovery
 from scrollspot.services.google import GoogleService
 from scrollspot.services.jobs import JobService
+from scrollspot.services.library import Library
 from scrollspot.services.routes import Routes
 from scrollspot.services.translations import Translations
 from scrollspot.services.trips import TripService
@@ -73,6 +74,10 @@ def _routes(c: ContainerDep) -> Routes:
     return c.routes
 
 
+def _library(c: ContainerDep) -> Library:
+    return c.library
+
+
 def _translations(c: ContainerDep) -> Translations:
     return c.translations
 
@@ -85,4 +90,5 @@ Trips = Annotated[TripService, Depends(_trips)]
 Google = Annotated[GoogleService, Depends(_google)]
 DiscoveryDep = Annotated[Discovery, Depends(_discovery)]
 RoutesDep = Annotated[Routes, Depends(_routes)]
+LibraryDep = Annotated[Library, Depends(_library)]
 TranslationsDep = Annotated[Translations, Depends(_translations)]

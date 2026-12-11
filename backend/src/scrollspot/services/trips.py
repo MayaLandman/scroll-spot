@@ -66,12 +66,12 @@ class TripService:
         if not destination.country_code and self.gazetteer is not None:
             # A destination typed by hand gets its country too (for its cover and flag).
             try:
-                country = self.gazetteer.country_at(*point)
+                here = self.gazetteer.locality_at(*point)
             except Exception as e:
                 log.warning("could not find the destination's country", extra={"error": str(e)})
-                country = None
-            if country:
-                update["country_code"] = country[0]
+                here = None
+            if here and here.country_code:
+                update["country_code"] = here.country_code
         return destination.model_copy(update=update)
 
     def places_of(self, trip: Trip, owner: str) -> list[SavedPlace]:

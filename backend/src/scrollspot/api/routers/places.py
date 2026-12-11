@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 import httpx
 from fastapi import APIRouter, HTTPException, Query
 
-from scrollspot.api.deps import DiscoveryDep, Owner, Places
+from scrollspot.api.deps import DiscoveryDep, LibraryDep, Owner, Places
 from scrollspot.api.schemas import PlacePatch, SavePlaces
 from scrollspot.domain.discovery import FoundPlace, Kind, PlaceDetails
 from scrollspot.domain.library import SavedPlace
@@ -93,8 +93,8 @@ def saved_place_details(
 
 
 @router.post("", status_code=201, summary="Save places (the same name + city is merged)")
-def save_places(body: SavePlaces, places: Places, owner: Owner) -> list[SavedPlace]:
-    return places.add(body.places, owner)
+def save_places(body: SavePlaces, library: LibraryDep, owner: Owner) -> list[SavedPlace]:
+    return library.save(body.places, owner)
 
 
 @router.patch("/{place_id}", summary="Mark as added to Google Maps, or change the category")
