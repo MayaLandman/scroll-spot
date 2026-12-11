@@ -327,6 +327,10 @@ def test_places_are_named_after_the_town_at_their_pin(settings) -> None:
         }
         return httpx.Response(200, json={"address": address})
 
+    from scrollspot.adapters.maps.nominatim import settlement
+
+    # Inside a city, the city, even where the map marks an old village.
+    assert settlement({"village": "Lunghezza", "city": "Rome", "suburb": "Municipio VI"}) == "Rome"
     geo = _nominatim(settings, answer)
     here = geo.locality_at(45.9337, 7.6303)
     assert here == Locality(city="Breuil-Cervinia", country_code="IT", country="Italy")

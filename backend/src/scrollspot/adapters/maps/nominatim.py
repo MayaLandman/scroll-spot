@@ -44,10 +44,11 @@ def _box(near: tuple[float, float], degrees: float) -> str:
 
 
 def settlement(address: dict[str, str]) -> str | None:
-    """The place people would say a spot is in: the village or town before the city or
-    the municipality it belongs to (Breuil-Cervinia, not Valtournenche). A city's own
-    districts (suburb, quarter) are never it."""
-    for kind in ("village", "town", "city", "hamlet", "municipality"):
+    """The place people would say a spot is in. A city first: anywhere inside Rome is in
+    Rome, even where the map marks an old village (the Roma Est mall is in Lunghezza).
+    Outside cities, the village before the municipality it belongs to (Breuil-Cervinia,
+    not Valtournenche). A city's districts (suburb, quarter) are never it."""
+    for kind in ("city", "village", "town", "hamlet", "municipality"):
         if address.get(kind):
             return address[kind]
     return None
