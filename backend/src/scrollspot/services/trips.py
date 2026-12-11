@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Sequence
-from typing import cast
+from typing import Literal, cast
 
 from scrollspot.adapters.llm.translate import Chooser
-from scrollspot.domain.covers import COVER_RULE, SEASONAL, CoverName
+from scrollspot.domain.covers import BY_HAND, COVER_RULE, SEASONAL, CoverName
 from scrollspot.domain.library import SavedPlace
 from scrollspot.domain.ports import Gazetteer, Geocoder, PlaceRepository, TripRepository
 from scrollspot.domain.trips import Dates, Destination, Layout, Trip
@@ -92,6 +92,20 @@ class TripService:
     def rename(self, trip_id: str, owner: str, **fields: object) -> Trip:
         return self.update(trip_id, owner, lambda t: t.touched(**fields))
 
+    def choose_cover(self, trip_id: str, owner: str, cover: CoverName | Literal["auto"]) -> Trip:
+        """The cover the user picked, kept as it is; 'auto' gives the choice back."""
+        if cover == "auto":
+            return self.update(
+                trip_id,
+                owner,
+                lambda t: self.with_cover(
+                    t.touched(cover=None, cover_chosen_for=None), self.places_of(t, owner)
+                ),
+            )
+        return self.update(
+            trip_id, owner, lambda t: t.touched(cover=cover, cover_chosen_for=BY_HAND)
+        )
+
     def reschedule(self, trip_id: str, owner: str, dates: Dates) -> Trip:
         """New dates can mean a new season, so the cover is chosen again."""
         return self.update(
@@ -125,7 +139,7 @@ class TripService:
         carries neither a city nor a kind), so it is asked, and told countries are none.
         Unchanged when the model can't be asked, to ask again later."""
         key = self.cover_key(trip)
-        if trip.cover_chosen_for == key:
+        if trip.cover_chosen_for in (key, BY_HAND):
             return trip
         where = trip.destination
         if not (trip.start_date and trip.end_date):

@@ -466,3 +466,16 @@ def test_a_second_branch_of_a_chain_is_its_own_place(setup) -> None:
     ]
     saved = client.post("/api/places", json={"places": branches}).json()
     assert saved[0]["id"] != saved[1]["id"] and saved[2]["id"] == saved[0]["id"]
+
+
+def test_only_place_ids_are_kept_as_googles_id() -> None:
+    from scrollspot.domain.library import is_place_id
+
+    assert is_place_id("ChIJKxjxuaNqkFQR3CK6O1HNNqY")
+    assert not is_place_id("/g/11b6r_7qkq")
+    assert not is_place_id("0x880fd3b2e59adf21:0x1cea3ee176ddd646")
+    assert not is_place_id("0x880fd3b2e59adf21")
+    assert not is_place_id(None) and not is_place_id("")
+    entry = _raw("Supplizio", "Via dei Banchi Vecchi 143", 41.8968, 12.4697, "/g/11b6r_7qkq")
+    lst = parse_list_payload(_payload("Street food", [entry]), "L3", "u")
+    assert lst.places[0].place_id is None

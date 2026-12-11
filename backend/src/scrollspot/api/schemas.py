@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import Field, HttpUrl
 
 from scrollspot.domain.base import Schema
 from scrollspot.domain.categories import Category
+from scrollspot.domain.covers import CoverName
 from scrollspot.domain.jobs import JobOptions
 from scrollspot.domain.library import NewPlace, SavedPlace
 from scrollspot.domain.trips import Dates, Destination, Trip
@@ -53,6 +56,11 @@ class NewTrip(Dates):
 class TripPatch(Schema):
     title: str | None = Field(default=None, min_length=1, max_length=120)
     notes: str | None = Field(default=None, max_length=20_000)
+    cover: CoverName | Literal["auto"] | None = Field(
+        default=None,
+        description="A drawing chosen for the cover, kept as chosen; 'auto' to have it "
+        "chosen for the destination and season again",
+    )
 
 
 class AddStops(Schema):

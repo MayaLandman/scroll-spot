@@ -49,8 +49,13 @@ def get_trip(trip_id: str, trips: Trips, owner: Owner) -> TripDetail:
 
 @router.patch("/{trip_id}", summary="Rename the trip or edit its notes")
 def patch_trip(trip_id: str, body: TripPatch, trips: Trips, owner: Owner) -> TripDetail:
-    fields = body.model_dump(exclude_none=True)
-    return _detail(trips, owner, lambda: trips.rename(trip_id, owner, **fields))
+    fields = body.model_dump(exclude_none=True, exclude={"cover"})
+
+    def change() -> Trip:
+        trip = trips.rename(trip_id, owner, **fields) if fields else trips.get(trip_id, owner)
+        return trips.choose_cover(trip_id, owner, body.cover) if body.cover else trip
+
+    return _detail(trips, owner, change)
 
 
 @router.put("/{trip_id}/dates", summary="Set or clear the dates")

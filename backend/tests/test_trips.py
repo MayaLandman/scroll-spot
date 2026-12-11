@@ -470,3 +470,36 @@ def test_what_a_trip_holds_tells_its_season_cover(make_app) -> None:
     trip = client.post("/api/trips", json={"destination": where, **dates}).json()
     assert trip["cover"] == "ski"
     assert "Places planned on the trip: Plateau Rosa slopes (other)." in asked[0]
+
+
+def test_a_cover_chosen_by_hand_stays(make_app) -> None:
+    app = make_app()
+    asked: list[str] = []
+
+    class Model:
+        def choose(self, question, options):
+            asked.append(question)
+            return "none"
+
+    container = app.state.container
+    container.trip_service.chooser = Model()
+    client = TestClient(app)
+    where = {"label": "Cervino", "city": "Cervino", "country_code": "IT", "region": "Campania"}
+    dates = {"start_date": "2026-12-11", "end_date": "2026-12-18"}
+    trip = client.post("/api/trips", json={"destination": where, **dates}).json()
+    assert trip["cover"] is None
+
+    chosen = client.patch(f"/api/trips/{trip['id']}", json={"cover": "ski"}).json()
+    assert chosen["cover"] == "ski"
+    # New dates or upkeep leave it as chosen, without asking.
+    count = len(asked)
+    later = {"start_date": "2027-01-05", "end_date": "2027-01-09"}
+    assert client.put(f"/api/trips/{trip['id']}/dates", json=later).json()["cover"] == "ski"
+    container.upkeep._covers("local")
+    assert client.get(f"/api/trips/{trip['id']}").json()["cover"] == "ski"
+    assert len(asked) == count
+
+    # 'auto' gives the choice back to the model.
+    auto = client.patch(f"/api/trips/{trip['id']}", json={"cover": "auto"}).json()
+    assert auto["cover"] is None and len(asked) == count + 1
+    assert client.patch(f"/api/trips/{trip['id']}", json={"cover": "rocket"}).status_code == 422

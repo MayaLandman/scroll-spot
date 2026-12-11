@@ -1856,6 +1856,11 @@ export interface components {
             title?: string | null;
             /** Notes */
             notes?: string | null;
+            /**
+             * Cover
+             * @description A drawing chosen for the cover, kept as chosen; 'auto' to have it chosen for the destination and season again
+             */
+            cover?: ("lemons" | "colosseum" | "fuji" | "eiffel" | "oranges" | "sagrada" | "amphora" | "lotus" | "cactus" | "palm" | "sardines" | "sun" | "frangipani" | "phonebox" | "skyline" | "pomegranate" | "hat" | "houses" | "pyramids" | "olives" | "peaks" | "balloon" | "canal" | "ski" | "beach" | "grapes") | "auto" | null;
         };
         /** User */
         User: {

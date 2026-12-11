@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import logging
 
-from scrollspot.domain.library import LANGUAGES, NewPlace
+from scrollspot.domain.library import LANGUAGES, NewPlace, is_place_id
 from scrollspot.domain.ports import PlaceRepository, ResultCache
 from scrollspot.services.catalog import Catalog
 from scrollspot.services.discovery import Discovery
@@ -60,6 +60,9 @@ class Upkeep:
             changed = {
                 f: getattr(located, f) for f in FIELDS if getattr(located, f) != getattr(place, f)
             }
+            if place.google_place_id and not is_place_id(place.google_place_id):
+                # Kept from a list page before ids were checked: it opens nothing.
+                changed["google_place_id"] = None
             if changed:
                 self.places.update(place.id, owner, **changed)
 

@@ -5,6 +5,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- **Choose a trip's drawing by hand.** "Change drawing" on a trip's cover opens every drawing (named in both languages) and "Automatic"; a drawing chosen by hand stays through new dates and upkeep, and Automatic gives the choice back (`PATCH /api/trips/{id}` with `cover`).
 - A place in a linked list's sheet (in the list, or fitting it) opens in place as its card: what it is, hours, rating, its videos, Google Maps, and its note to copy into the Google list.
 - "Lists worth starting" offers a Google Maps list for every kind of saved place without one, from a single place (hotels too), not only kinds with three.
 - Without a Google key on the server, "Save in Google Maps" still works: places Google already knows by id open as a list through Google's shortlist link, built here (up to 20 a link, no key needed), and the rest are added one by one (the guided walk through Google Maps). Every "lists worth starting" card has its button.
@@ -48,6 +49,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - Code: map services are one package (`adapters/maps`: Google Places, Nominatim, Maps Tools, shared lists, routes) behind a `Geocoder` port; repositories are a module per aggregate; the trip page is split into planner, map, exploration and drag; place helpers are split into localisation, grouping and Maps links.
 
 ### Fixed
+- Google ids from a list page that are not Place IDs ('/g/…', '0x…:0x…') are no longer kept as a place's Google id: Google's shortlist link opened them as "place not found". Places saved before are cleared at start, and the save link takes Place IDs only; the rest are added one by one.
 - **Photo posts are read whole.** An Instagram carousel brings every photo (each slide's largest picture; its videos as videos), a photo-only post its photo, and a TikTok photo post every slide (from the post's own page, through yt-dlp's TikTok extractor) instead of the cover alone. A carousel's photos are read beside its videos.
 - A place's row shows only "Watch the video", without "From:" and the link.
 - Sheets scroll inside themselves under their title (a long linked list's places and suggestions could not be scrolled), and are drawn outside the column that opens them, so the page behind no longer shows through.

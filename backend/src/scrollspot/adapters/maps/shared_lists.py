@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, quote, unquote, urlencode, urlparse
 import httpx
 
 from scrollspot.domain.google import GoogleList, GooglePlace
+from scrollspot.domain.library import is_place_id
 
 log = logging.getLogger(__name__)
 
@@ -79,7 +80,7 @@ def _place(raw: list) -> GooglePlace | None:
         lat=pin[2] if pin else None,
         lon=pin[3] if pin else None,
         cid=f"{cid[0]}:{cid[1]}" if isinstance(cid, list) and len(cid) >= 2 else None,
-        place_id=text(7),
+        place_id=text(7) if is_place_id(text(7)) else None,
         note=note.strip() if note else None,
     )
 

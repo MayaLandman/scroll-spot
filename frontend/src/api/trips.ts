@@ -51,7 +51,7 @@ export function useTripChanges(id: string) {
   };
 
   const patch = useMutation({
-    mutationFn: async (body: { title?: string; notes?: string }) =>
+    mutationFn: async (body: Schemas["TripPatch"]) =>
       unwrap(await api.PATCH("/api/trips/{trip_id}", { ...path, body })),
     onSuccess,
   });

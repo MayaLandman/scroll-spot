@@ -1,4 +1,5 @@
 import type { Category } from "../lib/categories";
+import type { CoverName } from "../features/trips/covers/art";
 
 /** Every word the app shows, in Hebrew: the language the app starts in, and the shape
  * the English strings must match. */
@@ -300,6 +301,37 @@ export const he = {
         ? "מקום אחד שהמליצו עליו בסרטונים"
         : `${n} מקומות שהמליצו עליהם בסרטונים, המומלצים ביותר קודם`,
     rankedByVideos: "לפי מספר הסרטונים שממליצים",
+    changeCover: "החלפת ציור",
+    coverTitle: "הציור של הטיול",
+    coverAuto: "אוטומטי: לפי היעד והעונה",
+    covers: {
+      lemons: "לימונים",
+      colosseum: "הקולוסיאום",
+      fuji: "הר פוג׳י",
+      eiffel: "מגדל אייפל",
+      oranges: "תפוזים",
+      sagrada: "סגרדה פמיליה",
+      amphora: "כד יווני",
+      lotus: "פרח לוטוס",
+      cactus: "קקטוס",
+      palm: "עץ דקל",
+      sardines: "סרדינים",
+      sun: "שמש",
+      frangipani: "פרח פרנג׳יפני",
+      phonebox: "תא טלפון אדום",
+      skyline: "קו רקיע",
+      pomegranate: "רימון",
+      hat: "כובע קש",
+      houses: "בתים על תעלה",
+      pyramids: "פירמידות",
+      olives: "ענף זית",
+      peaks: "פסגות מושלגות",
+      balloon: "כדור פורח",
+      canal: "גונדולה",
+      ski: "סקי",
+      beach: "חוף",
+      grapes: "ענבים",
+    } satisfies Record<CoverName, string>,
     rankedByGoogle: "לפי הפופולריות בגוגל",
     rankedByOsm: "מ-OpenStreetMap, בלי דירוגים",
     closeResults: "סגירת התוצאות",

@@ -38,7 +38,7 @@ export function listsToCreate(
  * shortlist link opens up to 20 places by their Google ids, ready to save as a list.
  * Places Google has given no id are left out (the server finds theirs, with a key). */
 export function shortlistOf(places: SavedPlace[]): SaveToMaps {
-  const known = places.filter((p) => p.google_place_id);
+  const known = places.filter((p) => isPlaceId(p.google_place_id));
   const links = [];
   for (let i = 0; i < known.length; i += SHORTLIST) {
     const part = known.slice(i, i + SHORTLIST);
@@ -48,5 +48,14 @@ export function shortlistOf(places: SavedPlace[]): SaveToMaps {
       place_ids: part.map((p) => p.id),
     });
   }
-  return { links, unresolved: places.filter((p) => !p.google_place_id).map((p) => p.id) };
+  return {
+    links,
+    unresolved: places.filter((p) => !isPlaceId(p.google_place_id)).map((p) => p.id),
+  };
+}
+
+/** A Place ID ('ChIJ…'), the id Google Maps links take; a list page's other ids ('/g/…',
+ * '0x…:0x…') open nothing (domain/library.py's is_place_id). */
+export function isPlaceId(id: string | null | undefined): id is string {
+  return !!id && /^[A-Za-z0-9_-]+$/.test(id) && !id.startsWith("0x");
 }

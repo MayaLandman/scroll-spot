@@ -39,6 +39,8 @@ COVER_NAMES: tuple[str, ...] = get_args(CoverName)
 
 COVER_RULE = 5
 """Which rule chose a trip's cover; covers chosen by an older one are chosen again."""
+BY_HAND = "by hand"
+"""A cover the user chose: never chosen again for them."""
 
 # The drawings for what a place is visited for at one time of year, the only ones the
 # model chooses: the interface draws every other destination's own (a country's, a big

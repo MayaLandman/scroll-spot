@@ -58,6 +58,16 @@ def place_id(name: str, city: str | None, branch: str | None = None) -> str:
     return hashlib.sha1(key.encode()).hexdigest()[:12]
 
 
+PLACE_ID = re.compile(r"[A-Za-z0-9_-]+")
+
+
+def is_place_id(text: str | None) -> bool:
+    """Whether a Google id is a Place ID ('ChIJ…'), the one Google Maps links and the
+    Places API take. A list page also carries others (a '/g/…' entity, a '0x…:0x…'
+    feature id) that open nothing: Google says the place no longer exists."""
+    return bool(text and PLACE_ID.fullmatch(text) and not text.startswith("0x"))
+
+
 BRANCH_METRES = 250
 
 

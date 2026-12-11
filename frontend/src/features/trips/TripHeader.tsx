@@ -17,6 +17,7 @@ import {
   tripDays,
   tripTitle,
 } from "../../lib/trips";
+import { CoverPicker } from "./CoverPicker";
 import { TripCover } from "./TripCover";
 
 /** The cover with the trip's name on a card over it, its dates, and a chip per day that
@@ -51,6 +52,7 @@ export function TripHeader({
     <header className="space-y-0">
       <TripCover trip={trip} className="h-44 sm:h-52">
         <span className="sr-only">{destinationName(trip.destination, lang, places)}</span>
+        <CoverPicker trip={trip} />
       </TripCover>
       <div className="relative mx-4 -mt-20 space-y-4 rounded-3xl bg-surface p-5 shadow-[var(--shadow-card)] ring-1 ring-hairline sm:mx-6 sm:p-6">
         <div className="flex items-center gap-3">
