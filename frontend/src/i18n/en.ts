@@ -194,10 +194,11 @@ export const en: Strings = {
     allInGoogleTitle: "All in Google Maps already",
     allInGoogle: (n) =>
       n === 1
-        ? "This place is already in your linked Google Maps lists. Save it anyway?"
-        : `All ${n} places are already in your linked Google Maps lists. Save them anyway?`,
-    onlyNew: (n) => (n === 1 ? "Only the new one" : `Only the ${n} new ones`),
-    saveAll: (n) => (n === 1 ? "Save it anyway" : `All ${n} places`),
+        ? "This place is already in your linked Google Maps lists."
+        : `All ${n} places are already in your linked Google Maps lists.`,
+    onlyNew: (n) => (n === 1 ? "Save only the new place" : `Save only the ${n} new ones`),
+    saveAll: (n) => `Save all ${n} places`,
+    saveAnyway: (n) => (n === 1 ? "Save the place anyway" : `Save the ${n} places anyway`),
     open: "Open in Google Maps",
     part: (i, n, count) => `part ${i} of ${n}, ${count === 1 ? "1 place" : `${count} places`}`,
     parts:

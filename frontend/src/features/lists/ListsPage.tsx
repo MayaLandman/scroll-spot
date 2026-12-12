@@ -79,8 +79,8 @@ export function ListsPage() {
     );
   }
 
-  // Wide: My lists by country on the reading side, the Google Maps lists beside them. On a
-  // phone: the header, the Google lists, then the countries.
+  // Wide: My lists by country on the reading side, the Google Maps lists beside them, the
+  // page scrolling as one. On a phone: the header, the Google lists, then the countries.
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-8 pt-8 pb-10 lg:grid lg:grid-cols-[minmax(0,1fr)_21rem] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-10">
       <header className="space-y-4 px-1 lg:col-start-1 lg:row-start-1">
@@ -114,7 +114,7 @@ export function ListsPage() {
         )}
         <SaveKind kind={category} places={all} />
       </header>
-      <aside className="lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:pb-4">
+      <aside className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <GoogleLists />
       </aside>
       <div className="min-w-0 space-y-8 lg:col-start-1 lg:row-start-2">

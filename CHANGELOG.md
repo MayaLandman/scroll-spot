@@ -5,6 +5,9 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- **A new version of the app loads by itself.** The offline copy checks for one on opening, on coming back to the tab and every hour, and reloads the page when it takes over; before, the browser kept the old version until reloaded by hand, more than once.
+- **"Save anyway" is quiet.** In the popup, the advised choice is the full button (only the new places; or closing, when all are in Google Maps already) and saving all of them anyway a text button, as Material Design and Apple's guidelines advise for less likely actions. Buttons have a `quiet` style for such actions.
+- **My lists scrolls as one page** on a wide screen: the Google Maps lists beside it no longer scroll on their own.
 - **Save a whole kind of place as a Google Maps list.** On My lists, picking a kind (restaurants, say) offers to save all of it, from every list and city, as one Google Maps list; before one is picked, a line says it can be. Places already in Google Maps lists are left out unless asked for.
 - **Saving as a Google Maps list asks first when some places are already there.** When some of the places (a city's, a kind's, a video's) are already in your linked Google Maps lists, a popup asks: only the new ones, or all? When all are there, it asks whether to save them anyway. A trip's or a day's list holds them all, and adding into a list counts only what that list lacks.
 - **What a saved place brings, said where lists are.** Places saved from here are Google's own in Google Maps (photos, opening hours, rating, directions); the ready sheet and the Google lists panel say so. Google takes no note from a link, so a linked list's places without a note in Google Maps get "copy note" in their row.

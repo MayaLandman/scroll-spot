@@ -125,8 +125,9 @@ export function SaveToGoogleButton({
   );
 }
 
-/** Some of the places are in the user's Google Maps lists already: save only the new ones,
- * or all of them? When all are there already: save them anyway? */
+/** Some of the places are in the user's Google Maps lists already: save only the new ones
+ * (the advised choice, a full button), or all of them (a quiet one)? When all are there
+ * already, closing is the advised choice and saving them anyway the quiet one. */
 function OnlyNew({
   asking,
   onChoose,
@@ -153,14 +154,18 @@ function OnlyNew({
             ? t.google.someInGoogle(inGoogle, all.length)
             : t.google.allInGoogle(all.length)}
         </p>
-        <div className="grid gap-2">
-          {fresh.length > 0 && (
-            <Button size="lg" onClick={() => onChoose(fresh)}>
+        <div className="grid justify-items-center gap-3">
+          {fresh.length > 0 ? (
+            <Button size="lg" className="w-full" onClick={() => onChoose(fresh)}>
               {t.google.onlyNew(fresh.length)}
             </Button>
+          ) : (
+            <Button size="lg" className="w-full" onClick={onClose}>
+              {t.guided.close}
+            </Button>
           )}
-          <Button size="lg" variant="secondary" onClick={() => onChoose(all)}>
-            {t.google.saveAll(all.length)}
+          <Button variant="quiet" onClick={() => onChoose(all)}>
+            {fresh.length ? t.google.saveAll(all.length) : t.google.saveAnyway(all.length)}
           </Button>
         </div>
       </div>

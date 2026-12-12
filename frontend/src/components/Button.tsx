@@ -1,13 +1,16 @@
 import { clsx } from "clsx";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
-type Variant = "primary" | "secondary" | "plain";
+type Variant = "primary" | "secondary" | "plain" | "quiet";
 
 const styles: Record<Variant, string> = {
   primary:
     "bg-accent text-accent-ink font-semibold shadow-[0_6px_16px_-6px_var(--accent)] hover:brightness-105 active:brightness-95",
   secondary: "bg-surface text-ink font-semibold ring-1 ring-hairline hover:bg-soft active:bg-fill",
   plain: "text-accent font-semibold hover:opacity-80",
+  // An action allowed but not advised ("save anyway"): no container, the quietest text, so
+  // the advised one beside it is what the eye and the thumb find first.
+  quiet: "text-secondary font-medium underline-offset-4 hover:text-ink hover:underline",
 };
 
 interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
