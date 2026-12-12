@@ -1,9 +1,10 @@
 import { clsx } from "clsx";
-import { Plus, RefreshCw } from "lucide-react";
+import { ChevronDown, Plus, RefreshCw } from "lucide-react";
 import { useState } from "react";
 
 import { useGoogle, useLiveGoogleSync, type LinkedList } from "../../api/google";
 import { usePlaces } from "../../api/hooks";
+import { Button } from "../../components/Button";
 import { useI18n } from "../../i18n/context";
 import { categoryEmoji, categoryLabel } from "../../lib/categories";
 import { listsToCreate } from "../../lib/googleLists";
@@ -11,6 +12,9 @@ import { timeAgo } from "../../lib/time";
 import { LinkListForm } from "./LinkListForm";
 import { ListSheet } from "./ListSheet";
 import { SaveToGoogleButton } from "./SaveToGoogle";
+
+/** Lists worth starting shown at first; the rest wait behind "more suggestions". */
+const SUGGESTIONS_SHOWN = 3;
 
 const ago = (seconds: number, lang: string) =>
   timeAgo(new Date(seconds * 1000).toISOString(), lang);
@@ -49,9 +53,7 @@ export function GoogleLists() {
           </button>
         )}
       </div>
-      {lists.length === 0 && (
-        <p className="px-1 text-[15px] text-secondary">{t.google.panelBody}</p>
-      )}
+      <p className="px-1 text-[15px] text-secondary">{t.google.panelBody}</p>
       {last && last.added > 0 && (
         <p className="px-1 text-[14px] font-semibold text-success">{t.google.added(last.added)}</p>
       )}
@@ -84,17 +86,21 @@ export function GoogleLists() {
 }
 
 /** Kinds of saved places with no Google Maps list yet ("8 bakeries"), each a tap from
- * becoming one: Google Maps opens them as a list to save, and its link comes back here. */
+ * becoming one: Google Maps opens them as a list to save, and its link comes back here.
+ * The biggest few first; the rest on asking. */
 function ListsToCreate({ lists, onLink }: { lists: LinkedList[]; onLink: () => void }) {
   const { t } = useI18n();
   const places = usePlaces().data ?? [];
+  const [all, setAll] = useState(false);
   const groups = listsToCreate(places, lists);
   if (groups.length === 0) return null;
+  const shown = all ? groups : groups.slice(0, SUGGESTIONS_SHOWN);
+  const more = groups.length - shown.length;
   return (
     <div className="space-y-2 pt-2">
       <h3 className="px-1 text-[17px] font-semibold">{t.google.toCreateTitle}</h3>
       <ul className="space-y-2">
-        {groups.map(({ category, places: group }) => (
+        {shown.map(({ category, places: group }) => (
           <li key={category} className="space-y-2 rounded-3xl bg-soft p-4">
             <p className="flex items-center gap-2 text-[15px] font-semibold">
               <span aria-hidden className="text-[20px]">
@@ -110,6 +116,17 @@ function ListsToCreate({ lists, onLink }: { lists: LinkedList[]; onLink: () => v
           </li>
         ))}
       </ul>
+      {more > 0 && (
+        <div className="flex justify-center">
+          <Button
+            variant="plain"
+            icon={<ChevronDown className="size-4" aria-hidden />}
+            onClick={() => setAll(true)}
+          >
+            {t.google.moreSuggestions(more)}
+          </Button>
+        </div>
+      )}
       <p className="px-1 text-[13px] text-secondary">
         {t.google.createHint}{" "}
         <button type="button" onClick={onLink} className="font-semibold text-accent">

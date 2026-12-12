@@ -162,9 +162,11 @@ function ListReady({
     >
       <div className="space-y-5">
         {links.length > 0 && (
-          <p className="text-[15px] text-secondary">
-            {into ? t.google.readyInto(into) : t.google.readyBody}
-          </p>
+          <ol className="list-inside list-decimal space-y-1 text-[15px] text-secondary">
+            <li>{t.google.steps.open}</li>
+            <li>{t.google.steps.save}</li>
+            <li>{into ? t.google.steps.pickInto(into) : t.google.steps.pick}</li>
+          </ol>
         )}
         {links.length > 1 && (
           <p className="text-[15px] text-secondary">{into ? t.google.partsInto : t.google.parts}</p>

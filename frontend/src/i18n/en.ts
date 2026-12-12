@@ -176,9 +176,13 @@ export const en: Strings = {
     save: "Save as a Google Maps list",
     saving: "Making the list…",
     readyTitle: "Your list is ready in Google Maps",
-    readyBody: "Open it and tap Save. It will wait for you in Google Maps, under your saved lists.",
-    readyInto: (title) =>
-      `In Google Maps, tap "Select all", then "Save", and choose the list "${title}" (not a new one). They'll then show here in the list.`,
+    steps: {
+      open: "Open the places in Google Maps.",
+      save: "Select them all and tap Save.",
+      pick: "Pick your list, or make a new one and give it a name.",
+      pickInto: (title) =>
+        `Pick the list "${title}", not a new one. The places then show here in the list.`,
+    },
     noneFound: "Google Maps couldn't find these places",
     open: "Open in Google Maps",
     part: (i, n, count) => `part ${i} of ${n}, ${count === 1 ? "1 place" : `${count} places`}`,
@@ -196,10 +200,10 @@ export const en: Strings = {
         : `${n} places Google doesn't know by id yet, to add one by one:`,
     oneByOne: "Add one by one",
     linkHint:
-      "Want what's already saved marked for you? After saving, share the list from Google Maps to ScrollSpot, or paste its link here.",
+      "After saving, link the list: share it from Google Maps to ScrollSpot, or paste its link here. Then we'll suggest more places that fit it, and mark what's already in it.",
     panelTitle: "My Google Maps lists",
     panelBody:
-      "Link your Google Maps lists. Every place already in one is marked here by itself, and so is whatever you add there later.",
+      "Link the Google Maps lists you save to, and we'll suggest more of your saved places that fit each one. Whatever is already in a list is marked here by itself, and so is whatever you add to it later.",
     notLinked: "Not linked",
     linkedCount: (n) => (n === 1 ? "1 list linked" : `${n} lists linked`),
     linkPlaceholder: "Link to a Google Maps list",
@@ -244,7 +248,8 @@ export const en: Strings = {
     toCreate: (what, n) => `${what} · ${n} saved, no list in Google Maps`,
     createList: "Create a list in Google Maps",
     createHint:
-      "Google Maps opens them as a list. Save it, share it, and paste its link here to link it.",
+      "Google Maps opens them as a list. Save it, share it, and paste its link here to link it. Then we'll suggest more places that fit it.",
+    moreSuggestions: (n) => (n === 1 ? "1 more suggestion" : `${n} more suggestions`),
     saveDay: "This day in Google Maps",
   },
   evidence: {

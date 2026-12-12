@@ -58,6 +58,9 @@ describe("saving to Google Maps without a key", () => {
     await user.click(screen.getByRole("button", { name: "Save as a Google Maps list" }));
     const link = screen.getByRole("link", { name: /Open in Google Maps/ });
     expect(link.getAttribute("href")).toContain("map_action=shortlist&place_ids=G1");
+    // How to save them in Google Maps, step by step.
+    expect(screen.getByText("Select them all and tap Save.")).toBeTruthy();
+    expect(screen.getByText(/make a new one and give it a name/)).toBeTruthy();
     expect(screen.getByText(/1 place Google doesn't know by id yet/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Add one by one" }));
     expect(screen.getByText("Unknown")).toBeTruthy();
