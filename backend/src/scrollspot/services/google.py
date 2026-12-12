@@ -37,6 +37,7 @@ from scrollspot.domain.google import (
     ListEntry,
     MapsListLink,
     SaveToMaps,
+    follows_list,
     found_in,
     note_drift,
     same_place,
@@ -124,7 +125,7 @@ def _taken(place: SavedPlace, note: str) -> SavedPlace:
     among the place's videos (as on import)."""
     why, videos = video_links(note)
     sources = [*place.sources, *(v for v in videos if v not in place.sources)]
-    return place.noted(why).model_copy(update={"sources": sources})
+    return place.noted(why, own=False).model_copy(update={"sources": sources})
 
 
 def _nearest(saved: list[SavedPlace], g: GooglePlace, km: float = 25) -> SavedPlace | None:
@@ -322,9 +323,11 @@ class GoogleService:
         return updated
 
     def _notes(self, owner: str) -> None:
-        """Bring the linked lists' notes in. A list's note for a place with none here
-        becomes its note, as on import; notes that say the same are remembered as standing
-        together, so a later change on one side is known as that side's."""
+        """Bring the linked lists' notes in. A list's note becomes the place's wherever
+        nothing written here would be lost (`follows_list`): a place with none, one that
+        came from the list, one whose note is the list's. Notes that say the same are
+        remembered as standing together, so a later change on one side is known as that
+        side's."""
         lists = self.lists.all(owner)
         for place in self.places.all(owner):
             current, notes = place, dict(place.list_notes)
@@ -332,8 +335,7 @@ class GoogleService:
                 entry = next((g for g in lst.places if same_place(place, g)), None)
                 if entry is None or not entry.note or not note_words(entry.note):
                     continue
-                base = notes.get(lst.id)
-                if not note_words(current.why) and (base is None or not note_words(base.app)):
+                if follows_list(current, lst.id, lst.url, entry.note):
                     current = _taken(current, entry.note)
                 if current.says(entry.note):
                     notes[lst.id] = ListNote(google=entry.note, app=current.why)
@@ -347,7 +349,7 @@ class GoogleService:
         it stands with each list."""
         changed = {
             field: getattr(settled, field)
-            for field in ("why", "language", "localized", "sources")
+            for field in ("why", "language", "localized", "sources", "own_note")
             if getattr(settled, field) != getattr(place, field)
         }
         return self.places.update(place.id, owner, list_notes=notes, **changed)

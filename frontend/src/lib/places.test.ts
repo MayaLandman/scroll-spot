@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SavedPlace } from "../api/client";
+import { savedPlace } from "../test/savedPlace";
 import { categoriesOf, groupByCity, groupByCountry } from "./grouping";
 import { directionsUrl, googleMapsUrl, tidyAddress } from "./mapsLinks";
 import { flag } from "./places";
@@ -11,29 +12,14 @@ const place = (
   city: string | null,
   category: Category = "cafe",
   code = "IT",
-): SavedPlace => ({
-  id: name,
-  name,
-  category,
-  city,
-  city_local: city === "Rome" ? "רומא" : city,
-  country_code: code,
-  country: null,
-  address: null,
-  lat: null,
-  lon: null,
-  maps_url: "https://maps.google.com",
-  sources: [],
-  in_google: false,
-  saved_at: 1,
-  why: "",
-  quote: null,
-  google_place_id: null,
-  language: null,
-  localized: {},
-  facts: null,
-  list_notes: {},
-});
+): SavedPlace =>
+  savedPlace({
+    id: name,
+    category,
+    city,
+    city_local: city === "Rome" ? "רומא" : city,
+    country_code: code,
+  });
 
 describe("a city's name", () => {
   it("is the first one written in the reader's language", () => {

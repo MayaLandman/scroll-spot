@@ -41,9 +41,14 @@ class Library:
         place = self.places.get(place_id, owner)
         if place is None:
             return None
-        noted = place.noted(why.strip())
+        noted = place.noted(why.strip(), own=True)
         return self.places.update(
-            place_id, owner, why=noted.why, language=noted.language, localized=noted.localized
+            place_id,
+            owner,
+            why=noted.why,
+            language=noted.language,
+            localized=noted.localized,
+            own_note=True,
         )
 
     def locality(self, lat: float, lon: float, language: str = "en") -> Locality | None:

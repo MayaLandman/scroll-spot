@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SavedPlace } from "../api/client";
 import { arranged, type TripDetail } from "../api/trips";
+import { savedPlace } from "../test/savedPlace";
 import {
   dayRouteUrl,
   destinationName,
@@ -16,29 +17,15 @@ import {
   tripTitle,
 } from "./trips";
 
-const place = (id: string, city = "Rome", lat = 41.9, lon = 12.48): SavedPlace => ({
-  id,
-  name: id,
-  category: "cafe",
-  city,
-  city_local: city === "Rome" ? "רומא" : city,
-  country_code: "IT",
-  country: "Italy",
-  address: null,
-  lat,
-  lon,
-  maps_url: "https://maps.google.com",
-  sources: [],
-  in_google: false,
-  saved_at: 1,
-  why: "",
-  quote: null,
-  google_place_id: null,
-  language: null,
-  localized: {},
-  facts: null,
-  list_notes: {},
-});
+const place = (id: string, city = "Rome", lat = 41.9, lon = 12.48): SavedPlace =>
+  savedPlace({
+    id,
+    city,
+    city_local: city === "Rome" ? "רומא" : city,
+    country: "Italy",
+    lat,
+    lon,
+  });
 
 const trip: TripDetail = {
   id: "t",

@@ -4901,6 +4901,12 @@
             "type": "object",
             "title": "List Notes",
             "description": "By linked list id: its note and the app's, as they last stood together"
+          },
+          "own_note": {
+            "type": "boolean",
+            "title": "Own Note",
+            "description": "The note was written here by the user: no list's note takes its place unasked",
+            "default": false
           }
         },
         "type": "object",
@@ -4925,7 +4931,8 @@
           "in_google",
           "saved_at",
           "facts",
-          "list_notes"
+          "list_notes",
+          "own_note"
         ],
         "title": "SavedPlace"
       },

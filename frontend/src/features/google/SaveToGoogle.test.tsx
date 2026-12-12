@@ -4,30 +4,18 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { SavedPlace } from "../../api/client";
 import { I18nProvider } from "../../i18n/I18n";
+import { savedPlace } from "../../test/savedPlace";
 
-const place = (id: string, google: string | null): SavedPlace => ({
-  id,
-  name: id,
-  category: "pizzeria",
-  city: "Rome",
-  city_local: null,
-  country_code: "IT",
-  country: "Italy",
-  address: null,
-  lat: 41.9,
-  lon: 12.48,
-  maps_url: `https://maps.google.com/?q=${id}`,
-  sources: [],
-  in_google: false,
-  saved_at: 1,
-  why: "",
-  quote: null,
-  google_place_id: google,
-  language: null,
-  localized: {},
-  facts: null,
-  list_notes: {},
-});
+const place = (id: string, google: string | null): SavedPlace =>
+  savedPlace({
+    id,
+    category: "pizzeria",
+    country: "Italy",
+    lat: 41.9,
+    lon: 12.48,
+    maps_url: `https://maps.google.com/?q=${id}`,
+    google_place_id: google,
+  });
 
 const places = [
   place("Known", "G1"),

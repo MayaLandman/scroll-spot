@@ -1776,6 +1776,12 @@ export interface components {
             list_notes: {
                 [key: string]: components["schemas"]["ListNote"];
             };
+            /**
+             * Own Note
+             * @description The note was written here by the user: no list's note takes its place unasked
+             * @default false
+             */
+            own_note: boolean;
         };
         /** SignedIn */
         SignedIn: {

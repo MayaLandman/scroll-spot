@@ -1,31 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import type { SavedPlace } from "../api/client";
+import { savedPlace } from "../test/savedPlace";
 import { placeMatches, suggest } from "./search";
 
-const place = (name: string, city: string, cityHe: string, code: string): SavedPlace => ({
-  id: name,
-  name,
-  category: "cafe",
-  city,
-  city_local: cityHe,
-  country_code: code,
-  country: null,
-  address: null,
-  lat: null,
-  lon: null,
-  maps_url: "https://maps.google.com",
-  sources: [],
-  in_google: false,
-  saved_at: 1,
-  why: "",
-  quote: null,
-  google_place_id: null,
-  language: null,
-  localized: {},
-  facts: null,
-  list_notes: {},
-});
+const place = (name: string, city: string, cityHe: string, code: string): SavedPlace =>
+  savedPlace({ id: name, city, city_local: cityHe, country_code: code });
 
 const saved = [
   place("Roscioli", "Rome", "רומא", "IT"),

@@ -151,6 +151,22 @@ def note_drift(place: SavedPlace, list_id: str, note: str | None) -> NoteDrift |
     return "google" if google else "app" if app else None
 
 
+def follows_list(place: SavedPlace, list_id: str, list_url: str | None, note: str | None) -> bool:
+    """Whether a list's note becomes the place's note on its own, as nothing written here
+    would be lost: the place has none, or its note is the list's (the place came from the
+    list, its note never written here, or the two said the same and only the list's changed
+    since). Notes kept apart by the user, and the user's own, are asked about instead."""
+    if not note_words(note) or place.says(note):
+        return False
+    base = place.list_notes.get(list_id)
+    if base is not None:
+        alike = note_words(base.app) == note_words(base.google)
+        return alike and note_words(place.why) == note_words(base.app)
+    if place.own_note:
+        return False
+    return not note_words(place.why) or (list_url is not None and list_url in place.sources)
+
+
 class ListEntry(Schema):
     """A place in a linked list, and the saved place it is, if any."""
 

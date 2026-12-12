@@ -602,10 +602,11 @@ def test_only_place_ids_are_kept_as_googles_id() -> None:
     assert lst.places[0].place_id is None
 
 
-def test_notes_follow_the_side_that_changed_and_ask_when_both_did(setup) -> None:
-    """A list's note and the app's: brought in where the app has none, remembered as
-    standing together when alike, and where they say different things, the side that
-    changed is named, until the user takes the list's note or keeps both."""
+def test_notes_follow_the_list_unless_something_here_would_be_lost(setup) -> None:
+    """A list's note becomes the place's wherever nothing written here would be lost: a
+    place with none, one that came from the list, one whose note is the list's. Where both
+    sides have their own, the side that changed is named, until the user takes the list's
+    note or keeps both."""
     client, google, ids = setup
     url = "https://maps.app.goo.gl/notes"
     roscioli = GooglePlace(name="Roscioli", place_id="G-Roscioli")
@@ -626,36 +627,45 @@ def test_notes_follow_the_side_that_changed_and_ask_when_both_did(setup) -> None
     client.post("/api/google/lists", json={"url": url})
     # The app had no note for Giolitti: the list's comes in, and they stand together.
     assert place("Giolitti")["why"] == "Try the pistachio"
-    assert drift("Giolitti") is None
     # Roscioli's list entry has no note: nothing to say there.
     assert drift("Roscioli") is None
 
-    # Changed in Google Maps: the list's side is named.
+    # Changed in Google Maps alone: the place's note is the list's, so it follows.
     giolitti.note = "Try the pistachio and the rice"
-    assert drift("Giolitti") == "google"
-    # The summary pasted back in Google Maps is the same note as the app's.
-    giolitti.note = "Try the pistachio\n📍 Saved from a video: https://www.tiktok.com/@a/video/1"
     assert drift("Giolitti") is None
+    assert place("Giolitti")["why"] == "Try the pistachio and the rice"
+    # The summary pasted back in Google Maps is the same note as the app's.
+    giolitti.note = "Try the pistachio and the rice\n📍 Saved from a video: https://t.co/1"
+    assert drift("Giolitti") is None
+    assert place("Giolitti")["why"] == "Try the pistachio and the rice"
+
     # Changed here: the app's side is named, the list keeps the one before.
     client.patch(f"/api/places/{ids['Giolitti']}", json={"why": "Pistachio, not the rice"})
     assert drift("Giolitti") == "app"
     # Changed on both sides since they stood together: both are named.
     giolitti.note = "Closed on Mondays"
     assert drift("Giolitti") == "both"
+    assert place("Giolitti")["why"] == "Pistachio, not the rice"  # the user's own stays
 
-    # Kept as they are: nothing to say until one of them changes again.
+    # Kept as they are: nothing to say until one of them changes again, and then the
+    # user's note is still not replaced unasked.
     keep = {"place_id": ids["Giolitti"], "list_id": "N1", "take": False}
     assert client.post("/api/google/notes", json=keep).json()["why"] == "Pistachio, not the rice"
     assert drift("Giolitti") is None
     giolitti.note = "Closed on Mondays and Tuesdays"
     assert drift("Giolitti") == "google"
-    # The list's note taken: it is the place's note, written in its own language.
-    take = {**keep, "take": True}
-    taken = client.post("/api/google/notes", json=take).json()
-    assert (taken["why"], taken["language"]) == ("Closed on Mondays and Tuesdays", None)
-    assert drift("Giolitti") is None
+    # The list's note taken: it is the place's note, written in its own language, and
+    # from then on the place follows the list again.
+    taken = client.post("/api/google/notes", json={**keep, "take": True}).json()
+    assert (taken["why"], taken["language"], taken["own_note"]) == (
+        "Closed on Mondays and Tuesdays",
+        None,
+        False,
+    )
+    giolitti.note = "Closed on Mondays"
+    assert drift("Giolitti") is None and place("Giolitti")["why"] == "Closed on Mondays"
 
-    # A note the app's video gave and a list's own note never stood together.
+    # A note the user wrote here and a list's own note never stood together: asked.
     google.reader.lists[url].places.append(
         GooglePlace(name="Manta Ray", lat=32.07, lon=34.7635, note="Sunset table")
     )
@@ -663,10 +673,35 @@ def test_notes_follow_the_side_that_changed_and_ask_when_both_did(setup) -> None
     assert drift("Manta Ray") == "apart"
 
     assert client.post("/api/google/notes", json={**keep, "list_id": "nope"}).status_code == 404
-    assert (
-        client.post("/api/google/notes", json={**keep, "place_id": ids["Roscioli"]}).status_code
-        == 404
-    )
+    no_note = {**keep, "place_id": ids["Roscioli"]}
+    assert client.post("/api/google/notes", json=no_note).status_code == 404
+
+
+def test_a_place_from_a_list_takes_the_lists_note(setup) -> None:
+    """A place that came from a list has the list's note, also one it got before notes
+    were compared (an older import), unless the user wrote one here."""
+    client, google, _ = setup
+    url = "https://maps.app.goo.gl/shops"
+    zara = GooglePlace(name="Zara", lat=41.9031, lon=12.4801, place_id="G-Zara")
+    google.reader.lists[url] = GoogleList(id="S1", title="Shops", url=url, places=[zara])
+    client.post("/api/google/lists", json={"url": url})
+    zara_id = next(p["id"] for p in client.get("/api/places").json() if p["name"] == "Zara")
+
+    def why() -> str:
+        client.post("/api/google/sync?force=true")
+        return next(p["why"] for p in client.get("/api/places").json() if p["id"] == zara_id)
+
+    # Imported with no note; the note written in Google Maps later comes in.
+    zara.note = "The prettiest branch"
+    assert why() == "The prettiest branch"
+    # Saved before notes were compared, with a note the list has since changed.
+    google.places.update(zara_id, "local", why="An older note", list_notes={})
+    assert why() == "The prettiest branch"
+    # The user's own note is not replaced unasked.
+    client.patch(f"/api/places/{zara_id}", json={"why": "Mine"})
+    google.places.update(zara_id, "local", list_notes={})
+    zara.note = "Something else"
+    assert why() == "Mine"
 
 
 def test_a_note_written_here_drops_its_old_translations(setup) -> None:

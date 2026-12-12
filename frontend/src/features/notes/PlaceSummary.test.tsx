@@ -5,33 +5,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SavedPlace } from "../../api/client";
 import type { ListNoteDrift } from "../../api/google";
 import { I18nProvider } from "../../i18n/I18n";
+import { savedPlace } from "../../test/savedPlace";
 
 const LIST = "https://maps.app.goo.gl/List1";
 const place = (over: Partial<SavedPlace> = {}) =>
-  ({
+  savedPlace({
     id: "giolitti",
     name: "Giolitti",
     category: "gelato",
-    city: "Rome",
-    city_local: null,
-    country_code: "IT",
-    country: null,
-    address: null,
-    lat: null,
-    lon: null,
     maps_url: "m",
-    sources: [],
     in_google: true,
-    saved_at: 1,
-    why: "",
-    quote: null,
-    google_place_id: null,
-    language: null,
-    localized: {},
-    facts: null,
-    list_notes: {},
     ...over,
-  }) as SavedPlace;
+  });
 
 const api = vi.hoisted(() => ({
   drifts: [] as ListNoteDrift[],
