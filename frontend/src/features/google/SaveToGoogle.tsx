@@ -16,9 +16,10 @@ import { GuidedAdd } from "../guided/GuidedAdd";
 import { LinkListForm } from "./LinkListForm";
 
 /** Saves places in Google Maps as one list (one per 20 places: Google's limit). Takes the
- * saved places' ids, or a way to get them (saving a video's places first). Without ids,
- * renders nothing where the server has no Google Maps key; callers fall back to adding by
- * hand. */
+ * saved places' ids, or a way to get them (saving a video's places first). Places already
+ * in the user's Google Maps lists are left out unless asked for (or `complete`). Without
+ * ids, renders nothing where the server has no Google Maps key; callers fall back to
+ * adding by hand. */
 export function SaveToGoogleButton({
   ids,
   prepare,
@@ -27,6 +28,7 @@ export function SaveToGoogleButton({
   variant,
   disabled,
   into,
+  complete,
 }: {
   ids?: string[];
   prepare?: () => Promise<string[]>;
@@ -35,8 +37,10 @@ export function SaveToGoogleButton({
   variant?: "primary" | "secondary" | "plain";
   disabled?: boolean;
   /** A Google Maps list the user already has (and linked here): the places go into it,
-   * not into a new list. */
+   * not into a new list, whatever other list they are in. */
   into?: string;
+  /** Every place, also those already in Google Maps lists: a trip's list holds the trip. */
+  complete?: boolean;
 }) {
   const { t } = useI18n();
   const enabled = useGoogleEnabled();
@@ -46,6 +50,8 @@ export function SaveToGoogleButton({
   const [ready, setReady] = useState<{ result: SaveToMaps; local: boolean } | null>(null);
   const [failed, setFailed] = useState(false);
   const [guided, setGuided] = useState<string[]>([]);
+  // Every place asked for, when some were left out for being in Google Maps already.
+  const [skipped, setSkipped] = useState<{ all: string[]; left: number } | null>(null);
   // Without a key on the server, or when Google refuses it (its daily limit used up, say),
   // the places Google already knows by id are still a link away (its shortlist link needs
   // no key); the rest are added one by one.
@@ -58,24 +64,41 @@ export function SaveToGoogleButton({
   };
   if (!enabled && !ids) return null;
 
-  const run = async () => {
+  const send = async (placeIds: string[]) => {
+    if (!enabled) return keyless(placeIds);
+    try {
+      setReady({ result: await save.mutateAsync(placeIds), local: false });
+    } catch {
+      keyless(placeIds);
+    }
+  };
+  const working = async (work: () => Promise<void>) => {
     setBusy(true);
     setFailed(false);
     try {
-      const placeIds = ids ?? (await prepare?.()) ?? [];
-      if (!placeIds.length) return;
-      if (!enabled) return keyless(placeIds);
-      try {
-        setReady({ result: await save.mutateAsync(placeIds), local: false });
-      } catch {
-        keyless(placeIds);
-      }
+      await work();
     } catch {
       setFailed(true);
     } finally {
       setBusy(false);
     }
   };
+  const run = () =>
+    working(async () => {
+      const placeIds = ids ?? (await prepare?.()) ?? [];
+      if (!placeIds.length) return;
+      const fresh = complete || into ? placeIds : placeIds.filter((id) => !byId.get(id)?.in_google);
+      const left = placeIds.length - fresh.length;
+      setSkipped(left ? { all: placeIds, left } : null);
+      if (fresh.length) await send(fresh);
+      else setReady({ result: { links: [], unresolved: [] }, local: false });
+    });
+  const sendAll = (all: string[]) =>
+    working(async () => {
+      setReady(null);
+      setSkipped(null);
+      await send(all);
+    });
 
   return (
     <>
@@ -94,6 +117,8 @@ export function SaveToGoogleButton({
         result={ready?.result ?? null}
         local={ready?.local ?? false}
         into={into}
+        skipped={skipped}
+        onAll={sendAll}
         onClose={() => setReady(null)}
         onRest={(rest) => {
           setReady(null);
@@ -136,11 +161,17 @@ function ListReady({
   result,
   local,
   into,
+  skipped,
+  onAll,
   onClose,
   onRest,
 }: {
   result: SaveToMaps | null;
   into?: string;
+  /** Places left out for being in Google Maps lists already, and all of them, to save on
+   * asking. */
+  skipped: { all: string[]; left: number } | null;
+  onAll: (all: string[]) => void;
   /** Made here without a key: the places left out were not looked for, only unknown. */
   local: boolean;
   onClose: () => void;
@@ -157,7 +188,13 @@ function ListReady({
     <Sheet
       open={result !== null}
       onClose={onClose}
-      title={links.length ? t.google.readyTitle : t.google.noneFound}
+      title={
+        links.length
+          ? t.google.readyTitle
+          : skipped && !missing.length
+            ? t.google.allInGoogleTitle
+            : t.google.noneFound
+      }
       closeLabel={t.guided.close}
     >
       <div className="space-y-5">
@@ -168,6 +205,7 @@ function ListReady({
             <li>{into ? t.google.steps.pickInto(into) : t.google.steps.pick}</li>
           </ol>
         )}
+        {links.length > 0 && <p className="text-[14px] text-secondary">{t.google.richPlaces}</p>}
         {links.length > 1 && (
           <p className="text-[15px] text-secondary">{into ? t.google.partsInto : t.google.parts}</p>
         )}
@@ -187,6 +225,18 @@ function ListReady({
             </LinkButton>
           ))}
         </div>
+        {skipped && (
+          <div className="space-y-2 rounded-2xl bg-soft px-4 py-3 text-[14px]">
+            <p>
+              {links.length || missing.length
+                ? t.google.leftOut(skipped.left)
+                : t.google.allInGoogle(skipped.left)}
+            </p>
+            <Button variant="secondary" onClick={() => onAll(skipped.all)}>
+              {t.google.saveAll(skipped.all.length)}
+            </Button>
+          </div>
+        )}
         {missing.length > 0 && (
           <div className="space-y-2 rounded-2xl bg-warning-soft px-4 py-3 text-[14px]">
             <p>

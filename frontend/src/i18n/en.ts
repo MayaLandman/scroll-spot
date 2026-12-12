@@ -184,6 +184,16 @@ export const en: Strings = {
         `Pick the list "${title}", not a new one. The places then show here in the list.`,
     },
     noneFound: "Google Maps couldn't find these places",
+    allInGoogleTitle: "All in Google Maps already",
+    allInGoogle: (n) =>
+      n === 1
+        ? "This place is already in your Google Maps lists."
+        : `All ${n} places are already in your Google Maps lists.`,
+    leftOut: (n) =>
+      n === 1
+        ? "1 place is already in your Google Maps lists, so it isn't in the link."
+        : `${n} places are already in your Google Maps lists, so they aren't in the link.`,
+    saveAll: (n) => (n === 1 ? "Save it anyway" : `Save all ${n} places`),
     open: "Open in Google Maps",
     part: (i, n, count) => `part ${i} of ${n}, ${count === 1 ? "1 place" : `${count} places`}`,
     parts:
@@ -200,7 +210,15 @@ export const en: Strings = {
         : `${n} places Google doesn't know by id yet, to add one by one:`,
     oneByOne: "Add one by one",
     linkHint:
-      "After saving, link the list: share it from Google Maps to ScrollSpot, or paste its link here. Then we'll suggest more places that fit it, and mark what's already in it.",
+      "After saving, link the list: share it from Google Maps to ScrollSpot, or paste its link here. Then we'll suggest more places that fit it, mark what's already in it, and you can copy our note on each place into Google Maps.",
+    richPlaces:
+      "Each place is saved in Google Maps with all of Google's details: photos, opening hours, rating and directions.",
+    panelRich:
+      "Places saved from here reach Google Maps with all of Google's details: photos, opening hours, rating and directions. Our note on each place can be copied in its linked list and pasted there.",
+    noNotes: (n) =>
+      n === 1
+        ? "1 place in the list has no note in Google Maps yet. Copy ours and paste it there."
+        : `${n} places in the list have no note in Google Maps yet. Copy ours and paste it there.`,
     panelTitle: "My Google Maps lists",
     panelBody:
       "Link the Google Maps lists you save to, and we'll suggest more of your saved places that fit each one. Whatever is already in a list is marked here by itself, and so is whatever you add to it later.",

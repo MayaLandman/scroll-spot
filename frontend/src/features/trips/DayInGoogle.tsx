@@ -28,6 +28,7 @@ export function DayInGoogle({ stops, onShow }: { stops: PlannedStop[]; onShow: (
       <SaveToGoogleButton
         variant="plain"
         label={t.google.saveDay}
+        complete
         ids={stops.map((s) => s.place.id)}
       />
     </>

@@ -1,5 +1,5 @@
 import { clsx } from "clsx";
-import { ChevronDown, Plus, RefreshCw } from "lucide-react";
+import { ChevronDown, Info, Plus, RefreshCw } from "lucide-react";
 import { useState } from "react";
 
 import { useGoogle, useLiveGoogleSync, type LinkedList } from "../../api/google";
@@ -54,6 +54,10 @@ export function GoogleLists() {
         )}
       </div>
       <p className="px-1 text-[15px] text-secondary">{t.google.panelBody}</p>
+      <p className="flex gap-2 rounded-2xl bg-soft px-4 py-3 text-[14px] text-secondary">
+        <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+        {t.google.panelRich}
+      </p>
       {last && last.added > 0 && (
         <p className="px-1 text-[14px] font-semibold text-success">{t.google.added(last.added)}</p>
       )}

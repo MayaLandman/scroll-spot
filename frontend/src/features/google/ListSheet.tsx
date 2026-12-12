@@ -24,7 +24,7 @@ import { flag, placeNote } from "../../lib/places";
  * away from Google Maps' own Save (the only way into a Google list), opening it, and
  * unlinking it. */
 export function ListSheet({ item, onClose }: { item: LinkedList | null; onClose: () => void }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const places = usePlaces().data ?? [];
   const importList = useImportGoogleList();
   const unlink = useUnlinkGoogleList();
@@ -37,6 +37,8 @@ export function ListSheet({ item, onClose }: { item: LinkedList | null; onClose:
     entries.flatMap((e) => (e.saved_id && e.note ? [[e.saved_id, e.note]] : [])),
   );
   const fitting = places.filter((p) => suggested.includes(p.id));
+  // Google takes no note from a link: ours is copied and pasted there by hand.
+  const noNote = inList.filter((p) => !notes.has(p.id)).length;
 
   return (
     <Sheet
@@ -79,6 +81,7 @@ export function ListSheet({ item, onClose }: { item: LinkedList | null; onClose:
             <h3 className="text-[17px] font-semibold">
               {t.google.inThisList} · {t.google.places(list.count)}
             </h3>
+            {noNote > 0 && <p className="text-[14px] text-secondary">{t.google.noNotes(noNote)}</p>}
             <ByPlace
               places={inList}
               row={(p) => (
@@ -86,6 +89,11 @@ export function ListSheet({ item, onClose }: { item: LinkedList | null; onClose:
                   place={p}
                   note={notes.get(p.id)}
                   mark={<Check className="size-3" strokeWidth={3} aria-hidden />}
+                  action={
+                    notes.has(p.id) ? undefined : (
+                      <CopyNote note={placeNote(whyOf(p, lang), p.sources[0])} />
+                    )
+                  }
                 />
               )}
             />

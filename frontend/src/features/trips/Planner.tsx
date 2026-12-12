@@ -123,6 +123,7 @@ export function Planner({ trip }: { trip: TripDetail }) {
                 <SaveToGoogleButton
                   variant="secondary"
                   label={t.google.saveTrip}
+                  complete
                   ids={[...plan.days.flat(), ...plan.shortlist].map((s) => s.place.id)}
                 />
                 <MyMapButton
