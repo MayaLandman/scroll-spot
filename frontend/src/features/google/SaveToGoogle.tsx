@@ -16,10 +16,10 @@ import { GuidedAdd } from "../guided/GuidedAdd";
 import { LinkListForm } from "./LinkListForm";
 
 /** Saves places in Google Maps as one list (one per 20 places: Google's limit). Takes the
- * saved places' ids, or a way to get them (saving a video's places first). Places already
- * in the user's Google Maps lists are left out unless asked for (or `complete`). Without
- * ids, renders nothing where the server has no Google Maps key; callers fall back to
- * adding by hand. */
+ * saved places' ids, or a way to get them (saving a video's places first). When some are
+ * already in the user's linked Google Maps lists, asks first: only the new ones, or all
+ * (a `complete` set, like a trip, is saved whole). Without ids, renders nothing where the
+ * server has no Google Maps key; callers fall back to adding by hand. */
 export function SaveToGoogleButton({
   ids,
   prepare,
@@ -50,8 +50,8 @@ export function SaveToGoogleButton({
   const [ready, setReady] = useState<{ result: SaveToMaps; local: boolean } | null>(null);
   const [failed, setFailed] = useState(false);
   const [guided, setGuided] = useState<string[]>([]);
-  // Every place asked for, when some were left out for being in Google Maps already.
-  const [skipped, setSkipped] = useState<{ all: string[]; left: number } | null>(null);
+  // Some of the places are in Google Maps lists already: the user picks what to save.
+  const [asking, setAsking] = useState<{ all: string[]; fresh: string[] } | null>(null);
   // Without a key on the server, or when Google refuses it (its daily limit used up, say),
   // the places Google already knows by id are still a link away (its shortlist link needs
   // no key); the rest are added one by one.
@@ -88,17 +88,13 @@ export function SaveToGoogleButton({
       const placeIds = ids ?? (await prepare?.()) ?? [];
       if (!placeIds.length) return;
       const fresh = complete || into ? placeIds : placeIds.filter((id) => !byId.get(id)?.in_google);
-      const left = placeIds.length - fresh.length;
-      setSkipped(left ? { all: placeIds, left } : null);
-      if (fresh.length) await send(fresh);
-      else setReady({ result: { links: [], unresolved: [] }, local: false });
+      if (fresh.length < placeIds.length) setAsking({ all: placeIds, fresh });
+      else await send(placeIds);
     });
-  const sendAll = (all: string[]) =>
-    working(async () => {
-      setReady(null);
-      setSkipped(null);
-      await send(all);
-    });
+  const choose = (placeIds: string[]) => {
+    setAsking(null);
+    return working(() => send(placeIds));
+  };
 
   return (
     <>
@@ -117,8 +113,6 @@ export function SaveToGoogleButton({
         result={ready?.result ?? null}
         local={ready?.local ?? false}
         into={into}
-        skipped={skipped}
-        onAll={sendAll}
         onClose={() => setReady(null)}
         onRest={(rest) => {
           setReady(null);
@@ -126,7 +120,51 @@ export function SaveToGoogleButton({
         }}
       />
       <OneByOne ids={guided} into={into} onClose={() => setGuided([])} />
+      <OnlyNew asking={asking} onChoose={choose} onClose={() => setAsking(null)} />
     </>
+  );
+}
+
+/** Some of the places are in the user's Google Maps lists already: save only the new ones,
+ * or all of them? When all are there already: save them anyway? */
+function OnlyNew({
+  asking,
+  onChoose,
+  onClose,
+}: {
+  asking: { all: string[]; fresh: string[] } | null;
+  onChoose: (placeIds: string[]) => void;
+  onClose: () => void;
+}) {
+  const { t } = useI18n();
+  const all = asking?.all ?? [];
+  const fresh = asking?.fresh ?? [];
+  const inGoogle = all.length - fresh.length;
+  return (
+    <Sheet
+      open={asking !== null}
+      onClose={onClose}
+      title={fresh.length ? t.google.someInGoogleTitle : t.google.allInGoogleTitle}
+      closeLabel={t.guided.close}
+    >
+      <div className="space-y-5">
+        <p className="text-[15px] text-secondary">
+          {fresh.length
+            ? t.google.someInGoogle(inGoogle, all.length)
+            : t.google.allInGoogle(all.length)}
+        </p>
+        <div className="grid gap-2">
+          {fresh.length > 0 && (
+            <Button size="lg" onClick={() => onChoose(fresh)}>
+              {t.google.onlyNew(fresh.length)}
+            </Button>
+          )}
+          <Button size="lg" variant="secondary" onClick={() => onChoose(all)}>
+            {t.google.saveAll(all.length)}
+          </Button>
+        </div>
+      </div>
+    </Sheet>
   );
 }
 
@@ -161,17 +199,11 @@ function ListReady({
   result,
   local,
   into,
-  skipped,
-  onAll,
   onClose,
   onRest,
 }: {
   result: SaveToMaps | null;
   into?: string;
-  /** Places left out for being in Google Maps lists already, and all of them, to save on
-   * asking. */
-  skipped: { all: string[]; left: number } | null;
-  onAll: (all: string[]) => void;
   /** Made here without a key: the places left out were not looked for, only unknown. */
   local: boolean;
   onClose: () => void;
@@ -188,13 +220,7 @@ function ListReady({
     <Sheet
       open={result !== null}
       onClose={onClose}
-      title={
-        links.length
-          ? t.google.readyTitle
-          : skipped && !missing.length
-            ? t.google.allInGoogleTitle
-            : t.google.noneFound
-      }
+      title={links.length ? t.google.readyTitle : t.google.noneFound}
       closeLabel={t.guided.close}
     >
       <div className="space-y-5">
@@ -225,18 +251,6 @@ function ListReady({
             </LinkButton>
           ))}
         </div>
-        {skipped && (
-          <div className="space-y-2 rounded-2xl bg-soft px-4 py-3 text-[14px]">
-            <p>
-              {links.length || missing.length
-                ? t.google.leftOut(skipped.left)
-                : t.google.allInGoogle(skipped.left)}
-            </p>
-            <Button variant="secondary" onClick={() => onAll(skipped.all)}>
-              {t.google.saveAll(skipped.all.length)}
-            </Button>
-          </div>
-        )}
         {missing.length > 0 && (
           <div className="space-y-2 rounded-2xl bg-warning-soft px-4 py-3 text-[14px]">
             <p>

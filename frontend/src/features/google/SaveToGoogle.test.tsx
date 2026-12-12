@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -120,20 +120,31 @@ describe("places already in Google Maps lists", () => {
   };
   const href = () => screen.getByRole("link", { name: /Open in Google Maps/ }).getAttribute("href");
 
-  it("are left out of the link, and saved too on asking", async () => {
-    const user = await save(["Known", "Kept"]);
+  it("make it ask first: only the new ones, or all", async () => {
+    let user = await save(["Known", "Kept"]);
+    expect(screen.getByText(/1 of the 2 places is already in your linked/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Open in Google Maps/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Only the new one" }));
     expect(href()).toContain("place_ids=G1");
     expect(href()).not.toContain("G2");
-    expect(screen.getByText(/1 place is already in your Google Maps lists/)).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Save all 2 places" }));
+    cleanup();
+
+    user = await save(["Known", "Kept"]);
+    await user.click(screen.getByRole("button", { name: "All 2 places" }));
     expect(href()).toContain("place_ids=G1,G2");
   });
 
-  it("are said to be there when all of them are", async () => {
+  it("make it ask whether to save anyway when all of them are", async () => {
     const user = await save(["Kept"]);
     expect(screen.getByText("All in Google Maps already")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: /Open in Google Maps/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /new one/ })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Save it anyway" }));
     expect(href()).toContain("place_ids=G2");
+  });
+
+  it("don't ask when none of them is", async () => {
+    await save(["Known"]);
+    expect(screen.queryByText(/already in your linked/)).toBeNull();
+    expect(href()).toContain("place_ids=G1");
   });
 });

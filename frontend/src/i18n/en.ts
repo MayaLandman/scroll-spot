@@ -186,16 +186,18 @@ export const en: Strings = {
         `Pick the list "${title}", not a new one. The places then show here in the list.`,
     },
     noneFound: "Google Maps couldn't find these places",
+    someInGoogleTitle: "Some are in Google Maps already",
+    someInGoogle: (inGoogle, all) =>
+      inGoogle === 1
+        ? `1 of the ${all} places is already in your linked Google Maps lists. Save only the new ones, or all of them?`
+        : `${inGoogle} of the ${all} places are already in your linked Google Maps lists. Save only the new ones, or all of them?`,
     allInGoogleTitle: "All in Google Maps already",
     allInGoogle: (n) =>
       n === 1
-        ? "This place is already in your Google Maps lists."
-        : `All ${n} places are already in your Google Maps lists.`,
-    leftOut: (n) =>
-      n === 1
-        ? "1 place is already in your Google Maps lists, so it isn't in the link."
-        : `${n} places are already in your Google Maps lists, so they aren't in the link.`,
-    saveAll: (n) => (n === 1 ? "Save it anyway" : `Save all ${n} places`),
+        ? "This place is already in your linked Google Maps lists. Save it anyway?"
+        : `All ${n} places are already in your linked Google Maps lists. Save them anyway?`,
+    onlyNew: (n) => (n === 1 ? "Only the new one" : `Only the ${n} new ones`),
+    saveAll: (n) => (n === 1 ? "Save it anyway" : `All ${n} places`),
     open: "Open in Google Maps",
     part: (i, n, count) => `part ${i} of ${n}, ${count === 1 ? "1 place" : `${count} places`}`,
     parts:
