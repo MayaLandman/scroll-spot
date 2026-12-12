@@ -136,6 +136,8 @@ export const he = {
     all: "הכול",
     inGoogle: (done: number, total: number) => `${done} מתוך ${total} בגוגל מפות`,
     addCity: "הוספה לגוגל מפות",
+    pickToSave: "אפשר לבחור קטגוריה ולשמור את כל המקומות שלה, מכל הרשימות, כרשימה אחת בגוגל מפות.",
+    saveKind: (what: string, n: number) => `שמירת ${what} (${n}) כרשימה בגוגל מפות`,
     showMap: "מפה",
     hideMap: "הסתרת המפה",
     emptyTitle: "עוד אין כאן מקומות",

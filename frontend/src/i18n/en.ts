@@ -139,6 +139,8 @@ export const en: Strings = {
     all: "All",
     inGoogle: (done, total) => `${done} of ${total} in Google Maps`,
     addCity: "Add to Google Maps",
+    pickToSave: "Pick a kind to save all its places, from every list, as one Google Maps list.",
+    saveKind: (what, n) => `Save all ${what.toLowerCase()} (${n}) as a Google Maps list`,
     showMap: "Map",
     hideMap: "Hide map",
     emptyTitle: "No places yet",

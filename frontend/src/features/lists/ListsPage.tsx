@@ -112,6 +112,7 @@ export function ListsPage() {
         {categories.length > 1 && (
           <CategoryChips categories={categories} counts={all} selected={category} onPick={pick} />
         )}
+        <SaveKind kind={category} places={all} />
       </header>
       <aside className="lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:pb-4">
         <GoogleLists />
@@ -132,6 +133,29 @@ export function ListsPage() {
           <CountrySection key={`${country.key}|${q}`} country={country} open={!!q} />
         ))}
       </div>
+    </div>
+  );
+}
+
+/** A kind of place picked (from every list, every city): all of it saved as one Google
+ * Maps list. Before one is picked, says that it can be. "Other" is no kind of its own. */
+function SaveKind({ kind, places }: { kind: string | null; places: SavedPlace[] }) {
+  const { t } = useI18n();
+  const kinds = categoriesOf(places).filter((c) => c !== "other");
+  if (!kind) {
+    return kinds.length > 0 ? (
+      <p className="px-1 text-[14px] text-secondary">{t.lists.pickToSave}</p>
+    ) : null;
+  }
+  if (kind === "other") return null;
+  const ids = places.filter((p) => p.category === kind).map((p) => p.id);
+  return (
+    <div className="flex flex-wrap gap-2">
+      <SaveToGoogleButton
+        variant="secondary"
+        ids={ids}
+        label={t.lists.saveKind(categoryLabel(t.categoriesPlural, kind), ids.length)}
+      />
     </div>
   );
 }
