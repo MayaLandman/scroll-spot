@@ -69,9 +69,10 @@ describe("saving a kind of place as a Google Maps list", () => {
     expect(screen.getByText(/Pick a kind to save all its places/)).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: /Restaurants/ }));
-    const save = screen.getByRole("button", {
-      name: "Save all restaurants (3) as a Google Maps list",
-    });
-    expect(save.getAttribute("data-ids")).toBe("Roscioli,Da Enzo,Manta Ray");
+    // Over the places: the kind, how many from all the lists, and saving them all.
+    expect(screen.getByRole("heading", { level: 2, name: "Restaurants" })).toBeTruthy();
+    expect(screen.getByText(/3 places from all your lists · 0 of 3 in Google Maps/)).toBeTruthy();
+    const saves = screen.getAllByRole("button", { name: "save" });
+    expect(saves[0].getAttribute("data-ids")).toBe("Roscioli,Da Enzo,Manta Ray");
   });
 });

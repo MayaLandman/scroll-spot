@@ -35,7 +35,7 @@ import { MyMapButton } from "../google/MyMapButton";
 import { SaveToGoogleButton } from "../google/SaveToGoogle";
 import { useMyMapWords } from "../google/useMyMapWords";
 import { GuidedAdd } from "../guided/GuidedAdd";
-import { categoryLabel } from "../../lib/categories";
+import { categoryEmoji, categoryLabel } from "../../lib/categories";
 
 export function ListsPage() {
   const { t, lang } = useI18n();
@@ -112,7 +112,9 @@ export function ListsPage() {
         {categories.length > 1 && (
           <CategoryChips categories={categories} counts={all} selected={category} onPick={pick} />
         )}
-        <SaveKind kind={category} places={all} />
+        {!category && categories.some((c) => c !== "other") && (
+          <p className="px-1 text-[14px] text-secondary">{t.lists.pickToSave}</p>
+        )}
       </header>
       <aside className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <GoogleLists />
@@ -123,11 +125,12 @@ export function ListsPage() {
             <SignInPanel onSignedIn={() => undefined} message={t.account.guestPrompt} />
           </div>
         )}
-        {q && (
+        {q && !named && (
           <p className="px-1 text-[15px] text-secondary">
             {countries.length ? t.lists.results(q) : t.lists.noResults}
           </p>
         )}
+        {category && category !== "other" && <KindSummary kind={category} places={all} />}
         {countries.map((country) => (
           // Keyed by the search too: a new search opens every section it found something in.
           <CountrySection key={`${country.key}|${q}`} country={country} open={!!q} />
@@ -137,28 +140,33 @@ export function ListsPage() {
   );
 }
 
-/** A kind of place picked (from every list, every city): all of it saved as one Google
- * Maps list. Before one is picked, says that it can be. "Other" is no kind of its own. */
-function SaveKind({ kind, places }: { kind: string | null; places: SavedPlace[] }) {
+/** The kind of place picked, over the places below: how many, from every list, how many
+ * are in Google Maps, and all of them a tap from one Google Maps list ("Other" is no kind
+ * of its own, so it gets none). */
+function KindSummary({ kind, places }: { kind: string; places: SavedPlace[] }) {
   const { t } = useI18n();
-  const kinds = categoriesOf(places).filter((c) => c !== "other");
-  if (!kind) {
-    return kinds.length > 0 ? (
-      <p className="px-1 text-[14px] text-secondary">{t.lists.pickToSave}</p>
-    ) : null;
-  }
-  if (kind === "other") return null;
-  const ids = places.filter((p) => p.category === kind).map((p) => p.id);
+  const ofKind = places.filter((p) => p.category === kind);
+  const done = ofKind.filter((p) => p.in_google).length;
   return (
-    <div className="flex flex-wrap gap-2">
+    <section className="space-y-3 rounded-3xl bg-soft p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className="flex items-center gap-2 text-[25px] font-semibold">
+          <span aria-hidden>{categoryEmoji(kind)}</span>
+          {categoryLabel(t.categoriesPlural, kind)}
+        </h2>
+        <span className="text-[13px] text-secondary">{t.lists.kindMeta(ofKind.length, done)}</span>
+      </div>
       <SaveToGoogleButton
-        variant="secondary"
-        ids={ids}
-        label={t.lists.saveKind(categoryLabel(t.categoriesPlural, kind), ids.length)}
+        ids={ofKind.map((p) => p.id)}
+        variant={saveVariant(done, ofKind.length)}
       />
-    </div>
+    </section>
   );
 }
+
+/** The save button stands out while something is left to save; once all of it is in
+ * Google Maps, it steps back, so it isn't pressed for nothing. */
+const saveVariant = (done: number, total: number) => (done < total ? "primary" : "secondary");
 
 /** A country, big, with its cities inside. */
 function CountrySection({ country, open }: { country: CountryGroup; open: boolean }) {
@@ -218,7 +226,10 @@ function CitySection({ group, open }: { group: CityGroup; open: boolean }) {
     >
       <div className="flex flex-wrap gap-2 px-1">
         {google ? (
-          <SaveToGoogleButton ids={group.places.map((p) => p.id)} />
+          <SaveToGoogleButton
+            ids={group.places.map((p) => p.id)}
+            variant={saveVariant(done, group.places.length)}
+          />
         ) : (
           pending.length > 0 && (
             <Button
