@@ -260,7 +260,11 @@ def google_check(
     if not key:
         console.print("[red]GOOGLE_MAPS_API_KEY is not set in backend/.env[/]")
         raise typer.Exit(1)
-    queries = names or ["Roscioli, Rome", "Giolitti, Rome", "Pantheon, Rome"]
+    queries = names or [
+        "Roscioli, Rome",
+        "Gelateria Giolitti, Via degli Uffici del Vicario, Rome",
+        "Pantheon, Rome",
+    ]
 
     console.print("[bold]Maps Tools API[/] (saving lists to Google Maps)")
     try:
