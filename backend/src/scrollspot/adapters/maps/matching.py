@@ -3,7 +3,7 @@ that place, and the Google Maps links built from what was found."""
 
 from __future__ import annotations
 
-from urllib.parse import quote_plus
+from urllib.parse import quote, quote_plus
 
 from scrollspot.domain.models import Place
 from scrollspot.domain.verify import MISMATCH_BELOW, name_similarity
@@ -65,6 +65,20 @@ def place_search_url(place: Place, street_address: str | None = None) -> str:
     address a map service confirmed for the same name."""
     where = street_address or ", ".join(x for x in (place.address_hint, place.city) if x)
     return search_url(place.name, where)
+
+
+SHORTLIST = 20
+"""Places one shortlist link opens: Google Maps shows the first 20 and says it can't load
+the rest."""
+
+
+def shortlist_url(place_ids: list[str]) -> str:
+    """Opens Google's places as one list in Google Maps, to save with "Select all"."""
+    if not 0 < len(place_ids) <= SHORTLIST:
+        raise ValueError(f"1 to {SHORTLIST} places per link")
+    return "https://www.google.com/maps/@?api=1&map_action=shortlist&place_ids=" + quote(
+        ",".join(place_ids), safe=","
+    )
 
 
 def place_url(place_id: str, name: str) -> str:

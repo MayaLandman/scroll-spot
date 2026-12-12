@@ -27,9 +27,11 @@ from scrollspot.domain.discovery import (
     PriceRange,
     google_ref,
 )
+from scrollspot.domain.geo import metres
 from scrollspot.domain.hours import OpeningHours, Period
 from scrollspot.domain.library import category_of
 from scrollspot.domain.models import GeoMatch, Place
+from scrollspot.domain.verify import MISMATCH_BELOW, name_similarity
 
 log = logging.getLogger(__name__)
 
@@ -42,6 +44,8 @@ TYPES: dict[Kind, list[str]] = {
 }
 NEARBY_METRES = 5000.0
 SEARCH_METRES = 30000.0
+NEAR_METRES = 250.0
+"""How far from its pin a place found by name may be and still be it."""
 PRICE_LEVELS = {
     "PRICE_LEVEL_INEXPENSIVE": 1,
     "PRICE_LEVEL_MODERATE": 2,
@@ -230,6 +234,28 @@ class GooglePlacesGeocoder:
         return [
             f for hit in self._post("places:searchText", body, LIST_FIELDS) if (f := _found(hit))
         ]
+
+    def find_near(self, name: str, lat: float, lon: float) -> str | None:
+        """Google's id for the place of this name at this point, or None. Finds what the
+        Resolution API doesn't (chains, names without an address), by searching around
+        the pin and keeping only a place of a like name close to it."""
+        center = {"latitude": lat, "longitude": lon}
+        body = {
+            "textQuery": name,
+            "pageSize": 3,
+            "locationBias": {"circle": {"center": center, "radius": NEAR_METRES}},
+        }
+        for hit in self._post("places:searchText", body, ["id", "displayName", "location"]):
+            loc = hit.get("location") or {}
+            found = _text(hit.get("displayName"))
+            similarity = name_similarity(name, found) if found else None
+            if (
+                loc
+                and metres((lat, lon), (loc["latitude"], loc["longitude"])) <= NEAR_METRES
+                and (similarity is None or similarity >= MISMATCH_BELOW)
+            ):
+                return str(hit["id"])
+        return None
 
     def nearby(
         self, kind: Kind, near: tuple[float, float], language: str = "en", limit: int = 20

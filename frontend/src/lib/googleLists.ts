@@ -36,16 +36,23 @@ export function listsToCreate(
 
 /** Saved places as Google Maps lists to save, made here without asking Google: its
  * shortlist link opens up to 20 places by their Google ids, ready to save as a list.
+ * Saved places that are one place in Google go in its link together, counted once.
  * Places Google has given no id are left out (the server finds theirs, with a key). */
 export function shortlistOf(places: SavedPlace[]): SaveToMaps {
-  const known = places.filter((p) => isPlaceId(p.google_place_id));
+  const byGoogle = new Map<string, string[]>();
+  for (const p of places) {
+    if (isPlaceId(p.google_place_id)) {
+      byGoogle.set(p.google_place_id, [...(byGoogle.get(p.google_place_id) ?? []), p.id]);
+    }
+  }
+  const ids = [...byGoogle.keys()];
   const links = [];
-  for (let i = 0; i < known.length; i += SHORTLIST) {
-    const part = known.slice(i, i + SHORTLIST);
-    const ids = part.map((p) => p.google_place_id).join(",");
+  for (let i = 0; i < ids.length; i += SHORTLIST) {
+    const part = ids.slice(i, i + SHORTLIST);
     links.push({
-      url: `https://www.google.com/maps/@?api=1&map_action=shortlist&place_ids=${encodeURIComponent(ids)}`,
-      place_ids: part.map((p) => p.id),
+      url: `https://www.google.com/maps/@?api=1&map_action=shortlist&place_ids=${encodeURIComponent(part.join(","))}`,
+      place_ids: part.flatMap((g) => byGoogle.get(g) ?? []),
+      count: part.length,
     });
   }
   return {

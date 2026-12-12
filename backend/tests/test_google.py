@@ -54,20 +54,28 @@ def test_maps_tools_resolves_names_and_returns_the_save_link() -> None:
         return httpx.Response(
             200,
             json={
-                "results": [{"entity": {"place": "places/ChIJros"}, "confidence": "HIGH"}, {}],
+                "results": [
+                    {"entity": {"place": "places/ChIJros"}, "confidence": "HIGH"},
+                    {},
+                    # Google's answer for a chain in a city: the city.
+                    {"entity": {"place": "places/ChIJrome"}, "confidence": "MEDIUM"},
+                ],
                 "failedRequests": {"1": {"code": 5, "message": "Place not found."}},
                 "saveToMapsUrl": "https://maps.app.goo.gl/save123",
             },
         )
 
     tools = MapsTools("key-1", client=httpx.Client(transport=httpx.MockTransport(answer)))
-    got = tools.resolve([NameQuery("Roscioli, Rome"), NameQuery("Nowhere")], region="IT")
+    names = ["Roscioli, Rome", "Nowhere", "Alice Pizza, Rome"]
+    got = tools.resolve([NameQuery(n) for n in names], region="IT")
     assert got == Resolution(
-        place_ids=["ChIJros", None], save_url="https://maps.app.goo.gl/save123"
+        place_ids=["ChIJros", None, None],
+        save_url="https://maps.app.goo.gl/save123",
+        unsure=[None, None, "ChIJrome"],
     )
     assert seen == {
         "key": "key-1",
-        "body": {"queries": [{"text": "Roscioli, Rome"}, {"text": "Nowhere"}], "regionCode": "IT"},
+        "body": {"queries": [{"text": n} for n in names], "regionCode": "IT"},
     }
     with pytest.raises(ValueError):
         tools.resolve([NameQuery("x")] * 21)
@@ -175,10 +183,29 @@ class FakeTools:
 
     def resolve(self, queries: list[NameQuery], region: str | None = None) -> Resolution:
         self.calls.append(([q.text for q in queries], region))
-        ids = [
-            None if q.text.startswith("Nowhere") else f"G-{q.text.split(',')[0]}" for q in queries
+        names = [q.text.split(",")[0] for q in queries]
+        known = [
+            None
+            if n.startswith(("Nowhere", "Chain"))
+            else "G-Twin"
+            if n.startswith("Twin")
+            else f"G-{n}"
+            for n in names
         ]
-        return Resolution(place_ids=ids, save_url=f"https://maps.app.goo.gl/list{len(self.calls)}")
+        # Google's guess for a chain: the city around it, not the place.
+        unsure = ["G-Rome" if n.startswith("Chain") else None for n in names]
+        return Resolution(place_ids=known, save_url=None, unsure=unsure)
+
+
+class FakeFinder:
+    """Google's Places search around a pin: knows the chains by name."""
+
+    def __init__(self) -> None:
+        self.asked: list[str] = []
+
+    def find_near(self, name: str, lat: float, lon: float) -> str | None:
+        self.asked.append(name)
+        return f"G-{name}-here" if name.startswith("Chain") and "Gone" not in name else None
 
 
 class FakeReader:
@@ -195,7 +222,7 @@ class FakeReader:
 def setup(make_app):
     app = make_app()
     google = app.state.container.google
-    google.tools, google.reader = FakeTools(), FakeReader()
+    google.tools, google.reader, google.finder = FakeTools(), FakeReader(), FakeFinder()
     client = TestClient(app)
     places = [
         {
@@ -246,12 +273,17 @@ def test_saving_places_as_google_maps_lists(setup) -> None:
         ]
     }
     saved = client.post("/api/google/save", json=body).json()
-    # One batch per country, so Google is told the region; Google's ids stay on the places.
+    # One request per country, so Google is told the region; Google's ids stay on the places.
     assert [c[1] for c in google.tools.calls] == ["IT", "IL"]
     assert google.tools.calls[0][0][0] == "Roscioli, Via dei Giubbonari 21, Italy"
+    # The requests' places make one link, whatever country each is in.
     assert saved["links"] == [
-        {"url": "https://maps.app.goo.gl/list1", "place_ids": [ids["Roscioli"], ids["Giolitti"]]},
-        {"url": "https://maps.app.goo.gl/list2", "place_ids": [ids["Manta Ray"]]},
+        {
+            "url": "https://www.google.com/maps/@?api=1&map_action=shortlist"
+            "&place_ids=G-Roscioli,G-Giolitti,G-Manta%20Ray",
+            "place_ids": [ids["Roscioli"], ids["Giolitti"], ids["Manta Ray"]],
+            "count": 3,
+        }
     ]
     assert saved["unresolved"] == [ids["Nowhere Bar"]]
     by_name = {p["name"]: p for p in client.get("/api/places").json()}
@@ -260,6 +292,71 @@ def test_saving_places_as_google_maps_lists(setup) -> None:
     google.tools = None
     assert client.post("/api/google/save", json=body).status_code == 503
     assert client.get("/api/google").json()["enabled"] is False
+
+
+def test_places_google_is_unsure_of_are_found_near_their_pins(setup) -> None:
+    client, google, ids = setup
+    places = [
+        {"name": n, "city": "Rome", "country_code": "IT", "maps_url": "m", "lat": 41.9, "lon": 12.5}
+        for n in ("Chain Pizza", "Chain Gone")
+    ]
+    client.post("/api/places", json={"places": places})
+    by_name = {p["name"]: p["id"] for p in client.get("/api/places").json()}
+    # An earlier save took Google's guess (the city) for the place.
+    google.places.update(by_name["Chain Gone"], "local", google_place_id="G-Rome")
+
+    body = {"place_ids": [by_name["Chain Pizza"], by_name["Chain Gone"], ids["Roscioli"]]}
+    saved = client.post("/api/google/save", json=body).json()
+    # Sure names aren't searched for; the others are, around their pins.
+    assert google.finder.asked == ["Chain Pizza", "Chain Gone"]
+    assert saved["links"][0]["place_ids"] == [by_name["Chain Pizza"], ids["Roscioli"]]
+    assert "G-Rome" not in saved["links"][0]["url"]
+    assert saved["unresolved"] == [by_name["Chain Gone"]]
+    after = {p["name"]: p["google_place_id"] for p in client.get("/api/places").json()}
+    assert after["Chain Pizza"] == "G-Chain Pizza-here"
+    assert after["Chain Gone"] is None  # the guess is dropped
+
+    # Google refusing the search (its daily limit, say) leaves the rest unresolved.
+    def refuse(name: str, lat: float, lon: float) -> str | None:
+        request = httpx.Request("POST", "https://places.googleapis.com")
+        raise httpx.HTTPStatusError("429", request=request, response=httpx.Response(429))
+
+    google.finder.find_near = refuse
+    again = client.post("/api/google/save", json=body).json()
+    assert again["unresolved"] == [by_name["Chain Pizza"], by_name["Chain Gone"]]
+
+
+def test_links_hold_twenty_of_googles_places_each(setup) -> None:
+    client, google, _ = setup
+    places = [
+        {"name": f"Bar {i}", "city": "Rome", "country_code": "IT", "maps_url": "m"}
+        for i in range(25)
+    ]
+    client.post("/api/places", json={"places": places})
+    by_name = {p["name"]: p["id"] for p in client.get("/api/places").json()}
+    chosen = [by_name[f"Bar {i}"] for i in range(25)]
+    saved = client.post("/api/google/save", json={"place_ids": chosen}).json()
+    assert [link["count"] for link in saved["links"]] == [20, 5]
+    assert len(google.tools.calls) == 2  # 20 names per request
+    assert saved["links"][0]["url"].count(",") == 19
+
+
+def test_saved_places_that_are_one_place_in_google_count_once(setup) -> None:
+    client, _, _ = setup
+    twins = [
+        {"name": n, "city": "Rome", "country_code": "IT", "maps_url": "m"}
+        for n in ("Twin bar", "Twin café")
+    ]
+    client.post("/api/places", json={"places": twins})
+    ids = [p["id"] for p in client.get("/api/places").json() if p["name"].startswith("Twin")]
+    saved = client.post("/api/google/save", json={"place_ids": ids}).json()
+    assert saved["links"] == [
+        {
+            "url": "https://www.google.com/maps/@?api=1&map_action=shortlist&place_ids=G-Twin",
+            "place_ids": ids,
+            "count": 1,
+        }
+    ]
 
 
 def test_linked_lists_mark_saved_places_and_stay_in_sync(setup) -> None:

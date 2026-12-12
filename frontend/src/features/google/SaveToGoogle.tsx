@@ -96,6 +96,7 @@ export function SaveToGoogleButton({
       </Button>
       {failed && <p className="text-[14px] text-pin">{t.errors.generic}</p>}
       <ListReady
+        key={ready?.result.links[0]?.url ?? "none"}
         result={ready?.result ?? null}
         local={ready?.local ?? false}
         into={into}
@@ -171,6 +172,8 @@ function ListReady({
   const { t } = useI18n();
   const names = new Map((usePlaces().data ?? []).map((p) => [p.id, p.name]));
   const links = result?.links ?? [];
+  // Parts open in turn: the next one to open is the one to press.
+  const [opened, setOpened] = useState(0);
   const missing = (result?.unresolved ?? []).map((id) => names.get(id)).filter(Boolean);
 
   return (
@@ -186,17 +189,21 @@ function ListReady({
             {into ? t.google.readyInto(into) : t.google.readyBody}
           </p>
         )}
+        {links.length > 1 && (
+          <p className="text-[15px] text-secondary">{into ? t.google.partsInto : t.google.parts}</p>
+        )}
         <div className="grid gap-2">
           {links.map((link, i) => (
             <LinkButton
               key={link.url}
               href={link.url}
-              variant={i === 0 ? "primary" : "secondary"}
+              variant={i === Math.min(opened, links.length - 1) ? "primary" : "secondary"}
               className="h-12 text-[17px]"
               icon={<ExternalLink className="size-5" aria-hidden />}
+              onClick={() => setOpened((n) => Math.max(n, i + 1))}
             >
               {links.length > 1
-                ? `${t.google.open} · ${t.google.part(i + 1, links.length, link.place_ids.length)}`
+                ? `${t.google.open} · ${t.google.part(i + 1, links.length, link.count)}`
                 : t.google.open}
             </LinkButton>
           ))}

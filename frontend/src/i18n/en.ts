@@ -181,7 +181,11 @@ export const en: Strings = {
       `In Google Maps, tap "Select all", then "Save", and choose the list "${title}" (not a new one). They'll then show here in the list.`,
     noneFound: "Google Maps couldn't find these places",
     open: "Open in Google Maps",
-    part: (i, n, count) => `part ${i} of ${n}, ${count} places`,
+    part: (i, n, count) => `part ${i} of ${n}, ${count === 1 ? "1 place" : `${count} places`}`,
+    parts:
+      "Google Maps opens up to 20 places per link, so there are parts. Save the first part as a new list, then add the next parts to the same list.",
+    partsInto:
+      "Google Maps opens up to 20 places per link, so there are parts. Pick the same list in each.",
     unresolved: (n) =>
       n === 1
         ? "1 place wasn't found in Google Maps:"

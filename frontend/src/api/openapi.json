@@ -3225,12 +3225,18 @@
             "type": "array",
             "title": "Place Ids",
             "description": "The saved places in it"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "description": "How many places Google Maps shows: saved places that are one place in Google count once"
           }
         },
         "type": "object",
         "required": [
           "url",
-          "place_ids"
+          "place_ids",
+          "count"
         ],
         "title": "MapsListLink"
       },
@@ -4549,7 +4555,7 @@
             },
             "type": "array",
             "title": "Links",
-            "description": "One link per 20 places: Google takes up to 20 at a time"
+            "description": "As few links as hold them all: Google Maps shows 20 places per link"
           },
           "unresolved": {
             "items": {

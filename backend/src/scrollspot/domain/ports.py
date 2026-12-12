@@ -114,6 +114,12 @@ class IdentityVerifier(Protocol):
     def verify(self, token: str) -> Identity: ...
 
 
+class PlaceFinder(Protocol):
+    """Google's id for a place known by its name and where it is."""
+
+    def find_near(self, name: str, lat: float, lon: float) -> str | None: ...
+
+
 class Geocoder(Protocol):
     """A map service: pins places from videos, and finds new ones."""
 

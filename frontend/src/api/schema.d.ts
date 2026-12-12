@@ -1200,6 +1200,11 @@ export interface components {
              * @description The saved places in it
              */
             place_ids: string[];
+            /**
+             * Count
+             * @description How many places Google Maps shows: saved places that are one place in Google count once
+             */
+            count: number;
         };
         /** Me */
         Me: {
@@ -1637,7 +1642,7 @@ export interface components {
         SaveToMaps: {
             /**
              * Links
-             * @description One link per 20 places: Google takes up to 20 at a time
+             * @description As few links as hold them all: Google Maps shows 20 places per link
              */
             links: components["schemas"]["MapsListLink"][];
             /**

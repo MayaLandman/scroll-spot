@@ -272,9 +272,14 @@ def google_check(
     except httpx.HTTPStatusError as e:
         console.print(f"[red]refused ({e.response.status_code}):[/] {e.response.text[:400]}")
     else:
-        for query, place_id in zip(queries, answer.place_ids, strict=True):
-            found = "[green]found[/]" if place_id else "[red]not found[/]"
-            console.print(f"  {found}  {query}  {place_id or ''}")
+        unsure = answer.unsure or [None] * len(queries)
+        for query, place_id, guess in zip(queries, answer.place_ids, unsure, strict=True):
+            if place_id:
+                console.print(f"  [green]found[/]  {query}  {place_id}")
+            elif guess:
+                console.print(f"  [yellow]unsure[/]  {query}  (Google guessed {guess})")
+            else:
+                console.print(f"  [red]not found[/]  {query}")
         if answer.save_url:
             console.print(
                 "  Open this on a computer to save them as a list in Google Maps"

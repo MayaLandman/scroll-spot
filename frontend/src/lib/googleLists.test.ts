@@ -51,6 +51,15 @@ describe("Google lists to create", () => {
     );
     expect(unresolved).toEqual(["p22"]);
   });
+
+  it("counts saved places that are one place in Google once", () => {
+    const twins = ["a", "b"].map((id) => ({ id, google_place_id: "GTwin" }) as SavedPlace);
+    const { links } = shortlistOf([...twins, { id: "c", google_place_id: "G3" } as SavedPlace]);
+    expect(links).toHaveLength(1);
+    expect(links[0].place_ids).toEqual(["a", "b", "c"]);
+    expect(links[0].count).toBe(2);
+    expect(links[0].url).toContain("place_ids=GTwin%2CG3");
+  });
 });
 
 describe("shortlistWorks", () => {

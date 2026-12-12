@@ -56,18 +56,21 @@ export function LinkButton({
   children,
   variant = "secondary",
   className,
+  onClick,
 }: {
   href: string;
   icon?: ReactNode;
   children: ReactNode;
   variant?: Variant;
   className?: string;
+  onClick?: () => void;
 }) {
   return (
     <a
       href={href}
       target="_blank"
       rel="noreferrer"
+      onClick={onClick}
       className={clsx(
         "inline-flex h-10 items-center justify-center gap-2 rounded-full px-4 text-[15px]",
         styles[variant],

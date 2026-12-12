@@ -14,8 +14,11 @@ from collections.abc import Iterator
 from typing import Protocol
 from urllib.parse import quote_plus
 
+import httpx
+
 from scrollspot.adapters.llm.translate import Classifier
 from scrollspot.adapters.maps.maps_tools import MapsTools, NameQuery
+from scrollspot.adapters.maps.matching import SHORTLIST, shortlist_url
 from scrollspot.adapters.maps.shared_lists import ListUnavailable
 from scrollspot.domain.categories import (
     CATEGORIES,
@@ -38,7 +41,7 @@ from scrollspot.domain.google import (
 )
 from scrollspot.domain.library import NewPlace, SavedPlace, has_hebrew, video_links
 from scrollspot.domain.names import city_country
-from scrollspot.domain.ports import GoogleListRepository, PlaceRepository
+from scrollspot.domain.ports import GoogleListRepository, PlaceFinder, PlaceRepository
 from scrollspot.services.library import Library
 
 log = logging.getLogger(__name__)
@@ -61,6 +64,23 @@ def _query(place: SavedPlace) -> str:
         if where and where.casefold() not in ", ".join(parts).casefold():
             parts.append(where)
     return ", ".join(parts)
+
+
+def _shortlists(found: dict[str, str]) -> list[MapsListLink]:
+    """Google's places as few shortlist links as hold them, whatever country each is in;
+    saved places that are one place in Google go in its link together."""
+    by_google: dict[str, list[str]] = {}
+    for saved_id, google_id in found.items():
+        by_google.setdefault(google_id, []).append(saved_id)
+    ids = list(by_google)
+    return [
+        MapsListLink(
+            url=shortlist_url(part),
+            place_ids=[s for g in part for s in by_google[g]],
+            count=len(part),
+        )
+        for part in (ids[i : i + SHORTLIST] for i in range(0, len(ids), SHORTLIST))
+    ]
 
 
 def _by_country(places: list[SavedPlace]) -> Iterator[tuple[str | None, list[SavedPlace]]]:
@@ -135,10 +155,12 @@ class GoogleService:
         reader: ListReader,
         library: Library,
         classifier: Classifier | None = None,
+        finder: PlaceFinder | None = None,
     ) -> None:
         self.places = places
         self.lists = lists
         self.tools = tools
+        self.finder = finder
         self.reader = reader
         self.library = library
         self.classifier = classifier
@@ -152,21 +174,35 @@ class GoogleService:
             raise GoogleNotConfigured
         saved = {p.id: p for p in self.places.all(owner)}
         chosen = [saved[i] for i in dict.fromkeys(place_ids) if i in saved]
-        links: list[MapsListLink] = []
+        found: dict[str, str] = {}  # saved place -> Google's id
         unresolved: list[str] = []
+        finding = self.finder is not None
+        # One request per country and 20 names (Google's limit): the region helps it.
         for region, batch in _by_country(chosen):
             answer = self.tools.resolve([NameQuery(_query(p)) for p in batch], region=region)
-            found = []
-            for place, google_id in zip(batch, answer.place_ids, strict=True):
-                if not google_id:
-                    unresolved.append(place.id)
+            unsure = answer.unsure or [None] * len(batch)
+            for place, google_id, guess in zip(batch, answer.place_ids, unsure, strict=True):
+                if not google_id and finding:
+                    try:
+                        google_id = self._near(place)
+                    except httpx.HTTPError as e:  # its daily limit, say: the rest wait too
+                        log.warning("finding places by name near their pins stopped: %s", e)
+                        finding = False
+                if google_id:
+                    found[place.id] = google_id
+                    if google_id != place.google_place_id:
+                        self.places.update(place.id, owner, google_place_id=google_id)
                     continue
-                found.append(place.id)
-                if google_id != place.google_place_id:
-                    self.places.update(place.id, owner, google_place_id=google_id)
-            if answer.save_url and found:
-                links.append(MapsListLink(url=answer.save_url, place_ids=found))
-        return SaveToMaps(links=links, unresolved=unresolved)
+                unresolved.append(place.id)
+                if guess and guess == place.google_place_id:
+                    # Kept from an earlier save, when Google's guesses were taken for places.
+                    self.places.update(place.id, owner, google_place_id=None)
+        return SaveToMaps(links=_shortlists(found), unresolved=unresolved)
+
+    def _near(self, place: SavedPlace) -> str | None:
+        if self.finder is None or place.lat is None or place.lon is None:
+            return None
+        return self.finder.find_near(place.name, place.lat, place.lon)
 
     # --- back ------------------------------------------------------------------------
 

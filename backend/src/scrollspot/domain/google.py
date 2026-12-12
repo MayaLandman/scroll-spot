@@ -115,11 +115,15 @@ def found_in(saved: SavedPlace, lists: list[GoogleList]) -> GooglePlace | None:
 class MapsListLink(Schema):
     url: str = Field(description="Opens these places in Google Maps, ready to save as a list")
     place_ids: list[str] = Field(description="The saved places in it")
+    count: int = Field(
+        description="How many places Google Maps shows: saved places that are one place in "
+        "Google count once"
+    )
 
 
 class SaveToMaps(Schema):
     links: list[MapsListLink] = Field(
-        description="One link per 20 places: Google takes up to 20 at a time"
+        description="As few links as hold them all: Google Maps shows 20 places per link"
     )
     unresolved: list[str] = Field(description="Saved places Google could not find")
 

@@ -25,6 +25,7 @@ from scrollspot.adapters.db import (
     migrate,
 )
 from scrollspot.adapters.maps.geocoder import make_geocoder
+from scrollspot.adapters.maps.google_places import GooglePlacesGeocoder
 from scrollspot.adapters.maps.maps_tools import MapsTools
 from scrollspot.adapters.maps.nominatim import NominatimGeocoder
 from scrollspot.adapters.maps.routes import OsrmRouter
@@ -110,7 +111,9 @@ def build_container(
     users = SqlUserRepository(engine)
     trips = SqlTripRepository(engine)
     google_lists = SqlGoogleListRepository(engine)
-    tools = MapsTools(settings.google_maps_api_key) if settings.google_maps_api_key else None
+    key = settings.google_maps_api_key
+    tools = MapsTools(key) if key else None
+    finder = GooglePlacesGeocoder(key, settings.output_language) if key else None
     geocoder = make_geocoder(settings)
     translator = make_translator(settings)
     nominatim = NominatimGeocoder(settings)
@@ -138,7 +141,13 @@ def build_container(
         trip_service=trip_service,
         google_lists=google_lists,
         google=GoogleService(
-            places, google_lists, tools, GoogleListReader(), library, classifier=translator
+            places,
+            google_lists,
+            tools,
+            GoogleListReader(),
+            library,
+            classifier=translator,
+            finder=finder,
         ),
         library=library,
         geocoder=geocoder,
