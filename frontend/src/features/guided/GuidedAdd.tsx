@@ -22,16 +22,22 @@ export function GuidedAdd({
   open,
   onClose,
   onAdded,
+  lead,
+  how,
 }: {
   items: GuidedItem[];
   open: boolean;
   onClose: () => void;
   onAdded: (item: GuidedItem) => Promise<unknown> | void;
+  /** Why the places go one at a time, shown with the first. */
+  lead?: string;
+  /** What to do with each in Google Maps, when not the usual (a list to pick, say). */
+  how?: string;
 }) {
   const { t } = useI18n();
   return (
     <Sheet open={open} onClose={onClose} title={t.guided.title} closeLabel={t.guided.close}>
-      <Steps items={items} onClose={onClose} onAdded={onAdded} />
+      <Steps items={items} onClose={onClose} onAdded={onAdded} lead={lead} how={how} />
     </Sheet>
   );
 }
@@ -41,10 +47,14 @@ function Steps({
   items,
   onClose,
   onAdded,
+  lead,
+  how,
 }: {
   items: GuidedItem[];
   onClose: () => void;
   onAdded: (item: GuidedItem) => Promise<unknown> | void;
+  lead?: string;
+  how?: string;
 }) {
   const { t } = useI18n();
   const [index, setIndex] = useState(0);
@@ -70,6 +80,7 @@ function Steps({
   ) : (
     item && (
       <div>
+        {lead && index === 0 && <p className="mb-4 text-[15px] text-secondary">{lead}</p>}
         <div
           className="h-1 overflow-hidden rounded-full bg-fill"
           role="progressbar"
@@ -86,7 +97,7 @@ function Steps({
         <p className="mt-1 font-display text-[28px] font-semibold leading-tight">{item.name}</p>
         {item.place && <p className="text-secondary">{item.place}</p>}
         {item.why && <p className="mt-3 text-[15px] leading-relaxed">{item.why}</p>}
-        <p className="mt-5 text-[15px] text-secondary">{t.guided.how}</p>
+        <p className="mt-5 text-[15px] text-secondary">{how ?? t.guided.how}</p>
         {item.note && (
           <div className="mt-3 rounded-2xl bg-soft px-4 py-3 ring-1 ring-hairline">
             <p className="text-[13px] font-medium text-secondary">{t.guided.noteTitle}</p>

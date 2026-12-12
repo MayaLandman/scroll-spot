@@ -160,6 +160,8 @@ export const en: Strings = {
     title: "Add to Google Maps",
     step: (i, n) => `${i} of ${n}`,
     how: "Open the place, tap Save in Google Maps and pick a list. You can paste the note too. Then come back here.",
+    howInto: (title) =>
+      `Open the place, tap Save in Google Maps and pick the list "${title}". You can paste the note too. Then come back here.`,
     noteTitle: "Note for Google Maps",
     open: "Open in Google Maps",
     next: "Added, next",
@@ -189,6 +191,8 @@ export const en: Strings = {
         ? "1 place Google doesn't know by id yet, to add on its own:"
         : `${n} places Google doesn't know by id yet, to add one by one:`,
     oneByOne: "Add one by one",
+    oneAtATime:
+      "Google Maps on iPhone doesn't open several places from one link, so we go through them one at a time.",
     linkHint:
       "Want what's already saved marked for you? After saving, share the list from Google Maps to ScrollSpot, or paste its link here.",
     panelTitle: "My Google Maps lists",

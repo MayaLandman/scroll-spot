@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { LinkedList } from "../api/google";
 import type { SavedPlace } from "../api/client";
 import type { Category } from "./categories";
-import { kindOfList, listsToCreate, shortlistOf } from "./googleLists";
+import { kindOfList, listsToCreate, shortlistOf, shortlistWorks } from "./googleLists";
 
 const place = (id: string, category: Category) => ({ id, category }) as SavedPlace;
 const linked = (title: string, saved: string[] = []) =>
@@ -50,5 +50,21 @@ describe("Google lists to create", () => {
       "https://www.google.com/maps/@?api=1&map_action=shortlist&place_ids=G20%2CG21",
     );
     expect(unresolved).toEqual(["p22"]);
+  });
+});
+
+describe("shortlistWorks", () => {
+  const on = (userAgent: string, maxTouchPoints = 0) =>
+    shortlistWorks({ userAgent, maxTouchPoints });
+  it("is false where the Google Maps app for iPhone or iPad takes the link", () => {
+    expect(on("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)")).toBe(false);
+    expect(on("Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X)")).toBe(false);
+    // An iPad asking for the desktop page, as a Mac with a touch screen.
+    expect(on("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", 5)).toBe(false);
+  });
+  it("is true on computers and Android", () => {
+    expect(on("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)")).toBe(true);
+    expect(on("Mozilla/5.0 (Linux; Android 15; Pixel 9)", 5)).toBe(true);
+    expect(on("Mozilla/5.0 (Windows NT 10.0; Win64; x64)")).toBe(true);
   });
 });

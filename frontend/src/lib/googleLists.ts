@@ -54,6 +54,19 @@ export function shortlistOf(places: SavedPlace[]): SaveToMaps {
   };
 }
 
+/** Whether Google's shortlist link works on this device. The Google Maps app for iPhone and
+ * iPad takes the link over (Google's universal links claim /maps/@) and answers "link not
+ * supported", so there the places are added one by one. */
+export function shortlistWorks(
+  nav: Pick<Navigator, "userAgent" | "maxTouchPoints"> = navigator,
+): boolean {
+  // An iPad asks for desktop pages as a Mac; only its touch screen tells it apart.
+  const apple =
+    /iPhone|iPad|iPod/.test(nav.userAgent) ||
+    (/Macintosh/.test(nav.userAgent) && nav.maxTouchPoints > 1);
+  return !apple;
+}
+
 /** A Place ID ('ChIJ…'), the id Google Maps links take; a list page's other ids ('/g/…',
  * '0x…:0x…') open nothing (domain/library.py's is_place_id). */
 export function isPlaceId(id: string | null | undefined): id is string {

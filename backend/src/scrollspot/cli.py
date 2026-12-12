@@ -276,7 +276,10 @@ def google_check(
             found = "[green]found[/]" if place_id else "[red]not found[/]"
             console.print(f"  {found}  {query}  {place_id or ''}")
         if answer.save_url:
-            console.print("  Open this on your phone to save them as a list in Google Maps:")
+            console.print(
+                "  Open this on a computer to save them as a list in Google Maps"
+                " (the app for iPhone does not open it):"
+            )
             print("  " + answer.save_url)
 
     console.print("\n[bold]Places API (New)[/] (place cards: hours, open now, photos)")

@@ -3,21 +3,22 @@ import { ExternalLink, MapPinned } from "lucide-react";
 import { useState } from "react";
 
 import { useSaveToMaps, useGoogleEnabled, type SaveToMaps } from "../../api/google";
-import type { SavedPlace } from "../../api/client";
 import { usePlaces, useUpdatePlace } from "../../api/hooks";
 import { Button, LinkButton } from "../../components/Button";
 import { Sheet } from "../../components/Sheet";
 import { useI18n } from "../../i18n/context";
 import { categoryLabel } from "../../lib/categories";
-import { shortlistOf } from "../../lib/googleLists";
+import { shortlistOf, shortlistWorks } from "../../lib/googleLists";
 import { nameOf, whyOf } from "../../lib/localize";
+import { googleMapsUrl } from "../../lib/mapsLinks";
 import { placeNote } from "../../lib/places";
 import { GuidedAdd } from "../guided/GuidedAdd";
 import { LinkListForm } from "./LinkListForm";
 
-/** Saves places in Google Maps as one list (one per 20 places: Google's limit). Takes the
- * saved places' ids, or a way to get them (saving a video's places first). Renders
- * nothing where the server has no Google Maps key; callers fall back to adding by hand. */
+/** Saves places in Google Maps as one list (one per 20 places: Google's limit), or one by
+ * one where Google's list link doesn't open (iPhone). Takes the saved places' ids, or a way
+ * to get them (saving a video's places first). Without ids, renders nothing where the
+ * server has no Google Maps key; callers fall back to adding by hand. */
 export function SaveToGoogleButton({
   ids,
   prepare,
@@ -44,7 +45,7 @@ export function SaveToGoogleButton({
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState<{ result: SaveToMaps; local: boolean } | null>(null);
   const [failed, setFailed] = useState(false);
-  const [guided, setGuided] = useState<SavedPlace[]>([]);
+  const [guided, setGuided] = useState<string[]>([]);
   // Without a key on the server, or when Google refuses it (its daily limit used up, say),
   // the places Google already knows by id are still a link away (its shortlist link needs
   // no key); the rest are added one by one.
@@ -53,8 +54,9 @@ export function SaveToGoogleButton({
   const keyless = (placeIds: string[]) => {
     const local = shortlistOf(placesOf(placeIds));
     if (local.links.length) setReady({ result: local, local: true });
-    else setGuided(placesOf(placeIds));
+    else setGuided(placeIds);
   };
+  const oneAtATime = !shortlistWorks();
   if (!enabled && !ids) return null;
 
   const run = async () => {
@@ -63,6 +65,11 @@ export function SaveToGoogleButton({
     try {
       const placeIds = ids ?? (await prepare?.()) ?? [];
       if (!placeIds.length) return;
+      if (oneAtATime) {
+        // Google's ids first, where the server can find them: each place opens exactly.
+        if (enabled) await save.mutateAsync(placeIds).catch(() => undefined);
+        return setGuided(placeIds);
+      }
       if (!enabled) return keyless(placeIds);
       try {
         setReady({ result: await save.mutateAsync(placeIds), local: false });
@@ -95,28 +102,49 @@ export function SaveToGoogleButton({
         onClose={() => setReady(null)}
         onRest={(rest) => {
           setReady(null);
-          setGuided(placesOf(rest));
+          setGuided(rest);
         }}
       />
-      <OneByOne places={guided} onClose={() => setGuided([])} />
+      <OneByOne
+        ids={guided}
+        into={into}
+        lead={oneAtATime ? t.google.oneAtATime : undefined}
+        onClose={() => setGuided([])}
+      />
     </>
   );
 }
 
-/** Places to add to Google Maps one at a time: those Google gave no id here yet. */
-function OneByOne({ places, onClose }: { places: SavedPlace[]; onClose: () => void }) {
+/** Places to add to Google Maps one at a time: all of them where its list link doesn't
+ * open, otherwise those Google gave no id yet. Read as they are now, so ids Google has
+ * just given open each place exactly. */
+function OneByOne({
+  ids,
+  into,
+  lead,
+  onClose,
+}: {
+  ids: string[];
+  into?: string;
+  lead?: string;
+  onClose: () => void;
+}) {
   const { t, lang } = useI18n();
   const update = useUpdatePlace();
+  const byId = new Map((usePlaces().data ?? []).map((p) => [p.id, p]));
+  const places = ids.flatMap((id) => byId.get(id) ?? []);
   return (
     <GuidedAdd
       open={places.length > 0}
       onClose={onClose}
+      lead={lead}
+      how={into ? t.guided.howInto(into) : undefined}
       items={places.map((p) => ({
         key: p.id,
         name: nameOf(p, lang),
         place: categoryLabel(t.categories, p.category),
         why: whyOf(p, lang),
-        mapsUrl: p.maps_url,
+        mapsUrl: googleMapsUrl(p),
         note: placeNote(whyOf(p, lang), p.sources[0]),
       }))}
       onAdded={(item) => update.mutateAsync({ id: item.key, in_google: true })}

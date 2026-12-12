@@ -96,3 +96,23 @@ describe("saving to Google Maps when Google refuses the key", () => {
     expect(screen.queryByText(/Something went wrong/)).toBeNull();
   });
 });
+
+describe("saving to Google Maps on an iPhone", () => {
+  it("goes one by one, each place opening by its Google id", async () => {
+    // Google Maps for iPhone answers the list link with "link not supported".
+    const agent = vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (iPhone)");
+    const user = userEvent.setup();
+    render(
+      <I18nProvider lang="en">
+        <SaveToGoogleButton ids={["Known", "Unknown"]} into="Rome" />
+      </I18nProvider>,
+    );
+    await user.click(screen.getByRole("button", { name: "Save as a Google Maps list" }));
+    expect(screen.getByText(/doesn't open several places from one link/)).toBeTruthy();
+    expect(screen.getByText(/pick the list "Rome"/)).toBeTruthy();
+    const open = screen.getByRole("link", { name: /Open in Google Maps/ });
+    expect(open.getAttribute("href")).toContain("query_place_id=G1");
+    expect(screen.queryByText(/shortlist/)).toBeNull();
+    agent.mockRestore();
+  });
+});
