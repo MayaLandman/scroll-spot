@@ -227,7 +227,13 @@ export const en: Strings = {
         : `${n} places in the list have no note in Google Maps yet. Copy ours and paste it there.`,
     panelTitle: "My Google Maps lists",
     panelBody:
-      "Link the Google Maps lists you save to, and we'll suggest more of your saved places that fit each one. Whatever is already in a list is marked here by itself, and so is whatever you add to it later.",
+      "Link your Google Maps lists, and their places are added to My lists, as is whatever you add to them later. For each list we'll suggest more of your saved places that fit it.",
+    linkHow: {
+      title: "Where do I find the link?",
+      open: "Open the list in Google Maps, in your saved lists.",
+      share: "Tap Share. If the list is private, choose that anyone with the link can view it.",
+      paste: "Copy the link and paste it here.",
+    },
     notLinked: "Not linked",
     linkedCount: (n) => (n === 1 ? "1 list linked" : `${n} lists linked`),
     linkPlaceholder: "Link to a Google Maps list",
@@ -274,6 +280,7 @@ export const en: Strings = {
     createHint:
       "Google Maps opens them as a list. Save it, share it, and paste its link here to link it. Then we'll suggest more places that fit it.",
     moreSuggestions: (n) => (n === 1 ? "1 more suggestion" : `${n} more suggestions`),
+    fewerSuggestions: "Fewer suggestions",
     saveDay: "This day in Google Maps",
   },
   evidence: {
@@ -287,9 +294,21 @@ export const en: Strings = {
     seekTo: (time) => `The place shows at ${time}`,
     openOriginal: "Open in the original app",
   },
+  addPlace: {
+    button: "Add a place",
+    title: "Add a place to your lists",
+    placeholder: "The place's name, and its city if you can",
+    find: "Find",
+    hint: "For example: Roscioli Rome. It's saved to My lists with its details from the map.",
+    searching: "Looking…",
+    none: "No place by that name. Try adding the city, or writing the name in English.",
+    save: "Save",
+    saved: "In My lists",
+  },
   search: {
     placeholder: "Place, city, country or video link",
     analyze: (n) => (n === 1 ? "Find the places in this video" : `Find the places in ${n} videos`),
+    add: (q) => `Add “${q}” to My lists`,
     all: (q) => `Everything matching “${q}” in your lists`,
     count: (n) => (n === 1 ? "1 place" : `${n} places`),
   },

@@ -25,7 +25,9 @@ export function Sheet({
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", onKey);
-    panel.current?.focus();
+    // Focus comes into the sheet, unless a field in it took it already (autoFocus): this
+    // runs again whenever the opener re-renders, and must not pull focus off what is typed.
+    if (!panel.current?.contains(document.activeElement)) panel.current?.focus();
     return () => document.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 

@@ -1,5 +1,5 @@
 import { clsx } from "clsx";
-import { ChevronDown, Info, Plus, RefreshCw } from "lucide-react";
+import { ChevronDown, ChevronUp, Info, Plus, RefreshCw } from "lucide-react";
 import { useState } from "react";
 
 import { useGoogle, useLiveGoogleSync, type LinkedList } from "../../api/google";
@@ -82,7 +82,7 @@ export function GoogleLists() {
           </button>
         </li>
       </ul>
-      {linking && <LinkListForm />}
+      {linking && <LinkListForm howOpen />}
       <ListsToCreate lists={lists} onLink={() => setLinking(true)} />
       <ListSheet item={current} onClose={() => setOpen(null)} />
     </section>
@@ -99,7 +99,7 @@ function ListsToCreate({ lists, onLink }: { lists: LinkedList[]; onLink: () => v
   const groups = listsToCreate(places, lists);
   if (groups.length === 0) return null;
   const shown = all ? groups : groups.slice(0, SUGGESTIONS_SHOWN);
-  const more = groups.length - shown.length;
+  const hidden = groups.length - SUGGESTIONS_SHOWN;
   return (
     <div className="space-y-2 pt-2">
       <h3 className="px-1 text-[17px] font-semibold">{t.google.toCreateTitle}</h3>
@@ -120,14 +120,21 @@ function ListsToCreate({ lists, onLink }: { lists: LinkedList[]; onLink: () => v
           </li>
         ))}
       </ul>
-      {more > 0 && (
+      {hidden > 0 && (
         <div className="flex justify-center">
           <Button
             variant="plain"
-            icon={<ChevronDown className="size-4" aria-hidden />}
-            onClick={() => setAll(true)}
+            aria-expanded={all}
+            icon={
+              all ? (
+                <ChevronUp className="size-4" aria-hidden />
+              ) : (
+                <ChevronDown className="size-4" aria-hidden />
+              )
+            }
+            onClick={() => setAll((v) => !v)}
           >
-            {t.google.moreSuggestions(more)}
+            {all ? t.google.fewerSuggestions : t.google.moreSuggestions(hidden)}
           </Button>
         </div>
       )}

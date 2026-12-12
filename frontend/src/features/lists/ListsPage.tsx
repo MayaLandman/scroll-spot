@@ -1,5 +1,14 @@
 import { clsx } from "clsx";
-import { Check, ExternalLink, Map as MapIcon, MapPinned, Search, Trash2, X } from "lucide-react";
+import {
+  Check,
+  ExternalLink,
+  Map as MapIcon,
+  MapPinned,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
@@ -35,6 +44,7 @@ import { MyMapButton } from "../google/MyMapButton";
 import { SaveToGoogleButton } from "../google/SaveToGoogle";
 import { useMyMapWords } from "../google/useMyMapWords";
 import { GuidedAdd } from "../guided/GuidedAdd";
+import { AddPlaceSheet } from "./AddPlace";
 import { categoryEmoji, categoryLabel } from "../../lib/categories";
 
 export function ListsPage() {
@@ -57,6 +67,16 @@ export function ListsPage() {
     return groupByCountry(cities, lang, t.lists.unknownCountry);
   }, [all, category, named, q, t, lang]);
   const search = (value: string) => setParams(value ? { q: value } : {}, { replace: true });
+  // ?add=<name> opens adding a place by hand, with that name looked for (from the top bar).
+  const adding = params.get("add");
+  const addPlace = (
+    <AddPlaceSheet
+      open={adding !== null}
+      initial={adding ?? ""}
+      onClose={() => setParams(q ? { q } : {}, { replace: true })}
+    />
+  );
+  const startAdding = () => setParams({ ...(q ? { q } : {}), add: "" }, { replace: true });
   const pick = (c: string | null) => {
     if (named) search("");
     setPicked(c);
@@ -69,12 +89,23 @@ export function ListsPage() {
         <MapPinned className="mx-auto size-12 text-tertiary" strokeWidth={1.4} aria-hidden />
         <h1 className="mt-4 text-[22px] font-semibold">{t.lists.emptyTitle}</h1>
         <p className="mt-2 text-secondary">{t.lists.emptyBody}</p>
-        <Link
-          to="/"
-          className="mt-6 inline-flex h-12 items-center rounded-full bg-action px-6 font-medium text-action-ink"
-        >
-          {t.lists.emptyAction}
-        </Link>
+        <div className="mt-6 flex flex-wrap justify-center gap-2">
+          <Link
+            to="/"
+            className="inline-flex h-12 items-center rounded-full bg-action px-6 font-medium text-action-ink"
+          >
+            {t.lists.emptyAction}
+          </Link>
+          <Button
+            size="lg"
+            variant="secondary"
+            icon={<Plus className="size-5" aria-hidden />}
+            onClick={startAdding}
+          >
+            {t.addPlace.button}
+          </Button>
+        </div>
+        {addPlace}
       </div>
     );
   }
@@ -84,9 +115,18 @@ export function ListsPage() {
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-8 pt-8 pb-10 lg:grid lg:grid-cols-[minmax(0,1fr)_21rem] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-10">
       <header className="space-y-4 px-1 lg:col-start-1 lg:row-start-1">
-        <div>
-          <h1 className="text-[40px] font-semibold">{t.lists.title}</h1>
-          <p className="text-secondary">{t.lists.count(all.length)}</p>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-[40px] font-semibold">{t.lists.title}</h1>
+            <p className="text-secondary">{t.lists.count(all.length)}</p>
+          </div>
+          <Button
+            variant="secondary"
+            icon={<Plus className="size-4" aria-hidden />}
+            onClick={startAdding}
+          >
+            {t.addPlace.button}
+          </Button>
         </div>
         <label className="flex h-11 max-w-md items-center gap-2 rounded-full bg-surface px-4 ring-1 ring-hairline focus-within:ring-2 focus-within:ring-accent/40">
           <Search className="size-4 shrink-0 text-tertiary" aria-hidden />
@@ -116,6 +156,7 @@ export function ListsPage() {
           <p className="px-1 text-[14px] text-secondary">{t.lists.pickToSave}</p>
         )}
       </header>
+      {addPlace}
       <aside className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <GoogleLists />
       </aside>

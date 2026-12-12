@@ -5,6 +5,12 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- **Add a place by hand.** "Add a place" on My lists (and in its empty state) opens a search on the map: type a name, best with its city, and save it with a tap, with the map's city, address and kind. Typing a name in the top bar offers "Add "<name>" to My lists", which opens it already looked for. Looked up on Enter or "Find", not on every letter, to spare the map key's quota.
+- **How to link a list, said where it is linked.** The link form has "Where do I find the link?" (open, when you came to link one): open the list in Google Maps, Share (anyone with the link can view), paste it here. After linking, it says how many places came into My lists. The Google lists panel now says that linking brings a list's places, and later additions, into My lists.
+- **"Fewer suggestions"** folds the lists worth starting back to three.
+
+### Fixed
+- **A sheet no longer pulls focus off the field in it.** It took focus on opening and again whenever its opener re-rendered, so a field set to take focus (or one being typed in) lost it.
 - **A new version of the app loads by itself.** The offline copy checks for one on opening, on coming back to the tab and every hour, and reloads the page when it takes over; before, the browser kept the old version until reloaded by hand, more than once.
 - **"Save anyway" is quiet.** In the popup, the advised choice is the full button (only the new places; or closing, when all are in Google Maps already) and saving all of them anyway a text button, as Material Design and Apple's guidelines advise for less likely actions. Buttons have a `quiet` style for such actions.
 - **My lists scrolls as one page** on a wide screen: the Google Maps lists beside it no longer scroll on their own.

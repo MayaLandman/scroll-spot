@@ -1,5 +1,5 @@
 import { clsx } from "clsx";
-import { Link2, LoaderCircle, Search } from "lucide-react";
+import { Link2, LoaderCircle, Plus, Search } from "lucide-react";
 import { useNavigate } from "react-router";
 
 import { useId, useMemo, useState, type KeyboardEvent } from "react";
@@ -11,7 +11,7 @@ import { nameOf } from "../../lib/localize";
 import { flag } from "../../lib/places";
 import { suggest, type Suggestion } from "../../lib/search";
 
-type Option = Suggestion | { kind: "all"; q: string };
+type Option = Suggestion | { kind: "all"; q: string } | { kind: "add"; q: string };
 
 /** The top bar's field, from any screen: paste a video link to find its places, or type a
  * place, city or country to find it in the saved lists. */
@@ -28,7 +28,9 @@ export function SearchBar({ className }: { className?: string }) {
   const options = useMemo<Option[]>(() => {
     const found = suggest(places ?? [], text, lang);
     if (found[0]?.kind === "link" || !text.trim()) return found;
-    return [...found, { kind: "all", q: text.trim() }];
+    const q = text.trim();
+    // Not in the lists yet? Add it by hand, looked for on the map.
+    return [...found, { kind: "all", q }, ...(q.length >= 2 ? [{ kind: "add", q } as const] : [])];
   }, [places, text, lang]);
 
   const reset = () => {
@@ -57,6 +59,9 @@ export function SearchBar({ className }: { className?: string }) {
         return browse(option.place.name);
       case "all":
         return browse(option.q);
+      case "add":
+        navigate(`/lists?${new URLSearchParams({ add: option.q })}`);
+        return reset();
       default:
         return browse(option.label);
     }
@@ -164,6 +169,15 @@ function OptionRow({ option }: { option: Option }) {
             <Search className="size-4" aria-hidden />
           </span>
           <span className="truncate text-secondary">{t.search.all(option.q)}</span>
+        </>
+      );
+    case "add":
+      return (
+        <>
+          <span className={clsx(lead, "text-accent")}>
+            <Plus className="size-4" aria-hidden />
+          </span>
+          <span className="truncate text-secondary">{t.search.add(option.q)}</span>
         </>
       );
     case "place":

@@ -45,5 +45,10 @@ describe("lists worth starting", () => {
     expect(screen.getAllByRole("button", { name: "Create a list in Google Maps" })).toHaveLength(5);
     expect(screen.getByText(/Museums · 1 saved/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /more suggestions/ })).toBeNull();
+
+    // And back to three.
+    await user.click(screen.getByRole("button", { name: "Fewer suggestions" }));
+    expect(screen.getAllByRole("button", { name: "Create a list in Google Maps" })).toHaveLength(3);
+    expect(screen.getByRole("button", { name: "2 more suggestions" })).toBeTruthy();
   });
 });
