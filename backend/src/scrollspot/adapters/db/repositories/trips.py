@@ -10,6 +10,11 @@ from scrollspot.domain.trips import Trip
 
 
 class SqlTripRepository(_Repo):
+    def owners(self) -> list[str]:
+        """Everyone with trips."""
+        with self.session() as s:
+            return list(s.scalars(select(TripRow.owner).distinct()))
+
     def get(self, trip_id: str, owner: str = "local") -> Trip | None:
         with self.session() as s:
             row = s.get(TripRow, trip_id)

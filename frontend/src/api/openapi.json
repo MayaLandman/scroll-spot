@@ -493,6 +493,20 @@
               ],
               "title": "Lon"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 60,
+              "minimum": 1,
+              "description": "More on asking",
+              "default": 10,
+              "title": "Limit"
+            },
+            "description": "More on asking"
           }
         ],
         "responses": {

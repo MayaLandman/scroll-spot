@@ -70,17 +70,22 @@ class Discovery:
         self.encyclopedia = encyclopedia
 
     def search(
-        self, query: str, near: tuple[float, float] | None, language: str, owner: str
+        self,
+        query: str,
+        near: tuple[float, float] | None,
+        language: str,
+        owner: str,
+        limit: int = 10,
     ) -> list[FoundPlace]:
         if self.geocoder is None:
             return []
-        found = self.geocoder.search(query, near, language)
+        found = self.geocoder.search(query, near, language, limit)
         if not found and has_hebrew(query):
             # OpenStreetMap matches names exactly; "הותיקן" finds nothing where
             # "Vatican" does.
             english = self._in_english(query)
             if english:
-                found = self.geocoder.search(english, near, language)
+                found = self.geocoder.search(english, near, language, limit)
         return self._finish(found, owner)
 
     def nearby(

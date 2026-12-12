@@ -1,10 +1,9 @@
-import { clsx } from "clsx";
 import { Search } from "lucide-react";
 import type { FormEvent } from "react";
 
 /** A search field with its button inside, sent on Enter or the button (not on every
- * letter). The button is the app's green once there is something to look for, and a quiet
- * grey before: never a washed-out green. */
+ * letter). The button shows once there is something to look for, in the app's green. The
+ * ring is drawn inside the field, so a scrolling sheet around it never cuts it off. */
 export function SearchField({
   value,
   onChange,
@@ -31,7 +30,7 @@ export function SearchField({
     <form
       role="search"
       onSubmit={submit}
-      className="flex h-12 items-center gap-2 rounded-full bg-surface ps-4 pe-1.5 ring-1 ring-hairline transition-shadow focus-within:ring-2 focus-within:ring-accent/40"
+      className="flex h-12 items-center gap-2 rounded-full bg-surface ps-4 pe-1.5 ring-1 ring-inset ring-hairline transition-shadow focus-within:ring-2 focus-within:ring-accent"
     >
       <Search className="size-4 shrink-0 text-tertiary" aria-hidden />
       <input
@@ -43,16 +42,14 @@ export function SearchField({
         aria-label={placeholder}
         className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-tertiary [&::-webkit-search-cancel-button]:hidden"
       />
-      <button
-        type="submit"
-        disabled={!ready}
-        className={clsx(
-          "h-9 shrink-0 rounded-full px-4 text-[14px] font-semibold transition-colors",
-          ready ? "bg-accent text-accent-ink hover:brightness-105" : "bg-fill text-tertiary",
-        )}
-      >
-        {submitLabel}
-      </button>
+      {ready && (
+        <button
+          type="submit"
+          className="h-9 shrink-0 rounded-full bg-accent px-4 text-[14px] font-semibold text-accent-ink hover:brightness-105"
+        >
+          {submitLabel}
+        </button>
+      )}
     </form>
   );
 }

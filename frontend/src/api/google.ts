@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import { api, unwrap } from "./client";
-import { keys, useHealth } from "./hooks";
+import { refreshPlaceViews, useHealth } from "./hooks";
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
@@ -32,8 +32,7 @@ function useGoogleChange<T>(run: (vars: T) => Promise<GoogleState>) {
     mutationFn: run,
     onSuccess: (state) => {
       client.setQueryData(google, state);
-      if (state.marked > 0 || state.added > 0)
-        void client.invalidateQueries({ queryKey: keys.places });
+      if (state.marked > 0 || state.added > 0) void refreshPlaceViews(client);
     },
   });
 }
@@ -85,7 +84,7 @@ export function useImportGoogleList() {
       ),
     onSuccess: (state) => {
       client.setQueryData(google, state);
-      void client.invalidateQueries({ queryKey: keys.places });
+      void refreshPlaceViews(client);
     },
   });
 }
@@ -97,6 +96,6 @@ export function useSaveToMaps() {
   return useMutation({
     mutationFn: async (placeIds: string[]) =>
       unwrap(await api.POST("/api/google/save", { body: { place_ids: placeIds } })),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.places }),
+    onSuccess: () => refreshPlaceViews(client),
   });
 }

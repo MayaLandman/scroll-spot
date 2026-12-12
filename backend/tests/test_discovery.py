@@ -123,6 +123,63 @@ GOOGLE_PLACE = {
 }
 
 
+def test_google_search_goes_on_to_its_next_pages_as_far_as_asked() -> None:
+    import json
+
+    sent = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        sent.append(body)
+        start = int(body.get("pageToken") or 0)
+        count = min(body["pageSize"], 45 - start)
+        places = [{**GOOGLE_PLACE, "id": f"ChIJ{start + i}"} for i in range(count)]
+        # Google stops after 45 here: no token on the last page.
+        more = start + len(places) < 45
+        return httpx.Response(
+            200, json={"places": places, **({"nextPageToken": str(start + 20)} if more else {})}
+        )
+
+    google = _google(answer)
+    assert len(google.search("cafes in Rome", limit=10)) == 10
+    assert [b["pageSize"] for b in sent] == [10]
+    sent.clear()
+    found = google.search("cafes in Rome", limit=60)
+    # Three pages, each asking where the last stopped; Google had 45 to give.
+    assert [b.get("pageToken") for b in sent] == [None, "20", "40"]
+    assert len(found) == 45 and found[-1].ref == "google:ChIJ44"
+
+
+def test_google_finds_a_place_near_its_pin_then_by_its_very_name_in_town() -> None:
+    import json
+
+    asked = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        asked.append(body["textQuery"])
+        # The bar is 1.5 km from the pin OpenStreetMap gave it; near the pin is a square.
+        bar = {
+            "id": "ChIJbar",
+            "displayName": {"text": "כיכר 44"},
+            "formattedAddress": "יהודה הלוי 44",
+            "location": {"latitude": 32.0635, "longitude": 34.7745},
+        }
+        square = {
+            "id": "ChIJsq",
+            "displayName": {"text": "כיכר החטופים"},
+            "location": {"latitude": 32.0770, "longitude": 34.7871},
+        }
+        return httpx.Response(200, json={"places": [square, bar]})
+
+    found = _google(answer).find("כיכר 44", 32.0770, 34.7871, "Tel Aviv")
+    assert asked == ["כיכר 44", "כיכר 44 Tel Aviv"]
+    assert found and (found.place_id, found.address) == ("ChIJbar", "יהודה הלוי 44")
+    # Without a town, nothing far from the pin is taken.
+    asked.clear()
+    assert _google(answer).find("כיכר 44", 32.0770, 34.7871) is None
+
+
 def test_google_ranks_nearby_places_by_popularity() -> None:
     sent = []
 

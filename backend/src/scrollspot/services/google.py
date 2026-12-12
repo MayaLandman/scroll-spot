@@ -17,6 +17,7 @@ from urllib.parse import quote_plus
 import httpx
 
 from scrollspot.adapters.llm.translate import Classifier
+from scrollspot.adapters.maps.google_places import NEAR_METRES
 from scrollspot.adapters.maps.maps_tools import MapsTools, NameQuery
 from scrollspot.adapters.maps.matching import SHORTLIST, shortlist_url
 from scrollspot.adapters.maps.shared_lists import ListUnavailable
@@ -184,7 +185,7 @@ class GoogleService:
             for place, google_id, guess in zip(batch, answer.place_ids, unsure, strict=True):
                 if not google_id and finding:
                     try:
-                        google_id = self._near(place)
+                        google_id = self._find(place, owner)
                     except httpx.HTTPError as e:  # its daily limit, say: the rest wait too
                         log.warning("finding places by name near their pins stopped: %s", e)
                         finding = False
@@ -199,10 +200,22 @@ class GoogleService:
                     self.places.update(place.id, owner, google_place_id=None)
         return SaveToMaps(links=_shortlists(found), unresolved=unresolved)
 
-    def _near(self, place: SavedPlace) -> str | None:
+    def _find(self, place: SavedPlace, owner: str) -> str | None:
+        """Google's id for a place by its name, pin and town. Found away from its pin (a
+        wrong one), the place takes Google's pin and address."""
         if self.finder is None or place.lat is None or place.lon is None:
             return None
-        return self.finder.find_near(place.name, place.lat, place.lon)
+        found = self.finder.find(place.name, place.lat, place.lon, place.city)
+        if found is None or found.place_id is None:
+            return None
+        if (
+            found.lat is not None
+            and found.lon is not None
+            and metres((place.lat, place.lon), (found.lat, found.lon)) > NEAR_METRES
+        ):
+            address = found.address or place.address
+            self.places.update(place.id, owner, lat=found.lat, lon=found.lon, address=address)
+        return found.place_id
 
     # --- back ------------------------------------------------------------------------
 

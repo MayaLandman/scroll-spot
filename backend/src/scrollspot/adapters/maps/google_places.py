@@ -28,6 +28,7 @@ from scrollspot.domain.discovery import (
     google_ref,
 )
 from scrollspot.domain.geo import metres
+from scrollspot.domain.google import GooglePlace
 from scrollspot.domain.hours import OpeningHours, Period
 from scrollspot.domain.library import category_of
 from scrollspot.domain.models import GeoMatch, Place
@@ -44,8 +45,15 @@ TYPES: dict[Kind, list[str]] = {
 }
 NEARBY_METRES = 5000.0
 SEARCH_METRES = 30000.0
+PAGE = 20
+"""Places Google's text search answers a page at most."""
 NEAR_METRES = 250.0
-"""How far from its pin a place found by name may be and still be it."""
+"""How far from its pin a place found by a like name may be and still be it."""
+TOWN_METRES = 30_000.0
+"""How far from a wrong pin (OpenStreetMap's guess, say) a place found by its own name
+and town may be: anywhere in its town."""
+SAME_NAME = 0.8
+"""How alike the names must be for a place found away from its pin: its own name."""
 PRICE_LEVELS = {
     "PRICE_LEVEL_INEXPENSIVE": 1,
     "PRICE_LEVEL_MODERATE": 2,
@@ -78,8 +86,11 @@ DETAIL_FIELDS = [
 ]
 
 
-def _mask(fields: list[str], prefix: str = "places.") -> dict[str, str]:
-    return {"X-Goog-FieldMask": ",".join(prefix + f for f in fields)}
+def _mask(
+    fields: list[str], prefix: str = "places.", extra: tuple[str, ...] = ()
+) -> dict[str, str]:
+    """The fields to answer with: the places' own, and any of the answer's (its next page)."""
+    return {"X-Goog-FieldMask": ",".join([*(prefix + f for f in fields), *extra])}
 
 
 def _text(value: Any) -> str | None:
@@ -227,34 +238,74 @@ class GooglePlacesGeocoder:
         language: str = "en",
         limit: int = 10,
     ) -> list[FoundPlace]:
-        body: dict[str, Any] = {"textQuery": query, "languageCode": language, "pageSize": limit}
+        body: dict[str, Any] = {"textQuery": query, "languageCode": language}
         if near:
             center = {"latitude": near[0], "longitude": near[1]}
             body["locationBias"] = {"circle": {"center": center, "radius": SEARCH_METRES}}
-        return [
-            f for hit in self._post("places:searchText", body, LIST_FIELDS) if (f := _found(hit))
-        ]
+        # Google answers 20 at most a page, and the next page by its token.
+        found: list[FoundPlace] = []
+        token: str | None = None
+        while len(found) < limit:
+            page = {**body, "pageSize": min(PAGE, limit - len(found))}
+            if token:
+                page["pageToken"] = token
+            resp = self.client.post(
+                f"{BASE}/places:searchText",
+                headers={**self.key, **_mask(LIST_FIELDS, extra=("nextPageToken",))},
+                json=page,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            found += [f for hit in data.get("places") or [] if (f := _found(hit))]
+            token = data.get("nextPageToken")
+            if not token:
+                break
+        return found[:limit]
 
-    def find_near(self, name: str, lat: float, lon: float) -> str | None:
-        """Google's id for the place of this name at this point, or None. Finds what the
-        Resolution API doesn't (chains, names without an address), by searching around
-        the pin and keeping only a place of a like name close to it."""
-        center = {"latitude": lat, "longitude": lon}
+    def find(
+        self, name: str, lat: float, lon: float, town: str | None = None
+    ) -> GooglePlace | None:
+        """The Google place of this name at this pin, or None. Finds what the Resolution
+        API doesn't (chains, names without an address): first around the pin, a like name
+        close to it; then, as the pin may be wrong (OpenStreetMap took "כיכר 44" for a
+        square 1.5 km away), in its town, only a place of its very name."""
+        here = (lat, lon)
+        near = self._found(name, name, here, NEAR_METRES, MISMATCH_BELOW, other_script=True)
+        if near or not town:
+            return near
+        return self._found(f"{name} {town}", name, here, TOWN_METRES, SAME_NAME)
+
+    def _found(
+        self,
+        query: str,
+        name: str,
+        here: tuple[float, float],
+        radius: float,
+        likeness: float,
+        other_script: bool = False,
+    ) -> GooglePlace | None:
+        """The first place searched for that is within `radius` of `here` and named
+        alike; a name in another script ("רוסקיולי"), only when `other_script`."""
+        center = {"latitude": here[0], "longitude": here[1]}
         body = {
-            "textQuery": name,
+            "textQuery": query,
             "pageSize": 3,
-            "locationBias": {"circle": {"center": center, "radius": NEAR_METRES}},
+            "locationBias": {"circle": {"center": center, "radius": radius}},
         }
-        for hit in self._post("places:searchText", body, ["id", "displayName", "location"]):
+        fields = ["id", "displayName", "location", "formattedAddress"]
+        for hit in self._post("places:searchText", body, fields):
             loc = hit.get("location") or {}
             found = _text(hit.get("displayName"))
             similarity = name_similarity(name, found) if found else None
-            if (
-                loc
-                and metres((lat, lon), (loc["latitude"], loc["longitude"])) <= NEAR_METRES
-                and (similarity is None or similarity >= MISMATCH_BELOW)
-            ):
-                return str(hit["id"])
+            alike = other_script if similarity is None else similarity >= likeness
+            if loc and alike and metres(here, (loc["latitude"], loc["longitude"])) <= radius:
+                return GooglePlace(
+                    name=found or name,
+                    address=hit.get("formattedAddress"),
+                    lat=loc["latitude"],
+                    lon=loc["longitude"],
+                    place_id=str(hit["id"]),
+                )
         return None
 
     def nearby(

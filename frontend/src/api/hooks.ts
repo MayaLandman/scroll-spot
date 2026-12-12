@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
 import { api, unwrap, type Job, type NewPlace, type SavedPlace } from "./client";
 
@@ -7,6 +7,30 @@ export const keys = {
   jobs: ["jobs"] as const,
   places: ["places"] as const,
 };
+
+/** Everything that shows saved places: the lists, the Google lists' counts and
+ * suggestions, trips and each trip (their places), and found places (whether each is
+ * saved). */
+const PLACE_VIEWS = [
+  keys.places,
+  ["google"],
+  ["trips"],
+  ["find-places"],
+  ["nearby"],
+  ["recommended"],
+] as const;
+
+/** After saved places change, every view of them is fetched again, not only the lists. */
+export function refreshPlaceViews(client: QueryClient) {
+  return Promise.all(PLACE_VIEWS.map((queryKey) => client.invalidateQueries({ queryKey })));
+}
+
+/** Saved places the server answered with, in the lists at once (newest first, replacing
+ * the same place), before the lists are fetched again. */
+export function withSaved(list: SavedPlace[] | undefined, saved: SavedPlace[]): SavedPlace[] {
+  const ids = new Set(saved.map((p) => p.id));
+  return [...saved, ...(list ?? []).filter((p) => !ids.has(p.id))];
+}
 
 const finished = (job?: Job) => job?.status === "done" || job?.status === "failed";
 
@@ -67,7 +91,10 @@ export function useSavePlaces() {
   return useMutation({
     mutationFn: async (places: NewPlace[]) =>
       unwrap(await api.POST("/api/places", { body: { places } })),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.places }),
+    onSuccess: (saved) => {
+      client.setQueryData<SavedPlace[]>(keys.places, (list) => withSaved(list, saved));
+      return refreshPlaceViews(client);
+    },
   });
 }
 
@@ -102,9 +129,14 @@ export function useDeletePlace() {
       const { error, response } = await api.DELETE("/api/places/{place_id}", {
         params: { path: { place_id: id } },
       });
-      if (error !== undefined || !response.ok) throw new Error(`HTTP ${response.status}`);
+      // Already gone (deleted in another tab, say) is what was asked for.
+      if (response.status !== 404 && (error !== undefined || !response.ok))
+        throw new Error(`HTTP ${response.status}`);
     },
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.places }),
+    onSuccess: (_done, id) => {
+      client.setQueryData<SavedPlace[]>(keys.places, (list) => list?.filter((p) => p.id !== id));
+      return refreshPlaceViews(client);
+    },
   });
 }
 

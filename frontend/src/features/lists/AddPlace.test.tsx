@@ -20,7 +20,12 @@ const found = (name: string, saved_id: string | null = null) =>
   }) as FoundPlace;
 
 const lookups: string[] = [];
-const save = vi.fn(async () => [{ id: "new" }]);
+const closed = vi.fn();
+// As the real hook's mutate: answers with the saved place, calling back on success.
+const save = vi.fn(
+  (_places: unknown, options?: { onSuccess?: (saved: { id: string }[]) => void }) =>
+    options?.onSuccess?.([{ id: "new" }]),
+);
 vi.mock("../../api/places", () => ({
   useFindPlaces: (q: string) => {
     lookups.push(q);
@@ -28,7 +33,7 @@ vi.mock("../../api/places", () => ({
   },
 }));
 vi.mock("../../api/hooks", () => ({
-  useSavePlaces: () => ({ mutateAsync: save, isPending: false }),
+  useSavePlaces: () => ({ mutate: save, isPending: false, isError: false }),
 }));
 
 const { AddPlaceSheet } = await import("./AddPlace");
@@ -38,7 +43,7 @@ describe("adding a place by hand", () => {
     const user = userEvent.setup();
     render(
       <I18nProvider lang="en">
-        <AddPlaceSheet open initial="Roscioli Rome" onClose={() => undefined} />
+        <AddPlaceSheet open initial="Roscioli Rome" onClose={closed} />
       </I18nProvider>,
     );
     // Opened from the top bar with a name: looked for at once.
@@ -48,8 +53,14 @@ describe("adding a place by hand", () => {
     // One is saved already; the other is a tap away.
     expect(screen.getAllByText("In My lists")).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(save).toHaveBeenCalledWith([expect.objectContaining({ name: "Roscioli" })]);
+    expect(save).toHaveBeenCalledWith(
+      [expect.objectContaining({ name: "Roscioli" })],
+      expect.anything(),
+    );
     expect(screen.getAllByText("In My lists")).toHaveLength(2);
+    // Closed, it names the place saved, so the lists can show where it went.
+    await user.click(screen.getAllByRole("button", { name: "Close" })[0]);
+    expect(closed).toHaveBeenCalledWith("new");
   });
 
   it("looks a name up when asked, not on every letter", async () => {
@@ -59,7 +70,9 @@ describe("adding a place by hand", () => {
         <AddPlaceSheet open initial="" onClose={() => undefined} />
       </I18nProvider>,
     );
-    expect(screen.getByText(/For example: Roscioli Rome/)).toBeTruthy();
+    expect(screen.getByText(/For example: Pantheon in Rome, or cafés in Rome/)).toBeTruthy();
+    // Nothing to look for yet: no button to press.
+    expect(screen.queryByRole("button", { name: "Find" })).toBeNull();
     await user.type(screen.getByRole("searchbox"), "Pantheon");
     expect(lookups).not.toContain("Pantheon");
     await user.click(screen.getByRole("button", { name: "Find" }));

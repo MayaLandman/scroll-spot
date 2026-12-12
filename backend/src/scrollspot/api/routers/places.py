@@ -7,11 +7,14 @@ from typing import Annotated, Literal
 import httpx
 from fastapi import APIRouter, HTTPException, Query
 
-from scrollspot.api.deps import DiscoveryDep, LibraryDep, Owner, Places
+from scrollspot.api.deps import DiscoveryDep, LibraryDep, Owner, Places, Trips
 from scrollspot.api.schemas import PlacePatch, SavePlaces
 from scrollspot.domain.discovery import FoundPlace, Kind, PlaceDetails
 from scrollspot.domain.library import SavedPlace
 from scrollspot.domain.trips import Destination
+
+SEARCH_MAX = 60
+"""Found places one search goes up to, a page at a time (Google stops at 60)."""
 
 router = APIRouter(prefix="/api/places", tags=["places"])
 
@@ -34,10 +37,11 @@ def search_places(
     lang: Language = "en",
     lat: Lat | None = None,
     lon: Lon | None = None,
+    limit: Annotated[int, Query(ge=1, le=SEARCH_MAX, description="More on asking")] = 10,
 ) -> list[FoundPlace]:
     near = (lat, lon) if lat is not None and lon is not None else None
     try:
-        return discovery.search(q, near, lang, owner)
+        return discovery.search(q, near, lang, owner, limit)
     except httpx.HTTPError as e:
         raise HTTPException(502, UNAVAILABLE) from e
 
@@ -118,6 +122,7 @@ def patch_place(place_id: str, body: PlacePatch, places: Places, owner: Owner) -
 
 
 @router.delete("/{place_id}", status_code=204, summary="Remove a saved place")
-def delete_place(place_id: str, places: Places, owner: Owner) -> None:
+def delete_place(place_id: str, places: Places, trips: Trips, owner: Owner) -> None:
     if not places.delete(place_id, owner):
         raise HTTPException(404, "place not found")
+    trips.tidy(owner)  # its stops leave the trips it was in

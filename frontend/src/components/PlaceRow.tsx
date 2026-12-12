@@ -32,13 +32,25 @@ export interface PlaceRowData {
 }
 
 /** One place in an inset grouped list: number or icon, name, details, actions. */
-export function PlaceRow({ data, actions }: { data: PlaceRowData; actions?: ReactNode }) {
+export function PlaceRow({
+  data,
+  actions,
+  lit = false,
+}: {
+  data: PlaceRowData;
+  actions?: ReactNode;
+  /** Just added or found: lit for a moment, so the eye finds it. */
+  lit?: boolean;
+}) {
   const { t } = useI18n();
   const category = categoryLabel(t.categories, data.category);
   return (
     <li
       id={`place-${data.id}`}
-      className="flex scroll-mt-24 gap-3.5 rounded-2xl bg-surface p-4 shadow-[var(--shadow-card)] ring-1 ring-hairline"
+      className={clsx(
+        "flex scroll-mt-24 gap-3.5 rounded-2xl bg-surface p-4 shadow-[var(--shadow-card)] transition-shadow duration-500",
+        lit ? "ring-2 ring-accent" : "ring-1 ring-hairline",
+      )}
     >
       <div className="mt-0.5 shrink-0" aria-hidden>
         {data.done ? (

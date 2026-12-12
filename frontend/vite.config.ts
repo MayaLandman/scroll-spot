@@ -37,9 +37,12 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//, /^\/docs/, /^\/metrics/],
         runtimeCaching: [
           {
-            urlPattern: ({ url }) => url.pathname.startsWith("/api/places"),
+            // The saved places, for opening the app offline. No network timeout: with
+            // one, a slow answer (the server busy right after a save) was swapped for the
+            // copy from before the save, and a new place didn't show until reloaded.
+            urlPattern: ({ url }) => url.pathname === "/api/places",
             handler: "NetworkFirst",
-            options: { cacheName: "places", networkTimeoutSeconds: 4 },
+            options: { cacheName: "places" },
           },
         ],
       },

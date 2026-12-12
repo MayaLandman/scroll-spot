@@ -37,10 +37,11 @@ const places = [
   place("Sant'Eustachio", "cafe", "Rome", "IT"),
 ];
 
+const remove = vi.hoisted(() => vi.fn());
 vi.mock("../../api/hooks", () => ({
   usePlaces: () => ({ data: places, isLoading: false }),
   useMe: () => ({ data: { guest: false } }),
-  useDeletePlace: () => ({ mutate: vi.fn() }),
+  useDeletePlace: () => ({ mutate: remove, isPending: false }),
   useUpdatePlace: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock("../../api/google", () => ({ useGoogleEnabled: () => true }));
@@ -74,5 +75,26 @@ describe("saving a kind of place as a Google Maps list", () => {
     expect(screen.getByText(/3 places from all your lists · 0 of 3 in Google Maps/)).toBeTruthy();
     const saves = screen.getAllByRole("button", { name: "save" });
     expect(saves[0].getAttribute("data-ids")).toBe("Roscioli,Da Enzo,Manta Ray");
+  });
+});
+
+describe("removing a saved place", () => {
+  it("asks with the first tap and removes with the second", async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <I18nProvider lang="en">
+          <ListsPage />
+        </I18nProvider>
+      </MemoryRouter>,
+    );
+    // Rome's restaurants, opened.
+    await user.click(screen.getByRole("heading", { name: "Rome" }));
+    await user.click(screen.getAllByRole("heading", { name: /Restaurants/ }).at(-1)!);
+    const trash = screen.getAllByRole("button", { name: "Remove" })[0]!;
+    await user.click(trash);
+    expect(remove).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Remove?" }));
+    expect(remove).toHaveBeenCalledTimes(1);
   });
 });

@@ -180,6 +180,18 @@ class TripService:
             raise ValueError(f"not in your lists: {', '.join(missing)}")
         return self.update(trip_id, owner, lambda t: t.with_places(place_ids, day))
 
+    def tidy(self, owner: str) -> int:
+        """Stops whose places are no longer saved leave their trips (a place removed from
+        the lists before removing one took its stops along). How many trips changed."""
+        saved = {p.id for p in self.places.all(owner)}
+        changed = 0
+        for trip in self.trips.all(owner):
+            kept = trip.keeping(saved)
+            if len(kept.stops) != len(trip.stops):
+                self.trips.save(kept, owner)
+                changed += 1
+        return changed
+
     def remove(self, trip_id: str, owner: str, stop_id: str) -> Trip:
         return self.update(trip_id, owner, lambda t: t.without(stop_id))
 

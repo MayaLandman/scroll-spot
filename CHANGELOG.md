@@ -5,11 +5,18 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- **A place added by hand is shown where it went.** Closing the sheet clears a filter or search that hides it, opens its city, scrolls to it and lights it for a moment. Found places load 20 at a time as the list is scrolled to its end (up to 60, Google's limit), and the field says what it takes: a place's name, a city, or a kind of place in a city ("Pantheon in Rome", "cafés in Rome").
+- **Removing a place asks first**: the trash asks "Remove?" and only a second tap removes it.
 - **A saved place shows its summary as it is copied.** Under the full explanation, "From:" and the video's link, with "Watch the video" beside it (by what it plays, as the proximity principle has it); the button "Copy summary for Google Maps" copies the explanation and "From: <link>" for the place's note there.
 - **The extra categories are in the alphabet's order** in the "more" menu.
 - **One search field** (with its button inside: the app's green once there is something to look for, a quiet grey before) for adding a place and for a trip's map.
 
 ### Fixed
+- **Saved places show at once everywhere.** A saved place joins the lists from the server's answer, and every view of saved places (the Google lists' counts, trips, found places' "saved") is fetched again after a save, a removal or a list's change; before, only the lists were. The offline copy of the places answers only offline: its 4-second timeout served the list from before a save whenever the server was slow right after it.
+- **A removed place leaves its trips.** Its stops stayed, and the trip counted places it no longer showed; upkeep clears such stops left from before, also for those with no places left.
+- **Places with a wrong pin are found in Google by their name in town.** "כיכר 44" was pinned by OpenStreetMap at a square 1.5 km away; not found near the pin, a place is looked for in its town by its very name, and found, takes Google's pin and address.
+- **Hebrew names are compared word by word.** Name matching kept Latin letters only, so a Hebrew name was its numbers; generic words ("כיכר", "מסעדת") don't count, and a name only a number tells apart needs that number.
+- **The search field's frame is no longer cut off** in a sheet (drawn inside the field), and its button shows once there is something to look for.
 - **A place from a Google Maps list no longer offers "Watch the video"** for the list's link, nor puts that link in its summary: the list is where it came from, not a video.
 - **Add a place by hand.** "Add a place" on My lists (and in its empty state) opens a search on the map: type a name, best with its city, and save it with a tap, with the map's city, address and kind. Typing a name in the top bar offers "Add "<name>" to My lists", which opens it already looked for. Looked up on Enter or "Find", not on every letter, to spare the map key's quota.
 - **How to link a list, said where it is linked.** The link form has "Where do I find the link?" (open, when you came to link one): open the list in Google Maps, Share (anyone with the link can view), paste it here. After linking, it says how many places came into My lists. The Google lists panel now says that linking brings a list's places, and later additions, into My lists.

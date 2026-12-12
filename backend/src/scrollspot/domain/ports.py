@@ -12,7 +12,7 @@ from typing import Protocol
 
 from scrollspot.domain.catalog import CatalogPlace
 from scrollspot.domain.discovery import Article, FoundPlace, Kind, PlaceDetails
-from scrollspot.domain.google import GoogleList
+from scrollspot.domain.google import GoogleList, GooglePlace
 from scrollspot.domain.jobs import Job, JobStatus, JobSummary
 from scrollspot.domain.library import Locality, NewPlace, SavedPlace
 from scrollspot.domain.models import ExtractionResult, Finding, GeoMatch, LLMUsage, Place
@@ -52,6 +52,7 @@ class PlaceRepository(Protocol):
 
 
 class TripRepository(Protocol):
+    def owners(self) -> list[str]: ...
     def get(self, trip_id: str, owner: str = "local") -> Trip | None: ...
     def all(self, owner: str = "local") -> list[Trip]: ...
     def save(self, trip: Trip, owner: str = "local") -> Trip: ...
@@ -115,9 +116,11 @@ class IdentityVerifier(Protocol):
 
 
 class PlaceFinder(Protocol):
-    """Google's id for a place known by its name and where it is."""
+    """The Google place a saved place is, known by its name, its pin and its town."""
 
-    def find_near(self, name: str, lat: float, lon: float) -> str | None: ...
+    def find(
+        self, name: str, lat: float, lon: float, town: str | None = None
+    ) -> GooglePlace | None: ...
 
 
 class Geocoder(Protocol):

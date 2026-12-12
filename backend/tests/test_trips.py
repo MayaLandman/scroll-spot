@@ -503,3 +503,46 @@ def test_a_cover_chosen_by_hand_stays(make_app) -> None:
     auto = client.patch(f"/api/trips/{trip['id']}", json={"cover": "auto"}).json()
     assert auto["cover"] is None and len(asked) == count + 1
     assert client.patch(f"/api/trips/{trip['id']}", json={"cover": "rocket"}).status_code == 422
+
+
+def test_a_removed_place_leaves_the_trips_it_was_in(make_app) -> None:
+    app = make_app()
+    client = TestClient(app)
+    places = [
+        {"name": n, "city": "Rome", "country_code": "IT", "maps_url": "m", "lat": 41.9, "lon": 12.5}
+        for n in ("Roscioli", "Pantheon")
+    ]
+    client.post("/api/places", json={"places": places})
+    ids = {p["name"]: p["id"] for p in client.get("/api/places").json()}
+    trip = client.post("/api/trips", json={"destination": {"label": "Rome"}}).json()
+    path = f"/api/trips/{trip['id']}"
+    client.post(f"{path}/stops", json={"place_ids": list(ids.values()), "day": None})
+
+    assert client.delete(f"/api/places/{ids['Roscioli']}").status_code == 204
+    # The trip counts what it shows: the removed place's stop went with it.
+    stops = client.get(path).json()["stops"]
+    assert [s["place_id"] for s in stops] == [ids["Pantheon"]]
+    assert [len(t["stops"]) for t in client.get("/api/trips").json()] == [1]
+
+
+def test_upkeep_clears_stops_left_by_places_removed_before(make_app) -> None:
+    app = make_app()
+    client = TestClient(app)
+    container = app.state.container
+    client.post(
+        "/api/places",
+        json={
+            "places": [{"name": "Roscioli", "city": "Rome", "country_code": "IT", "maps_url": "m"}]
+        },
+    )
+    pid = client.get("/api/places").json()[0]["id"]
+    trip = client.post("/api/trips", json={"destination": {"label": "Rome"}}).json()
+    client.post(f"/api/trips/{trip['id']}/stops", json={"place_ids": [pid], "day": None})
+    before = client.get(f"/api/trips/{trip['id']}").json()["updated_at"]
+    # Removed the old way, around the trips.
+    container.places.delete(pid, "local")
+
+    container.upkeep.run()
+    after = client.get(f"/api/trips/{trip['id']}").json()
+    assert after["stops"] == []
+    assert after["updated_at"] == before  # housekeeping, not a change of the trip's own

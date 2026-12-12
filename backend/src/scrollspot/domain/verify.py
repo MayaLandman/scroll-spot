@@ -23,7 +23,9 @@ from scrollspot.domain.models import ResolvedPlace
 
 GENERIC = set(
     "the ristorante restaurant trattoria osteria pizzeria pizza bar caffe cafe coffee "  # noqa: SIM905
-    "gelateria pasticceria bakery forno hotel roma rome di da del della la il le de and e".split()
+    "gelateria pasticceria bakery forno hotel roma rome di da del della la il le de and e "
+    # Hebrew: what a name says it is, not which one ("כיכר 44" is no "כיכר החטופים").
+    "מסעדה מסעדת בית קפה בר פיצה פיצריה גלידה גלידריה מאפייה מאפיית חנות מלון כיכר רחוב".split()
 )
 FAR_KM = 50
 MISMATCH_BELOW = 0.5
@@ -38,8 +40,12 @@ def _script(text: str) -> str:
 
 
 def _tokens(text: str) -> list[str]:
-    ascii_text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
-    return [t for t in re.findall(r"[a-z0-9]+", ascii_text) if t not in GENERIC]
+    """A name's distinctive words in any script, without accents, points or case ("Caffè"
+    is "caffe"); generic words dropped. Hebrew words count as much as Latin ones: kept
+    to Latin letters, a Hebrew name was left with its numbers only."""
+    decomposed = unicodedata.normalize("NFKD", text)
+    plain = "".join(c for c in decomposed if not unicodedata.combining(c)).casefold()
+    return [t for t in re.findall(r"[^\W_]+", plain) if t not in GENERIC]
 
 
 def _same_token(a: str, b: str) -> bool:
@@ -56,6 +62,11 @@ def name_similarity(a: str, b: str) -> float | None:
     if _script(a) != _script(b):
         return None
     ta, tb = set(_tokens(a)), set(_tokens(b))
+    # A name that only a number tells apart ("כיכר 44": a square, generic) is another
+    # place without that number. Where words tell it apart too, a map may drop the number
+    # ("Da Enzo" for "Da Enzo al 29").
+    if ta and all(t.isdigit() for t in ta) and not ta <= tb:
+        return 0.0
     if not ta or not tb:
         return round(SequenceMatcher(None, a.casefold(), b.casefold()).ratio(), 2)
     shared = sum(1 for x in ta if any(_same_token(x, y) for y in tb))

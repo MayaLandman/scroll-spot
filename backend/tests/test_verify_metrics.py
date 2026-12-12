@@ -31,6 +31,13 @@ def test_name_similarity() -> None:
     assert name_similarity("Roscioli", "Salumeria Roscioli Ristorante") >= 0.9
     assert name_similarity("Giolitti", "Bar del Fico") < 0.5
     assert name_similarity("Pantheon", "הפנתיאון") is None  # different scripts: no verdict
+    # Hebrew words count, generic ones ("מסעדת", "כיכר") don't, and a number must be there.
+    assert name_similarity("רוסקיולי", "מסעדת רוסקיולי") >= 0.9
+    assert name_similarity("כיכר 44", "כיכר 44") == 1
+    assert name_similarity("כיכר 44", "כיכר החטופים") < 0.5
+    assert name_similarity("כיכר 44", "כיכר") < 0.5
+    assert name_similarity("Da Enzo al 29", "Da Enzo") >= 0.5  # its words tell it apart
+    assert name_similarity("Caffè Greco", "Antico Caffe Greco") >= 0.9
 
 
 def test_review_flags_suspicious_places() -> None:

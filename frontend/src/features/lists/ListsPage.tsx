@@ -9,7 +9,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import type { SavedPlace } from "../../api/client";
@@ -54,6 +54,9 @@ export function ListsPage() {
   const [params, setParams] = useSearchParams();
   const q = params.get("q") ?? "";
   const [picked, setPicked] = useState<string | null>(null);
+  // A place just added by hand: its sections open and it is scrolled to, lit for a moment.
+  const [reveal, setReveal] = useState<string | null>(null);
+  const [lit, setLit] = useState<string | null>(null);
   const all = useMemo(() => places.data ?? [], [places.data]);
   const categories = useMemo(() => categoriesOf(all), [all]);
   // Searching a category's name ("שווקים") filters by it, and its chip lights up.
@@ -73,7 +76,15 @@ export function ListsPage() {
     <AddPlaceSheet
       open={adding !== null}
       initial={adding ?? ""}
-      onClose={() => setParams(q ? { q } : {}, { replace: true })}
+      onClose={(saved) => {
+        // A filter or a search could hide the place just added: they make way for it.
+        setParams(q && !saved ? { q } : {}, { replace: true });
+        if (saved) {
+          setPicked(null);
+          setReveal(saved);
+          setLit(saved);
+        }
+      }}
     />
   );
   const startAdding = () => setParams({ ...(q ? { q } : {}), add: "" }, { replace: true });
@@ -81,6 +92,15 @@ export function ListsPage() {
     if (named) search("");
     setPicked(c);
   };
+
+  useEffect(() => {
+    if (!lit) return;
+    document
+      .getElementById(`place-${lit}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    const off = setTimeout(() => setLit(null), 2500);
+    return () => clearTimeout(off);
+  }, [lit, all]);
 
   if (places.isLoading) return null;
   if (all.length === 0) {
@@ -174,7 +194,13 @@ export function ListsPage() {
         {category && category !== "other" && <KindSummary kind={category} places={all} />}
         {countries.map((country) => (
           // Keyed by the search too: a new search opens every section it found something in.
-          <CountrySection key={`${country.key}|${q}`} country={country} open={!!q} />
+          <CountrySection
+            key={`${country.key}|${q}|${reveal}`}
+            country={country}
+            open={!!q}
+            reveal={reveal}
+            lit={lit}
+          />
         ))}
       </div>
     </div>
@@ -210,7 +236,17 @@ function KindSummary({ kind, places }: { kind: string; places: SavedPlace[] }) {
 const saveVariant = (done: number, total: number) => (done < total ? "primary" : "secondary");
 
 /** A country, big, with its cities inside. */
-function CountrySection({ country, open }: { country: CountryGroup; open: boolean }) {
+function CountrySection({
+  country,
+  open,
+  reveal,
+  lit,
+}: {
+  country: CountryGroup;
+  open: boolean;
+  reveal: string | null;
+  lit: string | null;
+}) {
   const { t } = useI18n();
   return (
     <Fold
@@ -229,14 +265,27 @@ function CountrySection({ country, open }: { country: CountryGroup; open: boolea
     >
       <div className="space-y-2 border-s-2 border-hairline ps-4 sm:ps-5">
         {country.cities.map((group) => (
-          <CitySection key={group.key} group={group} open={open} />
+          <CitySection
+            key={group.key}
+            group={group}
+            open={open || group.places.some((p) => p.id === reveal)}
+            lit={lit}
+          />
         ))}
       </div>
     </Fold>
   );
 }
 
-function CitySection({ group, open }: { group: CityGroup; open: boolean }) {
+function CitySection({
+  group,
+  open,
+  lit,
+}: {
+  group: CityGroup;
+  open: boolean;
+  lit: string | null;
+}) {
   const { t, lang } = useI18n();
   const update = useUpdatePlace();
   const [showMap, setShowMap] = useState(false);
@@ -314,7 +363,7 @@ function CitySection({ group, open }: { group: CityGroup; open: boolean }) {
         >
           <ul className="space-y-3 pb-3">
             {places.map((place) => (
-              <SavedRow key={place.id} place={place} />
+              <SavedRow key={place.id} place={place} lit={place.id === lit} />
             ))}
           </ul>
         </Fold>
@@ -337,12 +386,21 @@ function CitySection({ group, open }: { group: CityGroup; open: boolean }) {
   );
 }
 
-function SavedRow({ place }: { place: SavedPlace }) {
+function SavedRow({ place, lit }: { place: SavedPlace; lit: boolean }) {
   const { t, lang } = useI18n();
   const update = useUpdatePlace();
   const remove = useDeletePlace();
+  // Removing a place can't be undone (its why, its videos): the first tap asks, the
+  // second removes, and the question goes away by itself if no second tap comes.
+  const [confirming, setConfirming] = useState(false);
+  useEffect(() => {
+    if (!confirming) return;
+    const off = setTimeout(() => setConfirming(false), 4000);
+    return () => clearTimeout(off);
+  }, [confirming]);
   return (
     <PlaceRow
+      lit={lit}
       data={{
         id: place.id,
         name: nameOf(place, lang),
@@ -377,12 +435,19 @@ function SavedRow({ place }: { place: SavedPlace }) {
           </button>
           <button
             type="button"
-            aria-label={t.lists.remove}
-            title={t.lists.remove}
-            onClick={() => remove.mutate(place.id)}
-            className="grid size-9 place-items-center rounded-full text-tertiary hover:text-pin"
+            aria-label={confirming ? t.lists.removeConfirm : t.lists.remove}
+            title={confirming ? t.lists.removeConfirm : t.lists.remove}
+            disabled={remove.isPending}
+            onClick={() => (confirming ? remove.mutate(place.id) : setConfirming(true))}
+            className={clsx(
+              "inline-flex h-9 items-center gap-1.5 rounded-full text-[14px] font-semibold transition-colors",
+              confirming
+                ? "bg-pin px-3 text-surface"
+                : "w-9 justify-center text-tertiary hover:text-pin",
+            )}
           >
             <Trash2 className="size-4" aria-hidden />
+            {confirming && t.lists.removeConfirm}
           </button>
         </>
       }

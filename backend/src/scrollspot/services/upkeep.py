@@ -43,9 +43,13 @@ class Upkeep:
                 catalog.fill(analyses.all())
             except Exception:
                 log.exception("filling the catalog failed")
-        for owner in self.places.owners():
+        # Everyone with places or trips: removing one's last place leaves trips to tidy.
+        trips = self.trips.trips.owners() if self.trips is not None else []
+        for owner in dict.fromkeys([*self.places.owners(), *trips]):
             try:
                 self._places(owner)
+                if self.trips is not None:
+                    self.trips.tidy(owner)
                 self._covers(owner)
                 self._facts(owner)
                 for language in LANGUAGES:

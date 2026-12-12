@@ -151,6 +151,11 @@ class Trip(Dates):
         ]
         return self.touched(stops=[*self.stops, *new])
 
+    def keeping(self, place_ids: set[str]) -> Trip:
+        """Its stops whose places are still saved. Housekeeping, so not a change to the
+        trip's own time (its place among the trips stays)."""
+        return self.model_copy(update={"stops": [s for s in self.stops if s.place_id in place_ids]})
+
     def without(self, stop_id: str) -> Trip:
         stops = [s for s in self.stops if s.id != stop_id]
         if len(stops) == len(self.stops):

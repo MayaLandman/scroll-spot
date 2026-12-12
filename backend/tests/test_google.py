@@ -197,14 +197,26 @@ class FakeTools:
 
 
 class FakeFinder:
-    """Google's Places search around a pin: knows the chains by name."""
+    """Google's Places search around a pin and in its town: knows the chains by name, and
+    "Chain Far" only in town, 1.5 km from its (wrong) pin."""
 
     def __init__(self) -> None:
         self.asked: list[str] = []
 
-    def find_near(self, name: str, lat: float, lon: float) -> str | None:
+    def find(
+        self, name: str, lat: float, lon: float, town: str | None = None
+    ) -> GooglePlace | None:
         self.asked.append(name)
-        return f"G-{name}-here" if name.startswith("Chain") and "Gone" not in name else None
+        if not name.startswith("Chain") or "Gone" in name:
+            return None
+        far = "Far" in name
+        return GooglePlace(
+            name=name,
+            place_id=f"G-{name}-here",
+            lat=lat + (0.0135 if far else 0),
+            lon=lon,
+            address="Yehuda Halevi 44, Tel Aviv" if far else None,
+        )
 
 
 class FakeReader:
@@ -316,13 +328,25 @@ def test_places_google_is_unsure_of_are_found_near_their_pins(setup) -> None:
     assert after["Chain Gone"] is None  # the guess is dropped
 
     # Google refusing the search (its daily limit, say) leaves the rest unresolved.
-    def refuse(name: str, lat: float, lon: float) -> str | None:
+    def refuse(name: str, lat: float, lon: float, town: str | None = None) -> None:
         request = httpx.Request("POST", "https://places.googleapis.com")
         raise httpx.HTTPStatusError("429", request=request, response=httpx.Response(429))
 
-    google.finder.find_near = refuse
+    google.finder.find = refuse
     again = client.post("/api/google/save", json=body).json()
     assert again["unresolved"] == [by_name["Chain Pizza"], by_name["Chain Gone"]]
+
+
+def test_a_place_found_away_from_a_wrong_pin_takes_googles(setup) -> None:
+    client, _, _ = setup
+    place = {"name": "Chain Far", "city": "Tel Aviv", "country_code": "IL", "maps_url": "m"}
+    client.post("/api/places", json={"places": [{**place, "lat": 32.077, "lon": 34.787}]})
+    pid = client.get("/api/places").json()[0]["id"]
+    saved = client.post("/api/google/save", json={"place_ids": [pid]}).json()
+    assert saved["unresolved"] == []
+    after = next(p for p in client.get("/api/places").json() if p["id"] == pid)
+    assert after["google_place_id"] == "G-Chain Far-here"
+    assert (round(after["lat"], 4), after["address"]) == (32.0905, "Yehuda Halevi 44, Tel Aviv")
 
 
 def test_links_hold_twenty_of_googles_places_each(setup) -> None:

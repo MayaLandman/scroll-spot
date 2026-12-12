@@ -12,17 +12,19 @@ export type DetailsKey = { ref: string } | { savedId: string };
 
 const MINUTES = 60_000;
 
-/** Any place by name, near a point (a trip's destination), in the app's language. */
-export function useFindPlaces(query: string, near: Point | null, lang: "he" | "en") {
+/** Any place by name, near a point (a trip's destination), in the app's language: the
+ * first `limit` found. Asking for more keeps those shown while the rest come. */
+export function useFindPlaces(query: string, near: Point | null, lang: "he" | "en", limit = 10) {
   const q = query.trim();
   return useQuery({
-    queryKey: ["find-places", q, near?.lat, near?.lon, lang],
+    queryKey: ["find-places", q, near?.lat, near?.lon, lang, limit],
     enabled: q.length >= 2,
     staleTime: 5 * MINUTES,
+    placeholderData: (previous, before) => (before?.queryKey[1] === q ? previous : undefined),
     queryFn: async () =>
       unwrap(
         await api.GET("/api/places/search", {
-          params: { query: { q, lat: near?.lat, lon: near?.lon, lang } },
+          params: { query: { q, lat: near?.lat, lon: near?.lon, lang, limit } },
         }),
       ),
   });

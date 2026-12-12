@@ -2238,6 +2238,8 @@ export interface operations {
                 lang?: "he" | "en";
                 lat?: number | null;
                 lon?: number | null;
+                /** @description More on asking */
+                limit?: number;
             };
             header?: never;
             path?: never;
