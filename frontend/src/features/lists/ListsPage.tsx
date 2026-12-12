@@ -366,7 +366,17 @@ function CitySection({
       {showMap && (
         <MapView
           points={points}
-          renderCard={(point, close) => <PlaceCard place={point} onClose={close} />}
+          renderCard={(point, close) => {
+            // A pin's card shows the place's note, with its summary a tap from copying.
+            const saved = group.places.find((p) => p.id === point.id);
+            return (
+              <PlaceCard
+                place={point}
+                onClose={close}
+                action={saved && <CopyNote note={summary(saved)} />}
+              />
+            );
+          }}
         />
       )}
 
