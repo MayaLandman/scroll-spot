@@ -9,8 +9,8 @@ import { categoryEmoji, categoryLabel } from "../../lib/categories";
 const SHOWN = 5;
 
 /** Filter by category: the biggest few as chips (plural names: "בתי קפה"), the rest in a
- * "more" menu, like the filter bars of Airbnb or Google Maps. A category picked from the
- * menu joins the chips while it is on. */
+ * "more" menu in the alphabet's order, like the filter bars of Airbnb or Google Maps. A
+ * category picked from the menu joins the chips while it is on. */
 export function CategoryChips({
   categories,
   counts,
@@ -22,14 +22,15 @@ export function CategoryChips({
   selected: string | null;
   onPick: (category: string | null) => void;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
-  const top = categories.slice(0, SHOWN);
-  const rest = categories.slice(SHOWN);
-  const chips = selected && !top.includes(selected) ? [...top, selected] : top;
   const count = (c: string) => counts.filter((p) => p.category === c).length;
   const name = (c: string) => categoryLabel(t.categoriesPlural, c);
+  const top = categories.slice(0, SHOWN);
+  const alphabet = new Intl.Collator(lang);
+  const rest = categories.slice(SHOWN).sort((a, b) => alphabet.compare(name(a), name(b)));
+  const chips = selected && !top.includes(selected) ? [...top, selected] : top;
 
   useEffect(() => {
     if (!open) return;

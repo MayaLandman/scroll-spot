@@ -1,4 +1,5 @@
 import type { FoundPlace, NewPlace, ResolvedPlace } from "../api/client";
+import { isGoogleMapsLink } from "./links";
 
 /** Saved places: what is sent to save one, and small helpers around them. */
 
@@ -29,10 +30,22 @@ export function toNewPlace(place: ResolvedPlace, source: string, language: strin
   };
 }
 
-/** The note to paste into a saved place in Google Maps: why it was recommended, then
- * the video on its own line (so the link reads left to right inside Hebrew text). */
-export function placeNote(why: string | null | undefined, source: string | null | undefined) {
-  return [why?.trim(), source ? `🎬 ${source}` : null].filter(Boolean).join("\n");
+/** The videos among a place's sources. A place that came from a Google Maps list keeps
+ * the list's link as its source: where it came from, but nothing to watch. */
+export function videosOf(sources: string[] | null | undefined): string[] {
+  return (sources ?? []).filter((url) => !isGoogleMapsLink(url));
+}
+
+/** The place's summary, to paste into its note in Google Maps: why it was recommended, in
+ * full, then "From:" and the video, on a line of its own (so the link reads left to right
+ * inside Hebrew text). A Google Maps list is no source to name there. */
+export function placeNote(
+  why: string | null | undefined,
+  source: string | null | undefined,
+  from: string,
+) {
+  const video = source && !isGoogleMapsLink(source) ? `${from} ${source}` : null;
+  return [why?.trim(), video].filter(Boolean).join("\n");
 }
 
 /** What to send when saving a place found on the map: the place, without what only the

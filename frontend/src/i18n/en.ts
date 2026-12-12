@@ -80,7 +80,11 @@ export const en: Strings = {
     park: "Park",
     other: "Other",
   },
-  note: { copy: "Copy note", copied: "Copied" },
+  note: {
+    copy: "Copy summary for Google Maps",
+    copied: "Copied, paste it in the note in Google Maps",
+    from: "From:",
+  },
   categoriesPlural: {
     restaurant: "Restaurants",
     cafe: "Cafés",

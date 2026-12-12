@@ -82,7 +82,7 @@ export const he = {
     park: "פארק",
     other: "אחר",
   } satisfies Record<Category, string>,
-  note: { copy: "העתקת הערה", copied: "הועתק" },
+  note: { copy: "העתקת סיכום לגוגל מפות", copied: "הועתק, להדבקה בהערה בגוגל מפות", from: "מתוך:" },
   categoriesPlural: {
     restaurant: "מסעדות",
     cafe: "בתי קפה",

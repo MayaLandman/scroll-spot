@@ -191,7 +191,7 @@ function OneByOne({ ids, into, onClose }: { ids: string[]; into?: string; onClos
         place: categoryLabel(t.categories, p.category),
         why: whyOf(p, lang),
         mapsUrl: googleMapsUrl(p),
-        note: placeNote(whyOf(p, lang), p.sources[0]),
+        note: placeNote(whyOf(p, lang), p.sources[0], t.note.from),
       }))}
       onAdded={(item) => update.mutateAsync({ id: item.key, in_google: true })}
     />

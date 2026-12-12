@@ -1,10 +1,11 @@
-import { Clapperboard, Search } from "lucide-react";
+import { Clapperboard } from "lucide-react";
 import { useState } from "react";
 
 import { usePlaces } from "../../../api/hooks";
 import { useRecommended } from "../../../api/places";
 import type { TripDetail } from "../../../api/trips";
 import { CategoryBadge } from "../../../components/CategoryIcon";
+import { SearchField } from "../../../components/SearchField";
 import { useI18n } from "../../../i18n/context";
 import { destinationName } from "../../../lib/trips";
 import { destinationPoint, KIND_CATEGORY, KINDS, type Exploration } from "./exploration";
@@ -30,29 +31,13 @@ export function Explore({
         <h2 className="text-[26px] font-semibold">{t.trips.explore}</h2>
         <span className="text-[14px] text-secondary">{t.trips.exploreHint}</span>
       </div>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (query.trim().length >= 2) onExplore({ query: query.trim() });
-        }}
-        className="flex h-12 items-center gap-2 rounded-full bg-soft ps-4 pe-1.5 focus-within:ring-2 focus-within:ring-accent/40"
-      >
-        <Search className="size-4 shrink-0 text-tertiary" aria-hidden />
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t.trips.findPlaceholder(here)}
-          aria-label={t.trips.findPlaceholder(here)}
-          className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-tertiary"
-        />
-        <button
-          type="submit"
-          disabled={query.trim().length < 2}
-          className="h-9 shrink-0 rounded-full bg-accent px-4 text-[14px] font-semibold text-accent-ink disabled:opacity-40"
-        >
-          {t.trips.findOnMap}
-        </button>
-      </form>
+      <SearchField
+        value={query}
+        onChange={setQuery}
+        onSubmit={(q) => onExplore({ query: q })}
+        placeholder={t.trips.findPlaceholder(here)}
+        submitLabel={t.trips.findOnMap}
+      />
       {recommended.length > 0 && (
         <button
           type="button"

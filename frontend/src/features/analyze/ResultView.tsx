@@ -86,7 +86,7 @@ export function ResultView({ job }: { job: Job }) {
     place: [categoryLabel(t.categories, p.category), cityName(p, lang)].filter(Boolean).join(", "),
     why: p.why,
     mapsUrl: p.maps_url,
-    note: placeNote(p.why, job.url),
+    note: placeNote(p.why, job.url, t.note.from),
   }));
 
   if (places.length === 0) {
@@ -191,7 +191,7 @@ export function ResultView({ job }: { job: Job }) {
                     >
                       {t.result.openInMaps}
                     </LinkButton>
-                    <CopyNote note={placeNote(place.why, job.url)} />
+                    <CopyNote note={placeNote(place.why, job.url, t.note.from)} />
                     <Button
                       variant="plain"
                       done={isSaved}

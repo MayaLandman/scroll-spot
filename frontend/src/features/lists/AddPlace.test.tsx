@@ -60,7 +60,7 @@ describe("adding a place by hand", () => {
       </I18nProvider>,
     );
     expect(screen.getByText(/For example: Roscioli Rome/)).toBeTruthy();
-    await user.type(screen.getByRole("textbox"), "Pantheon");
+    await user.type(screen.getByRole("searchbox"), "Pantheon");
     expect(lookups).not.toContain("Pantheon");
     await user.click(screen.getByRole("button", { name: "Find" }));
     expect(lookups.at(-1)).toBe("Pantheon");

@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { useI18n } from "../i18n/context";
 import { categoryColor, categoryLabel } from "../lib/categories";
 import { CategoryBadge, CategoryIcon } from "./CategoryIcon";
+import { videosOf } from "../lib/places";
 import { VideoSource } from "./VideoSource";
 import { WatchButton } from "./VideoPlayer";
 
@@ -88,7 +89,10 @@ export function PlaceRow({ data, actions }: { data: PlaceRowData; actions?: Reac
         )}
         {data.videos && (
           // The video the moment above plays is not offered twice.
-          <VideoSource urls={data.videos.filter((url) => url !== data.moment?.video)} />
+          <VideoSource
+            urls={videosOf(data.videos).filter((url) => url !== data.moment?.video)}
+            from
+          />
         )}
         {data.webSource && (
           <a

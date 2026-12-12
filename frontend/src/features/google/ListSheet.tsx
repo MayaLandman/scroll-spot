@@ -91,7 +91,7 @@ export function ListSheet({ item, onClose }: { item: LinkedList | null; onClose:
                   mark={<Check className="size-3" strokeWidth={3} aria-hidden />}
                   action={
                     notes.has(p.id) ? undefined : (
-                      <CopyNote note={placeNote(whyOf(p, lang), p.sources[0])} />
+                      <CopyNote note={placeNote(whyOf(p, lang), p.sources[0], t.note.from)} />
                     )
                   }
                 />
@@ -236,7 +236,7 @@ function PlaceLine({
         place={savedCard(place, lang)}
         onClose={() => setOpen(false)}
         // The card has its own Google Maps link, where the place is saved to a list.
-        action={<CopyNote note={placeNote(whyOf(place, lang), place.sources[0])} />}
+        action={<CopyNote note={placeNote(whyOf(place, lang), place.sources[0], t.note.from)} />}
       />
     );
   }

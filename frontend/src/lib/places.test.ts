@@ -83,10 +83,21 @@ describe("helpers", () => {
 describe("notes and categories", () => {
   it("writes a note to paste into Google Maps", async () => {
     const { placeNote } = await import("./places");
-    expect(placeNote("Carbonara to share.", "https://vt.tiktok.com/ZS1/")).toBe(
-      "Carbonara to share.\n🎬 https://vt.tiktok.com/ZS1/",
+    expect(placeNote("Carbonara to share.", "https://vt.tiktok.com/ZS1/", "From:")).toBe(
+      "Carbonara to share.\nFrom: https://vt.tiktok.com/ZS1/",
     );
-    expect(placeNote("", null)).toBe("");
+    expect(placeNote("", null, "From:")).toBe("");
+    // A place from a Google Maps list: the list is no source to name in its own note.
+    expect(placeNote("Best gelato.", "https://maps.app.goo.gl/List1", "From:")).toBe(
+      "Best gelato.",
+    );
+  });
+
+  it("tells videos from the Google Maps list a place came from", async () => {
+    const { videosOf } = await import("./places");
+    expect(
+      videosOf(["https://maps.app.goo.gl/List1", "https://www.tiktok.com/@a/video/1"]),
+    ).toEqual(["https://www.tiktok.com/@a/video/1"]);
   });
 
   it("splits places by category, biggest first", async () => {

@@ -2,6 +2,7 @@ import type { FoundPlace, ResolvedPlace, SavedPlace } from "../api/client";
 import type { DetailsKey } from "../api/places";
 import { addressOf, cityName, nameOf, whyOf } from "./localize";
 import { directionsUrl, googleMapsUrl } from "./mapsLinks";
+import { videosOf } from "./places";
 
 /** Everything a place's card shows, whichever way the place came: saved in the lists,
  * found in a video, or found on the map. */
@@ -49,7 +50,7 @@ export function savedCard(place: SavedPlace, lang: string): CardPlace {
     city: cityName(place, lang),
     why: whyOf(place, lang) || null,
     quote: place.quote,
-    video: place.sources[0] ? { url: place.sources[0], at: null } : null,
+    video: videosOf(place.sources)[0] ? { url: videosOf(place.sources)[0], at: null } : null,
     mapsUrl: googleMapsUrl(place),
     directions: directionsUrl({
       name: place.name,

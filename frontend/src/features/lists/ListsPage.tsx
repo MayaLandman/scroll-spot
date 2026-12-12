@@ -329,7 +329,7 @@ function CitySection({ group, open }: { group: CityGroup; open: boolean }) {
           place: categoryLabel(t.categories, p.category),
           why: whyOf(p, lang),
           mapsUrl: p.maps_url,
-          note: placeNote(whyOf(p, lang), p.sources[0]),
+          note: placeNote(whyOf(p, lang), p.sources[0], t.note.from),
         }))}
         onAdded={(item) => update.mutateAsync({ id: item.key, in_google: true })}
       />
@@ -361,7 +361,7 @@ function SavedRow({ place }: { place: SavedPlace }) {
           >
             {t.result.openInMaps}
           </LinkButton>
-          <CopyNote note={placeNote(whyOf(place, lang), place.sources[0])} />
+          <CopyNote note={placeNote(whyOf(place, lang), place.sources[0], t.note.from)} />
           <button
             type="button"
             aria-pressed={place.in_google}

@@ -1,10 +1,11 @@
-import { Check, Plus, Search } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { Check, Plus } from "lucide-react";
+import { useState } from "react";
 
 import type { FoundPlace } from "../../api/client";
 import { useSavePlaces } from "../../api/hooks";
 import { useFindPlaces } from "../../api/places";
 import { CategoryBadge } from "../../components/CategoryIcon";
+import { SearchField } from "../../components/SearchField";
 import { Sheet } from "../../components/Sheet";
 import { useI18n } from "../../i18n/context";
 import { newPlaceFrom } from "../../lib/places";
@@ -37,34 +38,16 @@ function Finder({ initial }: { initial: string }) {
   const found = useFindPlaces(query, null, lang);
   const results = found.data ?? [];
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    setQuery(text.trim());
-  };
-
   return (
     <div className="space-y-4">
-      <form
-        onSubmit={submit}
-        className="flex h-12 items-center gap-2 rounded-full bg-soft ps-4 pe-1.5 focus-within:ring-2 focus-within:ring-accent/40"
-      >
-        <Search className="size-4 shrink-0 text-tertiary" aria-hidden />
-        <input
-          autoFocus
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder={t.addPlace.placeholder}
-          aria-label={t.addPlace.placeholder}
-          className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-tertiary"
-        />
-        <button
-          type="submit"
-          disabled={text.trim().length < 2}
-          className="h-9 shrink-0 rounded-full bg-accent px-4 text-[14px] font-semibold text-accent-ink disabled:opacity-40"
-        >
-          {t.addPlace.find}
-        </button>
-      </form>
+      <SearchField
+        autoFocus
+        value={text}
+        onChange={setText}
+        onSubmit={setQuery}
+        placeholder={t.addPlace.placeholder}
+        submitLabel={t.addPlace.find}
+      />
       <p role="status" className="px-1 text-[14px] text-secondary">
         {query.length < 2
           ? t.addPlace.hint

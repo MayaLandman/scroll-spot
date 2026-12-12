@@ -5,6 +5,12 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- **A saved place shows its summary as it is copied.** Under the full explanation, "From:" and the video's link, with "Watch the video" beside it (by what it plays, as the proximity principle has it); the button "Copy summary for Google Maps" copies the explanation and "From: <link>" for the place's note there.
+- **The extra categories are in the alphabet's order** in the "more" menu.
+- **One search field** (with its button inside: the app's green once there is something to look for, a quiet grey before) for adding a place and for a trip's map.
+
+### Fixed
+- **A place from a Google Maps list no longer offers "Watch the video"** for the list's link, nor puts that link in its summary: the list is where it came from, not a video.
 - **Add a place by hand.** "Add a place" on My lists (and in its empty state) opens a search on the map: type a name, best with its city, and save it with a tap, with the map's city, address and kind. Typing a name in the top bar offers "Add "<name>" to My lists", which opens it already looked for. Looked up on Enter or "Find", not on every letter, to spare the map key's quota.
 - **How to link a list, said where it is linked.** The link form has "Where do I find the link?" (open, when you came to link one): open the list in Google Maps, Share (anyone with the link can view), paste it here. After linking, it says how many places came into My lists. The Google lists panel now says that linking brings a list's places, and later additions, into My lists.
 - **"Fewer suggestions"** folds the lists worth starting back to three.
