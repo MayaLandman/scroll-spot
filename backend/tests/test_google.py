@@ -279,7 +279,7 @@ def test_saving_places_as_google_maps_lists(setup) -> None:
     # The requests' places make one link, whatever country each is in.
     assert saved["links"] == [
         {
-            "url": "https://www.google.com/maps/@?api=1&map_action=shortlist"
+            "url": "https://maps.google.com/maps/@?api=1&map_action=shortlist"
             "&place_ids=G-Roscioli,G-Giolitti,G-Manta%20Ray",
             "place_ids": [ids["Roscioli"], ids["Giolitti"], ids["Manta Ray"]],
             "count": 3,
@@ -352,7 +352,7 @@ def test_saved_places_that_are_one_place_in_google_count_once(setup) -> None:
     saved = client.post("/api/google/save", json={"place_ids": ids}).json()
     assert saved["links"] == [
         {
-            "url": "https://www.google.com/maps/@?api=1&map_action=shortlist&place_ids=G-Twin",
+            "url": "https://maps.google.com/maps/@?api=1&map_action=shortlist&place_ids=G-Twin",
             "place_ids": ids,
             "count": 1,
         }

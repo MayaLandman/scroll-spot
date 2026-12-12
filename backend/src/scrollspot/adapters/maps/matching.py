@@ -73,12 +73,13 @@ the rest."""
 
 
 def shortlist_url(place_ids: list[str]) -> str:
-    """Opens Google's places as one list in Google Maps, to save with "Select all"."""
+    """Opens Google's places as one list in Google Maps, to save with "Select all". Built
+    as Google Maps' own Save button builds it: on maps.google.com, the ids joined by bare
+    commas."""
     if not 0 < len(place_ids) <= SHORTLIST:
         raise ValueError(f"1 to {SHORTLIST} places per link")
-    return "https://www.google.com/maps/@?api=1&map_action=shortlist&place_ids=" + quote(
-        ",".join(place_ids), safe=","
-    )
+    ids = ",".join(quote(p, safe="") for p in place_ids)
+    return f"https://maps.google.com/maps/@?api=1&map_action=shortlist&place_ids={ids}"
 
 
 def place_url(place_id: str, name: str) -> str:

@@ -5,6 +5,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- **List links are built as Google Maps' own Save button builds them**: on maps.google.com, the ids joined by bare commas.
 - **Google Maps lists hold the places asked for, in as few links as fit.** Google's name lookup is taken only when it is sure (HIGH): unsure, it gives what holds the name (Rome for "Alice Pizza, Rome"), which made four places one and a list of 20 open with 17. The others are searched for by name around their pins, and a guess kept from an earlier save is dropped. The requests' places make as few links as hold them, whatever country each is in (Google Maps shows 20 per link and says it can't load the rest); each part says how many places Google will show, and the sheet says to add the next parts to the same list.
 - **Saving to Google Maps on iPhone and iPad goes one place at a time.** The Google Maps app there takes Google's list link and answers "link not supported", so there the button walks through the places instead, each opening exactly by its Google id (found first, with a key), and into a linked list it names that list.
 - **Works with a free Maps Demo Key.** Its daily limit, once reached, rests Google until later as a refused key does (OpenStreetMap stands in), and saving a list falls back to the link that needs no key instead of failing. Upkeep asks Google for ratings and hours only for places on trips, where they are shown, so it doesn't spend the day's requests.

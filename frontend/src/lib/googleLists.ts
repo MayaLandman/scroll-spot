@@ -34,6 +34,13 @@ export function listsToCreate(
     .sort((a, b) => b.places.length - a.places.length);
 }
 
+/** Google's places as one list in Google Maps, as Google Maps' own Save button builds it:
+ * on maps.google.com, the ids joined by bare commas. */
+export function shortlistUrl(placeIds: string[]): string {
+  const ids = placeIds.map(encodeURIComponent).join(",");
+  return `https://maps.google.com/maps/@?api=1&map_action=shortlist&place_ids=${ids}`;
+}
+
 /** Saved places as Google Maps lists to save, made here without asking Google: its
  * shortlist link opens up to 20 places by their Google ids, ready to save as a list.
  * Saved places that are one place in Google go in its link together, counted once.
@@ -50,7 +57,7 @@ export function shortlistOf(places: SavedPlace[]): SaveToMaps {
   for (let i = 0; i < ids.length; i += SHORTLIST) {
     const part = ids.slice(i, i + SHORTLIST);
     links.push({
-      url: `https://www.google.com/maps/@?api=1&map_action=shortlist&place_ids=${encodeURIComponent(part.join(","))}`,
+      url: shortlistUrl(part),
       place_ids: part.flatMap((g) => byGoogle.get(g) ?? []),
       count: part.length,
     });

@@ -47,7 +47,7 @@ describe("Google lists to create", () => {
     const { links, unresolved } = shortlistOf(many);
     expect(links.map((l) => l.place_ids.length)).toEqual([20, 2]);
     expect(links[1].url).toBe(
-      "https://www.google.com/maps/@?api=1&map_action=shortlist&place_ids=G20%2CG21",
+      "https://maps.google.com/maps/@?api=1&map_action=shortlist&place_ids=G20,G21",
     );
     expect(unresolved).toEqual(["p22"]);
   });
@@ -58,7 +58,7 @@ describe("Google lists to create", () => {
     expect(links).toHaveLength(1);
     expect(links[0].place_ids).toEqual(["a", "b", "c"]);
     expect(links[0].count).toBe(2);
-    expect(links[0].url).toContain("place_ids=GTwin%2CG3");
+    expect(links[0].url).toContain("place_ids=GTwin,G3");
   });
 });
 
