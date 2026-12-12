@@ -10,6 +10,7 @@ from scrollspot.adapters.maps.shared_lists import ListUnavailable
 from scrollspot.api.deps import Google, Owner
 from scrollspot.domain.base import Schema
 from scrollspot.domain.google import GoogleState, SaveToMaps
+from scrollspot.domain.library import SavedPlace
 from scrollspot.services.google import GoogleNotConfigured
 
 router = APIRouter(prefix="/api/google", tags=["google"])
@@ -21,6 +22,14 @@ class SaveRequest(Schema):
 
 class LinkRequest(Schema):
     url: str = Field(min_length=8, max_length=2000)
+
+
+class NoteChoice(Schema):
+    """Where a list's note and the app's say different things: which to keep."""
+
+    place_id: str
+    list_id: str
+    take: bool = Field(description="Take the list's note as the place's; else keep both")
 
 
 @router.get("", summary="Linked Google Maps lists and whether saving to Google is set up")
@@ -65,3 +74,11 @@ def unlink(list_id: str, google: Google, owner: Owner) -> GoogleState:
     if not google.unlink(owner, list_id):
         raise HTTPException(404, "list not found")
     return google.state(owner)
+
+
+@router.post("/notes", summary="Take a list's note for a place, or keep both notes as they are")
+def settle_note(body: NoteChoice, google: Google, owner: Owner) -> SavedPlace:
+    try:
+        return google.settle_note(owner, body.place_id, body.list_id, take=body.take)
+    except KeyError as e:
+        raise HTTPException(404, "the place is not in that list") from e

@@ -122,6 +122,26 @@ export function useUpdatePlace() {
   });
 }
 
+/** The user's own note for a place, in place of the one it was saved with. The answer
+ * goes into the lists at once; the linked lists are fetched again too, as their notes may
+ * now say the same as the place's, or something else. */
+export function useWriteNote() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, why }: { id: string; why: string }) =>
+      unwrap(
+        await api.PATCH("/api/places/{place_id}", {
+          params: { path: { place_id: id } },
+          body: { why },
+        }),
+      ),
+    onSuccess: (place) => {
+      client.setQueryData<SavedPlace[]>(keys.places, (list) => withSaved(list, [place]));
+      return refreshPlaceViews(client);
+    },
+  });
+}
+
 export function useDeletePlace() {
   const client = useQueryClient();
   return useMutation({

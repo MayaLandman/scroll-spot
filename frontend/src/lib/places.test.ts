@@ -32,6 +32,7 @@ const place = (
   language: null,
   localized: {},
   facts: null,
+  list_notes: {},
 });
 
 describe("a city's name", () => {
@@ -81,15 +82,27 @@ describe("helpers", () => {
 });
 
 describe("notes and categories", () => {
-  it("writes a note to paste into Google Maps", async () => {
-    const { placeNote } = await import("./places");
-    expect(placeNote("Carbonara to share.", "https://vt.tiktok.com/ZS1/", "From:")).toBe(
-      "Carbonara to share.\nFrom: https://vt.tiktok.com/ZS1/",
+  it("writes a summary to paste into Google Maps: the note, then where it was saved from", async () => {
+    const { originsOf, summaryOf } = await import("./places");
+    const words = {
+      video: "Saved from a video",
+      list: (title: string) => `Saved from the list “${title}” in Google Maps`,
+      someList: "Saved from a list in Google Maps",
+      app: "Saved in ScrollSpot",
+    };
+    const titles: Record<string, string> = { "https://maps.app.goo.gl/List1": "Rome eats" };
+    const from = (sources: string[]) => originsOf(sources, (url) => titles[url] ?? null);
+    expect(summaryOf("Carbonara to share.", from(["https://vt.tiktok.com/ZS1/"]), words)).toBe(
+      "Carbonara to share.\n📍 Saved from a video: https://vt.tiktok.com/ZS1/",
     );
-    expect(placeNote("", null, "From:")).toBe("");
-    // A place from a Google Maps list: the list is no source to name in its own note.
-    expect(placeNote("Best gelato.", "https://maps.app.goo.gl/List1", "From:")).toBe(
-      "Best gelato.",
+    // Every place has one: with no note and no source, it was saved in the app.
+    expect(summaryOf("", from([]), words)).toBe("📍 Saved in ScrollSpot");
+    // A list by its title while it is linked; by its kind once it is not.
+    expect(summaryOf(" Best gelato. ", from(["https://maps.app.goo.gl/List1"]), words)).toBe(
+      "Best gelato.\n📍 Saved from the list “Rome eats” in Google Maps",
+    );
+    expect(summaryOf(null, from(["https://maps.app.goo.gl/Gone"]), words)).toBe(
+      "📍 Saved from a list in Google Maps",
     );
   });
 

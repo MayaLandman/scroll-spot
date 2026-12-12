@@ -17,7 +17,7 @@ from pydantic import Field
 
 from scrollspot.domain.base import Schema
 from scrollspot.domain.geo import metres
-from scrollspot.domain.library import SavedPlace
+from scrollspot.domain.library import SavedPlace, note_words
 
 # Two pins this close with similar names are the same place. Far enough to absorb an
 # entrance versus a building centroid, close enough not to merge neighbours.
@@ -128,6 +128,29 @@ class SaveToMaps(Schema):
     unresolved: list[str] = Field(description="Saved places Google could not find")
 
 
+NoteDrift = Literal["google", "app", "both", "apart"]
+"""How a list's note for a place and the app's note came to say different things: the
+list's was changed since they stood together, the app's was, both were, or they never
+stood together (the app's came from a video, the list's was written in Google Maps)."""
+
+
+def note_drift(place: SavedPlace, list_id: str, note: str | None) -> NoteDrift | None:
+    """Whether a Google list's note for a saved place says something else than the app's
+    note, and which side changed since they last stood together. A list with no note
+    for it says nothing else; nor do notes the user chose to keep apart, until one of
+    them changes again."""
+    if not note_words(note) or place.says(note):
+        return None
+    base = place.list_notes.get(list_id)
+    if base is None:
+        return "apart" if note_words(place.why) else "google"
+    google = note_words(note) != note_words(base.google)
+    app = note_words(place.why) != note_words(base.app)
+    if google and app:
+        return "both"
+    return "google" if google else "app" if app else None
+
+
 class ListEntry(Schema):
     """A place in a linked list, and the saved place it is, if any."""
 
@@ -135,6 +158,11 @@ class ListEntry(Schema):
     address: str | None = None
     note: str | None = None
     saved_id: str | None = None
+    note_drift: NoteDrift | None = Field(
+        default=None,
+        description="Set when the list's note for the saved place says something else "
+        "than the app's: which side changed since they last stood together",
+    )
 
 
 class LinkedList(Schema):

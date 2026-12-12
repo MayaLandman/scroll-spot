@@ -17,14 +17,16 @@ import { categoryLabel } from "../../lib/categories";
 import { nameOf, whyOf } from "../../lib/localize";
 import { googleMapsUrl } from "../../lib/mapsLinks";
 import { savedCard } from "../../lib/cards";
-import { flag, placeNote } from "../../lib/places";
+import { flag } from "../../lib/places";
+import { useSummary } from "../notes/summary";
 
 /** One linked list, to manage: its places by country and city (which are in My lists,
  * saving the rest), the saved places in the same cities that would fit it, each a tap
  * away from Google Maps' own Save (the only way into a Google list), opening it, and
  * unlinking it. */
 export function ListSheet({ item, onClose }: { item: LinkedList | null; onClose: () => void }) {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
+  const summary = useSummary();
   const places = usePlaces().data ?? [];
   const importList = useImportGoogleList();
   const unlink = useUnlinkGoogleList();
@@ -89,11 +91,7 @@ export function ListSheet({ item, onClose }: { item: LinkedList | null; onClose:
                   place={p}
                   note={notes.get(p.id)}
                   mark={<Check className="size-3" strokeWidth={3} aria-hidden />}
-                  action={
-                    notes.has(p.id) ? undefined : (
-                      <CopyNote note={placeNote(whyOf(p, lang), p.sources[0], t.note.from)} />
-                    )
-                  }
+                  action={notes.has(p.id) ? undefined : <CopyNote note={summary(p)} />}
                 />
               )}
             />
@@ -227,6 +225,7 @@ function PlaceLine({
   action?: ReactNode;
 }) {
   const { t, lang } = useI18n();
+  const summary = useSummary();
   const [open, setOpen] = useState(false);
   const why = note ?? whyOf(place, lang);
   if (open) {
@@ -236,7 +235,7 @@ function PlaceLine({
         place={savedCard(place, lang)}
         onClose={() => setOpen(false)}
         // The card has its own Google Maps link, where the place is saved to a list.
-        action={<CopyNote note={placeNote(whyOf(place, lang), place.sources[0], t.note.from)} />}
+        action={<CopyNote note={summary(place)} />}
       />
     );
   }

@@ -600,3 +600,84 @@ def test_only_place_ids_are_kept_as_googles_id() -> None:
     entry = _raw("Supplizio", "Via dei Banchi Vecchi 143", 41.8968, 12.4697, "/g/11b6r_7qkq")
     lst = parse_list_payload(_payload("Street food", [entry]), "L3", "u")
     assert lst.places[0].place_id is None
+
+
+def test_notes_follow_the_side_that_changed_and_ask_when_both_did(setup) -> None:
+    """A list's note and the app's: brought in where the app has none, remembered as
+    standing together when alike, and where they say different things, the side that
+    changed is named, until the user takes the list's note or keeps both."""
+    client, google, ids = setup
+    url = "https://maps.app.goo.gl/notes"
+    roscioli = GooglePlace(name="Roscioli", place_id="G-Roscioli")
+    giolitti = GooglePlace(name="Giolitti", lat=41.9009, lon=12.4766, note="Try the pistachio")
+    google.reader.lists[url] = GoogleList(
+        id="N1", title="Rome", url=url, source="link", places=[roscioli, giolitti]
+    )
+    client.patch(f"/api/places/{ids['Roscioli']}", json={"why": "Carbonara"})
+
+    def place(name: str) -> dict:
+        return next(p for p in client.get("/api/places").json() if p["id"] == ids[name])
+
+    def drift(name: str) -> str | None:
+        state = client.post("/api/google/sync?force=true").json()
+        entries = state["lists"][0]["entries"]
+        return next(e["note_drift"] for e in entries if e["saved_id"] == ids[name])
+
+    client.post("/api/google/lists", json={"url": url})
+    # The app had no note for Giolitti: the list's comes in, and they stand together.
+    assert place("Giolitti")["why"] == "Try the pistachio"
+    assert drift("Giolitti") is None
+    # Roscioli's list entry has no note: nothing to say there.
+    assert drift("Roscioli") is None
+
+    # Changed in Google Maps: the list's side is named.
+    giolitti.note = "Try the pistachio and the rice"
+    assert drift("Giolitti") == "google"
+    # The summary pasted back in Google Maps is the same note as the app's.
+    giolitti.note = "Try the pistachio\n📍 Saved from a video: https://www.tiktok.com/@a/video/1"
+    assert drift("Giolitti") is None
+    # Changed here: the app's side is named, the list keeps the one before.
+    client.patch(f"/api/places/{ids['Giolitti']}", json={"why": "Pistachio, not the rice"})
+    assert drift("Giolitti") == "app"
+    # Changed on both sides since they stood together: both are named.
+    giolitti.note = "Closed on Mondays"
+    assert drift("Giolitti") == "both"
+
+    # Kept as they are: nothing to say until one of them changes again.
+    keep = {"place_id": ids["Giolitti"], "list_id": "N1", "take": False}
+    assert client.post("/api/google/notes", json=keep).json()["why"] == "Pistachio, not the rice"
+    assert drift("Giolitti") is None
+    giolitti.note = "Closed on Mondays and Tuesdays"
+    assert drift("Giolitti") == "google"
+    # The list's note taken: it is the place's note, written in its own language.
+    take = {**keep, "take": True}
+    taken = client.post("/api/google/notes", json=take).json()
+    assert (taken["why"], taken["language"]) == ("Closed on Mondays and Tuesdays", None)
+    assert drift("Giolitti") is None
+
+    # A note the app's video gave and a list's own note never stood together.
+    google.reader.lists[url].places.append(
+        GooglePlace(name="Manta Ray", lat=32.07, lon=34.7635, note="Sunset table")
+    )
+    client.patch(f"/api/places/{ids['Manta Ray']}", json={"why": "Fish by the sea"})
+    assert drift("Manta Ray") == "apart"
+
+    assert client.post("/api/google/notes", json={**keep, "list_id": "nope"}).status_code == 404
+    assert (
+        client.post("/api/google/notes", json={**keep, "place_id": ids["Roscioli"]}).status_code
+        == 404
+    )
+
+
+def test_a_note_written_here_drops_its_old_translations(setup) -> None:
+    client, google, ids = setup
+    pid = ids["Roscioli"]
+    google.places.update(pid, "local", why="Carbonara", language="en")
+    from scrollspot.domain.library import Localized
+
+    google.places.update(pid, "local", localized={"he": Localized(why="קרבונרה", city="רומא")})
+    noted = client.patch(f"/api/places/{pid}", json={"why": "  פסטה מעולה  "}).json()
+    assert (noted["why"], noted["language"]) == ("פסטה מעולה", None)
+    assert noted["localized"]["he"] == {"name": None, "why": None, "city": "רומא", "address": None}
+    assert client.patch("/api/places/nope", json={"why": "x"}).status_code == 404
+    assert client.patch(f"/api/places/{pid}", json={"why": "x" * 2001}).status_code == 422

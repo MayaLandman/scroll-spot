@@ -38,9 +38,17 @@ from scrollspot.domain.google import (
     MapsListLink,
     SaveToMaps,
     found_in,
+    note_drift,
     same_place,
 )
-from scrollspot.domain.library import NewPlace, SavedPlace, has_hebrew, video_links
+from scrollspot.domain.library import (
+    ListNote,
+    NewPlace,
+    SavedPlace,
+    has_hebrew,
+    note_words,
+    video_links,
+)
 from scrollspot.domain.names import city_country
 from scrollspot.domain.ports import GoogleListRepository, PlaceFinder, PlaceRepository
 from scrollspot.services.library import Library
@@ -99,6 +107,24 @@ def _maps_url(place: GooglePlace) -> str:
         ", ".join(x for x in (place.name, place.address) if x)
     )
     return url + (f"&query_place_id={place.place_id}" if place.place_id else "")
+
+
+def _entry(list_id: str, g: GooglePlace, place: SavedPlace | None) -> ListEntry:
+    return ListEntry(
+        name=g.name,
+        address=g.address,
+        note=g.note,
+        saved_id=place.id if place else None,
+        note_drift=note_drift(place, list_id, g.note) if place else None,
+    )
+
+
+def _taken(place: SavedPlace, note: str) -> SavedPlace:
+    """A place with a list's note as its own: its words as the note, its video links
+    among the place's videos (as on import)."""
+    why, videos = video_links(note)
+    sources = [*place.sources, *(v for v in videos if v not in place.sources)]
+    return place.noted(why).model_copy(update={"sources": sources})
 
 
 def _nearest(saved: list[SavedPlace], g: GooglePlace, km: float = 25) -> SavedPlace | None:
@@ -236,6 +262,7 @@ class GoogleService:
         `ListUnavailable` if it can't be read."""
         lst = self.lists.save(self.reader.read(url), owner)
         added = self._import(owner, lst)
+        self._notes(owner)
         return self.state(owner, marked=self._mark(owner), added=added)
 
     def sync(self, owner: str, force: bool = False) -> GoogleState:
@@ -259,6 +286,7 @@ class GoogleService:
             fresh = self.lists.save(fresh.model_copy(update={"imported": lst.imported}), owner)
             added += self._import(owner, fresh)
         self._fill_gaps(owner)
+        self._notes(owner)
         return self.state(owner, marked=self._mark(owner), errors=errors, added=added)
 
     def unlink(self, owner: str, list_id: str) -> bool:
@@ -270,7 +298,59 @@ class GoogleService:
         lst = next((x for x in self.lists.all(owner) if x.id == list_id), None)
         if lst is None:
             raise KeyError(list_id)
-        return self._import(owner, lst, again=True)
+        added = self._import(owner, lst, again=True)
+        self._notes(owner)
+        return added
+
+    def settle_note(self, owner: str, place_id: str, list_id: str, take: bool) -> SavedPlace:
+        """The user's answer where a list's note and the app's say different things: take
+        the list's note as the place's, or keep both as they are. Either way they stand
+        together from now on, until one of them changes. `KeyError` if the place is not
+        in that list."""
+        place = self.places.get(place_id, owner)
+        lst = next((x for x in self.lists.all(owner) if x.id == list_id), None)
+        entry = (
+            next((g for g in lst.places if same_place(place, g)), None) if place and lst else None
+        )
+        if place is None or entry is None or not entry.note:
+            raise KeyError(place_id)
+        settled = _taken(place, entry.note) if take else place
+        notes = {**place.list_notes, list_id: ListNote(google=entry.note, app=settled.why)}
+        updated = self._write_notes(owner, place, settled, notes)
+        if updated is None:  # removed meanwhile
+            raise KeyError(place_id)
+        return updated
+
+    def _notes(self, owner: str) -> None:
+        """Bring the linked lists' notes in. A list's note for a place with none here
+        becomes its note, as on import; notes that say the same are remembered as standing
+        together, so a later change on one side is known as that side's."""
+        lists = self.lists.all(owner)
+        for place in self.places.all(owner):
+            current, notes = place, dict(place.list_notes)
+            for lst in lists:
+                entry = next((g for g in lst.places if same_place(place, g)), None)
+                if entry is None or not entry.note or not note_words(entry.note):
+                    continue
+                base = notes.get(lst.id)
+                if not note_words(current.why) and (base is None or not note_words(base.app)):
+                    current = _taken(current, entry.note)
+                if current.says(entry.note):
+                    notes[lst.id] = ListNote(google=entry.note, app=current.why)
+            if current is not place or notes != place.list_notes:
+                self._write_notes(owner, place, current, notes)
+
+    def _write_notes(
+        self, owner: str, place: SavedPlace, settled: SavedPlace, notes: dict[str, ListNote]
+    ) -> SavedPlace | None:
+        """Write a place's notes as settled: the fields taking a note changes, and where
+        it stands with each list."""
+        changed = {
+            field: getattr(settled, field)
+            for field in ("why", "language", "localized", "sources")
+            if getattr(settled, field) != getattr(place, field)
+        }
+        return self.places.update(place.id, owner, list_notes=notes, **changed)
 
     def _import(self, owner: str, lst: GoogleList, again: bool = False) -> int:
         """Save a list's new places to My lists, with the note the list keeps for each as
@@ -416,12 +496,7 @@ class GoogleService:
             matched=len(inside),
             missing=missing,
             entries=[
-                ListEntry(
-                    name=g.name,
-                    address=g.address,
-                    note=g.note,
-                    saved_id=next((p.id for p in saved if same_place(p, g)), None),
-                )
+                _entry(lst.id, g, next((p for p in saved if same_place(p, g)), None))
                 for g in lst.places
             ],
             suggested=[p.id for p in _fitting(lst, inside, saved)],

@@ -1,6 +1,10 @@
 import type { Category } from "../lib/categories";
 import type { CoverName } from "../features/trips/covers/art";
 
+/** "ב" before a name: joined to a Hebrew one (ברומא), with a hyphen before any other
+ * (ב-Rome), as Hebrew writes a prefix on a foreign word. */
+const inPlace = (name: string) => (/^[\u0590-\u05ff]/.test(name) ? `ב${name}` : `ב-${name}`);
+
 /** Every word the app shows, in Hebrew: the language the app starts in, and the shape
  * the English strings must match. */
 
@@ -82,7 +86,36 @@ export const he = {
     park: "פארק",
     other: "אחר",
   } satisfies Record<Category, string>,
-  note: { copy: "העתקת סיכום לגוגל מפות", copied: "הועתק, להדבקה בהערה בגוגל מפות", from: "מתוך:" },
+  note: {
+    copy: "העתקת סיכום לגוגל מפות",
+    copied: "הועתק, להדבקה בהערה בגוגל מפות",
+    from: "מתוך:",
+    add: "הוספת הערה",
+    edit: "עריכת ההערה",
+    title: (name: string) => `הערה על ${name}`,
+    label: "ההערה שלך",
+    placeholder: "מה כדאי לזכור על המקום? מה להזמין, מתי להגיע…",
+    save: "שמירת ההערה",
+    failed: "ההערה לא נשמרה. נסו שוב.",
+    drift: {
+      google: (list: string) => `ההערה עודכנה ברשימה „${list}” בגוגל מפות`,
+      app: (list: string) => `ההערה עודכנה כאן, וברשימה „${list}” נשארה הקודמת`,
+      both: (list: string) => `ההערה עודכנה גם כאן וגם ברשימה „${list}”`,
+      apart: (list: string) => `ברשימה „${list}” בגוגל מפות יש הערה אחרת`,
+    },
+    compare: "להשוואה",
+    inList: (list: string) => `ההערה ברשימה „${list}” בגוגל מפות:`,
+    take: "להשתמש בהערה מגוגל מפות",
+    keep: "להשאיר כל אחת כמו שהיא",
+    pasteHint:
+      "כדי לעדכן גם בגוגל מפות: מעתיקים את הסיכום, פותחים את המקום ברשימה ומדביקים בהערה שלו.",
+  },
+  origin: {
+    video: "נשמר מתוך סרטון",
+    list: (title: string) => `נשמר מתוך הרשימה „${title}” בגוגל מפות`,
+    someList: "נשמר מתוך רשימה בגוגל מפות",
+    app: "נשמר ב-ScrollSpot",
+  },
   categoriesPlural: {
     restaurant: "מסעדות",
     cafe: "בתי קפה",
@@ -135,6 +168,7 @@ export const he = {
     count: (n: number) => (n === 1 ? "מקום שמור אחד" : `${n} מקומות שמורים`),
     all: "הכול",
     inGoogle: (done: number, total: number) => `${done} מתוך ${total} בגוגל מפות`,
+    saveKind: (kind: string, city: string) => `${kind} ${inPlace(city)}: שמירה כרשימה בגוגל מפות`,
     addCity: "הוספה לגוגל מפות",
     pickToSave: "אפשר לבחור קטגוריה ולשמור את כל המקומות שלה, מכל הרשימות, כרשימה אחת בגוגל מפות.",
     kindMeta: (total: number, done: number) =>

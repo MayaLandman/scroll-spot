@@ -21,7 +21,7 @@ import { useI18n } from "../../i18n/context";
 import { clock } from "../../lib/links";
 import { resolvedCard, type MapPoint } from "../../lib/cards";
 import { cityName } from "../../lib/localize";
-import { placeNote, toNewPlace } from "../../lib/places";
+import { summaryOf, toNewPlace } from "../../lib/places";
 import { SaveToGoogleButton } from "../google/SaveToGoogle";
 import { GuidedAdd, type GuidedItem } from "../guided/GuidedAdd";
 import { categoryLabel } from "../../lib/categories";
@@ -86,7 +86,7 @@ export function ResultView({ job }: { job: Job }) {
     place: [categoryLabel(t.categories, p.category), cityName(p, lang)].filter(Boolean).join(", "),
     why: p.why,
     mapsUrl: p.maps_url,
-    note: placeNote(p.why, job.url, t.note.from),
+    note: summaryOf(p.why, [{ kind: "video", url: job.url }], t.origin),
   }));
 
   if (places.length === 0) {
@@ -191,7 +191,9 @@ export function ResultView({ job }: { job: Job }) {
                     >
                       {t.result.openInMaps}
                     </LinkButton>
-                    <CopyNote note={placeNote(place.why, job.url, t.note.from)} />
+                    <CopyNote
+                      note={summaryOf(place.why, [{ kind: "video", url: job.url }], t.origin)}
+                    />
                     <Button
                       variant="plain"
                       done={isSaved}

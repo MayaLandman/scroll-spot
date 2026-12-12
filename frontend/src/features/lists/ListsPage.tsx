@@ -34,7 +34,7 @@ import {
 } from "../../lib/grouping";
 import { nameOf, whyOf } from "../../lib/localize";
 import { googleMapsUrl } from "../../lib/mapsLinks";
-import { flag, placeNote } from "../../lib/places";
+import { flag } from "../../lib/places";
 import { categoryNamed, placeMatches } from "../../lib/search";
 import { useGoogleEnabled } from "../../api/google";
 import { SignInPanel } from "../account/AccountSheet";
@@ -42,6 +42,8 @@ import { GoogleLists } from "../google/GoogleLists";
 import { CategoryChips } from "./CategoryChips";
 import { MyMapButton } from "../google/MyMapButton";
 import { SaveToGoogleButton } from "../google/SaveToGoogle";
+import { PlaceSummary } from "../notes/PlaceSummary";
+import { useSummary } from "../notes/summary";
 import { useMyMapWords } from "../google/useMyMapWords";
 import { GuidedAdd } from "../guided/GuidedAdd";
 import { AddPlaceSheet } from "./AddPlace";
@@ -231,6 +233,25 @@ function KindSummary({ kind, places }: { kind: string; places: SavedPlace[] }) {
   );
 }
 
+/** One kind of place in a city, as a Google Maps list of its own. Its button is outlined
+ * while something is left to save (the city's button above is the one that stands out),
+ * and only a quiet link once all of it is in Google Maps. A city of one kind has the
+ * city's button alone. */
+function KindSave({ places, name }: { places: SavedPlace[]; name: string }) {
+  const { t } = useI18n();
+  const done = places.filter((p) => p.in_google).length;
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
+      <SaveToGoogleButton
+        ids={places.map((p) => p.id)}
+        variant={done < places.length ? "secondary" : "quiet"}
+        name={name}
+      />
+      <span className="text-[13px] text-secondary">{t.lists.inGoogle(done, places.length)}</span>
+    </div>
+  );
+}
+
 /** The save button stands out while something is left to save; once all of it is in
  * Google Maps, it steps back, so it isn't pressed for nothing. */
 const saveVariant = (done: number, total: number) => (done < total ? "primary" : "secondary");
@@ -292,6 +313,7 @@ function CitySection({
   const [guided, setGuided] = useState(false);
   const google = useGoogleEnabled();
   const words = useMyMapWords();
+  const summary = useSummary();
   const done = group.places.filter((p) => p.in_google).length;
   const pending = group.places.filter((p) => !p.in_google);
   const categories = groupByCategory(group.places);
@@ -361,6 +383,12 @@ function CitySection({
             </h4>
           }
         >
+          {categories.length > 1 && (
+            <KindSave
+              places={places}
+              name={t.lists.saveKind(categoryLabel(t.categoriesPlural, category), group.city)}
+            />
+          )}
           <ul className="space-y-3 pb-3">
             {places.map((place) => (
               <SavedRow key={place.id} place={place} lit={place.id === lit} />
@@ -378,7 +406,7 @@ function CitySection({
           place: categoryLabel(t.categories, p.category),
           why: whyOf(p, lang),
           mapsUrl: p.maps_url,
-          note: placeNote(whyOf(p, lang), p.sources[0], t.note.from),
+          note: summary(p),
         }))}
         onAdded={(item) => update.mutateAsync({ id: item.key, in_google: true })}
       />
@@ -388,6 +416,7 @@ function CitySection({
 
 function SavedRow({ place, lit }: { place: SavedPlace; lit: boolean }) {
   const { t, lang } = useI18n();
+  const summary = useSummary();
   const update = useUpdatePlace();
   const remove = useDeletePlace();
   // Removing a place can't be undone (its why, its videos): the first tap asks, the
@@ -405,12 +434,10 @@ function SavedRow({ place, lit }: { place: SavedPlace; lit: boolean }) {
         id: place.id,
         name: nameOf(place, lang),
         category: place.category,
-        why: whyOf(place, lang),
         done: place.in_google,
         hideCategory: true,
-        videos: place.sources,
-        quote: place.quote,
       }}
+      summary={<PlaceSummary place={place} />}
       actions={
         <>
           <LinkButton
@@ -419,7 +446,7 @@ function SavedRow({ place, lit }: { place: SavedPlace; lit: boolean }) {
           >
             {t.result.openInMaps}
           </LinkButton>
-          <CopyNote note={placeNote(whyOf(place, lang), place.sources[0], t.note.from)} />
+          <CopyNote note={summary(place)} />
           <button
             type="button"
             aria-pressed={place.in_google}

@@ -889,7 +889,7 @@
         "tags": [
           "places"
         ],
-        "summary": "Mark as added to Google Maps, or change the category",
+        "summary": "Mark as added to Google Maps, change the category, or the note",
         "operationId": "patch_place_api_places__place_id__patch",
         "parameters": [
           {
@@ -1619,6 +1619,47 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/GoogleState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/google/notes": {
+      "post": {
+        "tags": [
+          "google"
+        ],
+        "summary": "Take a list's note for a place, or keep both notes as they are",
+        "operationId": "settle_note_api_google_notes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedPlace"
                 }
               }
             }
@@ -3105,6 +3146,24 @@
               }
             ],
             "title": "Saved Id"
+          },
+          "note_drift": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "google",
+                  "app",
+                  "both",
+                  "apart"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note Drift",
+            "description": "Set when the list's note for the saved place says something else than the app's: which side changed since they last stood together"
           }
         },
         "type": "object",
@@ -3112,10 +3171,30 @@
           "name",
           "address",
           "note",
-          "saved_id"
+          "saved_id",
+          "note_drift"
         ],
         "title": "ListEntry",
         "description": "A place in a linked list, and the saved place it is, if any."
+      },
+      "ListNote": {
+        "properties": {
+          "google": {
+            "type": "string",
+            "title": "Google"
+          },
+          "app": {
+            "type": "string",
+            "title": "App"
+          }
+        },
+        "type": "object",
+        "required": [
+          "google",
+          "app"
+        ],
+        "title": "ListNote",
+        "description": "A Google Maps list's note for a place and the app's note, as they last stood\ntogether: alike, or kept apart by the user. Whichever changed since is the newer."
       },
       "Localized-Input": {
         "properties": {
@@ -3599,6 +3678,31 @@
         ],
         "title": "NewTrip"
       },
+      "NoteChoice": {
+        "properties": {
+          "place_id": {
+            "type": "string",
+            "title": "Place Id"
+          },
+          "list_id": {
+            "type": "string",
+            "title": "List Id"
+          },
+          "take": {
+            "type": "boolean",
+            "title": "Take",
+            "description": "Take the list's note as the place's; else keep both"
+          }
+        },
+        "type": "object",
+        "required": [
+          "place_id",
+          "list_id",
+          "take"
+        ],
+        "title": "NoteChoice",
+        "description": "Where a list's note and the app's say different things: which to keep."
+      },
       "OpeningHours": {
         "properties": {
           "periods": {
@@ -4025,6 +4129,19 @@
               }
             ],
             "title": "Category"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why",
+            "description": "The user's own note for the place"
           }
         },
         "type": "object",
@@ -4776,6 +4893,14 @@
                 "type": "null"
               }
             ]
+          },
+          "list_notes": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ListNote"
+            },
+            "type": "object",
+            "title": "List Notes",
+            "description": "By linked list id: its note and the app's, as they last stood together"
           }
         },
         "type": "object",
@@ -4799,7 +4924,8 @@
           "sources",
           "in_google",
           "saved_at",
-          "facts"
+          "facts",
+          "list_notes"
         ],
         "title": "SavedPlace"
       },

@@ -35,10 +35,13 @@ export interface PlaceRowData {
 export function PlaceRow({
   data,
   actions,
+  summary,
   lit = false,
 }: {
   data: PlaceRowData;
   actions?: ReactNode;
+  /** In place of the why, quote and videos: a saved place's own summary. */
+  summary?: ReactNode;
   /** Just added or found: lit for a moment, so the eye finds it. */
   lit?: boolean;
 }) {
@@ -86,25 +89,35 @@ export function PlaceRow({
             {category}
           </p>
         )}
-        {data.why && <p className="mt-1 text-[15px] leading-relaxed text-secondary">{data.why}</p>}
-        {(data.quote || data.moment) && (
-          <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2 text-[14px] text-secondary">
-            {data.quote && (
-              <q dir="auto" className="italic">
-                {data.quote}
-              </q>
+        {summary ?? (
+          <>
+            {data.why && (
+              <p className="mt-1 text-[15px] leading-relaxed text-secondary">{data.why}</p>
             )}
-            {data.moment && (
-              <WatchButton url={data.moment.video} at={data.moment.at} label={data.moment.label} />
+            {(data.quote || data.moment) && (
+              <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2 text-[14px] text-secondary">
+                {data.quote && (
+                  <q dir="auto" className="italic">
+                    {data.quote}
+                  </q>
+                )}
+                {data.moment && (
+                  <WatchButton
+                    url={data.moment.video}
+                    at={data.moment.at}
+                    label={data.moment.label}
+                  />
+                )}
+              </p>
             )}
-          </p>
-        )}
-        {data.videos && (
-          // The video the moment above plays is not offered twice.
-          <VideoSource
-            urls={videosOf(data.videos).filter((url) => url !== data.moment?.video)}
-            from
-          />
+            {data.videos && (
+              // The video the moment above plays is not offered twice.
+              <VideoSource
+                urls={videosOf(data.videos).filter((url) => url !== data.moment?.video)}
+                from
+              />
+            )}
+          </>
         )}
         {data.webSource && (
           <a

@@ -11,9 +11,9 @@ import { categoryLabel } from "../../lib/categories";
 import { shortlistOf } from "../../lib/googleLists";
 import { nameOf, whyOf } from "../../lib/localize";
 import { googleMapsUrl } from "../../lib/mapsLinks";
-import { placeNote } from "../../lib/places";
 import { GuidedAdd } from "../guided/GuidedAdd";
 import { LinkListForm } from "./LinkListForm";
+import { useSummary } from "../notes/summary";
 
 /** Saves places in Google Maps as one list (one per 20 places: Google's limit). Takes the
  * saved places' ids, or a way to get them (saving a video's places first). When some are
@@ -29,12 +29,15 @@ export function SaveToGoogleButton({
   disabled,
   into,
   complete,
+  name,
 }: {
   ids?: string[];
   prepare?: () => Promise<string[]>;
   label?: string;
   size?: "md" | "lg";
-  variant?: "primary" | "secondary" | "plain";
+  variant?: "primary" | "secondary" | "plain" | "quiet";
+  /** What it saves, for a screen reader, where several such buttons share one label. */
+  name?: string;
   disabled?: boolean;
   /** A Google Maps list the user already has (and linked here): the places go into it,
    * not into a new list, whatever other list they are in. */
@@ -104,6 +107,7 @@ export function SaveToGoogleButton({
         disabled={disabled || busy || (ids !== undefined && ids.length === 0)}
         icon={<MapPinned className={size === "lg" ? "size-5" : "size-4"} aria-hidden />}
         onClick={run}
+        aria-label={busy ? undefined : name}
       >
         {busy ? t.google.saving : (label ?? t.google.save)}
       </Button>
@@ -177,6 +181,7 @@ function OnlyNew({
  * are now, so an id Google has just given opens the place exactly. */
 function OneByOne({ ids, into, onClose }: { ids: string[]; into?: string; onClose: () => void }) {
   const { t, lang } = useI18n();
+  const summary = useSummary();
   const update = useUpdatePlace();
   const byId = new Map((usePlaces().data ?? []).map((p) => [p.id, p]));
   const places = ids.flatMap((id) => byId.get(id) ?? []);
@@ -191,7 +196,7 @@ function OneByOne({ ids, into, onClose }: { ids: string[]; into?: string; onClos
         place: categoryLabel(t.categories, p.category),
         why: whyOf(p, lang),
         mapsUrl: googleMapsUrl(p),
-        note: placeNote(whyOf(p, lang), p.sources[0], t.note.from),
+        note: summary(p),
       }))}
       onAdded={(item) => update.mutateAsync({ id: item.key, in_google: true })}
     />

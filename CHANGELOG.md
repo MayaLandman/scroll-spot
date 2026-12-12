@@ -5,6 +5,10 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- **Every saved place has a summary, and says where it was saved from**: "Saved from a video" (its link, and watching it), "Saved from the list “…” in Google Maps" (opening the list), or "Saved in ScrollSpot" for a place found on the map or added by hand. The summary copied for Google Maps ends with the same lines, so every place has one to copy, also one with no note.
+- **Notes are written in the app**: a pencil by a place's note, or "Add a note" where it has none, as Google Maps has its own.
+- **A note that says something else in a linked list is marked under the place's note**, naming the side that changed since they last said the same ("changed in the list “Street food” in Google Maps", "changed here; the list still has the one before", both, or never alike). "Compare" shows both: take the list's note, copy the summary to paste in Google Maps when the app's is the newer, or keep each as it is (nothing is said again until one of them changes). A list's note for a place with none here becomes its note on the next sync, and a pasted summary is the same note.
+- **Each kind of place in a city can be saved as a Google Maps list of its own** (a city of one kind has the city's button alone).
 - **A place added by hand is shown where it went.** Closing the sheet clears a filter or search that hides it, opens its city, scrolls to it and lights it for a moment. Found places load 20 at a time as the list is scrolled to its end (up to 60, Google's limit), and the field says what it takes: a place's name, a city, or a kind of place in a city ("Pantheon in Rome", "cafés in Rome").
 - **Removing a place asks first**: the trash asks "Remove?" and only a second tap removes it.
 - **A saved place shows its summary as it is copied.** Under the full explanation, "From:" and the video's link, with "Watch the video" beside it (by what it plays, as the proximity principle has it); the button "Copy summary for Google Maps" copies the explanation and "From: <link>" for the place's note there.

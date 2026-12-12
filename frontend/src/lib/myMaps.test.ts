@@ -26,6 +26,7 @@ const place = (id: string, category: string, extra: Partial<SavedPlace> = {}): S
   language: null,
   localized: {},
   facts: null,
+  list_notes: {},
   ...extra,
 });
 

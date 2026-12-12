@@ -36,16 +36,54 @@ export function videosOf(sources: string[] | null | undefined): string[] {
   return (sources ?? []).filter((url) => !isGoogleMapsLink(url));
 }
 
-/** The place's summary, to paste into its note in Google Maps: why it was recommended, in
- * full, then "From:" and the video, on a line of its own (so the link reads left to right
- * inside Hebrew text). A Google Maps list is no source to name there. */
-export function placeNote(
+/** Where a place came from: a video that recommended it, a Google Maps list it was
+ * imported from (it keeps the list's link as its source), or, with neither, the app
+ * itself (found on the map, or added by hand). */
+export type Origin =
+  | { kind: "video"; url: string }
+  | { kind: "list"; url: string; title: string | null }
+  | { kind: "app" };
+
+/** A place's origins, from its sources; a list's title by its link, while it is linked. */
+export function originsOf(
+  sources: string[] | null | undefined,
+  titleOf: (url: string) => string | null = () => null,
+): Origin[] {
+  const origins = (sources ?? []).map((url): Origin =>
+    isGoogleMapsLink(url) ? { kind: "list", url, title: titleOf(url) } : { kind: "video", url },
+  );
+  return origins.length ? origins : [{ kind: "app" }];
+}
+
+/** Starts each line the summary adds to the place's note, so the server still knows a
+ * pasted summary as the same note (the server's SUMMARY_MARK). */
+export const SUMMARY_MARK = "📍";
+
+/** How the summary names each origin, in the app's language. */
+export interface OriginWords {
+  video: string;
+  list: (title: string) => string;
+  someList: string;
+  app: string;
+}
+
+/** One origin in words; a video's link follows its words. */
+export function originLine(origin: Origin, words: OriginWords): string {
+  if (origin.kind === "video") return `${words.video}: ${origin.url}`;
+  if (origin.kind === "list") return origin.title ? words.list(origin.title) : words.someList;
+  return words.app;
+}
+
+/** The place's summary, to paste into its note in Google Maps: its note in full, then
+ * where it was saved from, each on a line of its own (a link then reads left to right
+ * inside Hebrew text). Every place has one: one with no note still has where it came from. */
+export function summaryOf(
   why: string | null | undefined,
-  source: string | null | undefined,
-  from: string,
-) {
-  const video = source && !isGoogleMapsLink(source) ? `${from} ${source}` : null;
-  return [why?.trim(), video].filter(Boolean).join("\n");
+  origins: Origin[],
+  words: OriginWords,
+): string {
+  const lines = origins.map((origin) => `${SUMMARY_MARK} ${originLine(origin, words)}`);
+  return [why?.trim(), ...lines].filter(Boolean).join("\n");
 }
 
 /** What to send when saving a place found on the map: the place, without what only the

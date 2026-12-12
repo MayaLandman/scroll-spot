@@ -63,3 +63,10 @@ export function countryName(code: string | null | undefined, lang: string): stri
     return code;
   }
 }
+
+/** A name set apart from the words around it, so its own direction can't reorder them: a
+ * list called "Rome 🍝" inside a Hebrew sentence keeps its quotes and emoji in place. For
+ * text on screen; copied text is left without the invisible marks. */
+export function isolated(name: string): string {
+  return `\u2068${name}\u2069`;
+}

@@ -37,6 +37,7 @@ const place = (id: string, city = "Rome", lat = 41.9, lon = 12.48): SavedPlace =
   language: null,
   localized: {},
   facts: null,
+  list_notes: {},
 });
 
 const trip: TripDetail = {

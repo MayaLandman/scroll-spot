@@ -113,9 +113,15 @@ def save_places(body: SavePlaces, library: LibraryDep, owner: Owner) -> list[Sav
     return library.save(body.places, owner)
 
 
-@router.patch("/{place_id}", summary="Mark as added to Google Maps, or change the category")
-def patch_place(place_id: str, body: PlacePatch, places: Places, owner: Owner) -> SavedPlace:
-    updated = places.update(place_id, owner, **body.model_dump(exclude_none=True))
+@router.patch(
+    "/{place_id}", summary="Mark as added to Google Maps, change the category, or the note"
+)
+def patch_place(
+    place_id: str, body: PlacePatch, places: Places, library: LibraryDep, owner: Owner
+) -> SavedPlace:
+    if body.why is not None and library.write_note(place_id, owner, body.why) is None:
+        raise HTTPException(404, "place not found")
+    updated = places.update(place_id, owner, **body.model_dump(exclude_none=True, exclude={"why"}))
     if not updated:
         raise HTTPException(404, "place not found")
     return updated

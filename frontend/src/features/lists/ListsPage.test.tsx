@@ -29,6 +29,7 @@ const place = (id: string, category: string, city: string, country_code: string)
     language: null,
     localized: {},
     facts: null,
+    list_notes: {},
   }) as SavedPlace;
 const places = [
   place("Roscioli", "restaurant", "Rome", "IT"),
@@ -43,13 +44,18 @@ vi.mock("../../api/hooks", () => ({
   useMe: () => ({ data: { guest: false } }),
   useDeletePlace: () => ({ mutate: remove, isPending: false }),
   useUpdatePlace: () => ({ mutateAsync: vi.fn() }),
+  useWriteNote: () => ({ mutate: vi.fn() }),
 }));
-vi.mock("../../api/google", () => ({ useGoogleEnabled: () => true }));
+vi.mock("../../api/google", () => ({
+  useGoogleEnabled: () => true,
+  useLinkedNotes: () => ({ titleOf: () => null, driftsOf: () => [] }),
+  useSettleNote: () => ({ mutate: vi.fn() }),
+}));
 vi.mock("../google/GoogleLists", () => ({ GoogleLists: () => null }));
 vi.mock("../google/MyMapButton", () => ({ MyMapButton: () => null }));
 vi.mock("../google/SaveToGoogle", () => ({
-  SaveToGoogleButton: ({ label, ids }: { label?: string; ids: string[] }) => (
-    <button type="button" data-ids={ids.join(",")}>
+  SaveToGoogleButton: ({ label, ids, name }: { label?: string; ids: string[]; name?: string }) => (
+    <button type="button" data-ids={ids.join(",")} aria-label={name}>
       {label ?? "save"}
     </button>
   ),
@@ -69,12 +75,29 @@ describe("saving a kind of place as a Google Maps list", () => {
     );
     expect(screen.getByText(/Pick a kind to save all its places/)).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: /Restaurants/ }));
+    await user.click(screen.getByRole("button", { name: /Restaurants/, pressed: false }));
     // Over the places: the kind, how many from all the lists, and saving them all.
     expect(screen.getByRole("heading", { level: 2, name: "Restaurants" })).toBeTruthy();
     expect(screen.getByText(/3 places from all your lists · 0 of 3 in Google Maps/)).toBeTruthy();
     const saves = screen.getAllByRole("button", { name: "save" });
     expect(saves[0].getAttribute("data-ids")).toBe("Roscioli,Da Enzo,Manta Ray");
+  });
+});
+
+describe("saving each kind of place in a city", () => {
+  it("is offered for each kind where a city has several, and not where it has one", () => {
+    render(
+      <MemoryRouter>
+        <I18nProvider lang="en">
+          <ListsPage />
+        </I18nProvider>
+      </MemoryRouter>,
+    );
+    const kind = (name: string) => screen.getByRole("button", { name }).getAttribute("data-ids");
+    expect(kind("Restaurants in Rome: save as a Google Maps list")).toBe("Roscioli,Da Enzo");
+    expect(kind("Cafés in Rome: save as a Google Maps list")).toBe("Sant'Eustachio");
+    // Tel Aviv has restaurants alone: the city's own button saves them.
+    expect(screen.queryByRole("button", { name: /in Tel Aviv: save/ })).toBeNull();
   });
 });
 

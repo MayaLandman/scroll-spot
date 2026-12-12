@@ -24,6 +24,7 @@ const place = (name: string, city: string, cityHe: string, code: string): SavedP
   language: null,
   localized: {},
   facts: null,
+  list_notes: {},
 });
 
 const saved = [

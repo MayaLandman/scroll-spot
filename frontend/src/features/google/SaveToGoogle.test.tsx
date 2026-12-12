@@ -26,6 +26,7 @@ const place = (id: string, google: string | null): SavedPlace => ({
   language: null,
   localized: {},
   facts: null,
+  list_notes: {},
 });
 
 const places = [
@@ -41,6 +42,7 @@ const google = vi.hoisted(() => ({ enabled: false, save: vi.fn() }));
 vi.mock("../../api/google", () => ({
   useGoogleEnabled: () => google.enabled,
   useSaveToMaps: () => ({ mutateAsync: google.save }),
+  useLinkedNotes: () => ({ titleOf: () => null, driftsOf: () => [] }),
 }));
 afterEach(() => {
   google.enabled = false;

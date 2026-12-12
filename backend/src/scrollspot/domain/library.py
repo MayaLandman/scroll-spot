@@ -46,6 +46,32 @@ def video_links(text: str | None) -> tuple[str, list[str]]:
     return words, links
 
 
+ANY_LINK = re.compile(r"https?://\S+", re.IGNORECASE)
+
+SUMMARY_MARK = "📍"
+"""Starts each line the app adds to a place's summary to say where it was saved from
+("📍 Saved from a video: …"), so a summary pasted into a Google Maps note is still the
+same note as the app's."""
+
+
+def _labels_a_link(line: str) -> bool:
+    """A line that is a link and at most a short label for it ("From: https://…")."""
+    rest = ANY_LINK.sub("", line).strip()
+    return rest != line.strip() and (not rest or (rest.endswith(":") and len(rest.split()) <= 3))
+
+
+def note_words(text: str | None) -> str:
+    """A note's words, as two notes are compared: without its links and the lines the
+    app's summary adds, in one case and spacing (a pasted summary is the same note)."""
+    lines = [
+        ANY_LINK.sub("", line)
+        for line in (text or "").splitlines()
+        if not line.lstrip().startswith(SUMMARY_MARK) and not _labels_a_link(line)
+    ]
+    words = unicodedata.normalize("NFKC", " ".join(lines)).casefold()
+    return " ".join(words.split())
+
+
 def place_id(name: str, city: str | None, branch: str | None = None) -> str:
     """Stable id from name + city, so saving the same place twice updates one entry. A
     second branch of a chain in the same city (another "Zara") adds where it is."""
@@ -129,6 +155,14 @@ class Localized(Schema):
     why: str | None = None
     city: str | None = None
     address: str | None = None
+
+
+class ListNote(Schema):
+    """A Google Maps list's note for a place and the app's note, as they last stood
+    together: alike, or kept apart by the user. Whichever changed since is the newer."""
+
+    google: str
+    app: str
 
 
 class PlaceFields(Schema):
@@ -260,6 +294,10 @@ class SavedPlace(PlaceFields):
     in_google: bool = False
     saved_at: float = Field(default_factory=time.time)
     facts: Facts | None = None
+    list_notes: dict[str, ListNote] = Field(
+        default_factory=dict,
+        description="By linked list id: its note and the app's, as they last stood together",
+    )
 
     @classmethod
     def from_new(cls, new: NewPlace, id: str | None = None) -> SavedPlace:
@@ -268,6 +306,20 @@ class SavedPlace(PlaceFields):
             sources=[new.source] if new.source else [],
             **new.model_dump(exclude={"source"}),
         )
+
+    def says(self, note: str | None) -> bool:
+        """Whether a note says what the app's note does, in any language it is kept in."""
+        words = note_words(note)
+        whys = [self.why, *(loc.why for loc in self.localized.values())]
+        return any(words == note_words(why) for why in whys if why)
+
+    def noted(self, why: str) -> SavedPlace:
+        """The place with a new note: written in the language its letters say, and its
+        translations of the old one gone (they are made again for the new one)."""
+        localized = {
+            lang: loc.model_copy(update={"why": None}) for lang, loc in self.localized.items()
+        }
+        return self.model_copy(update={"why": why, "language": None, "localized": localized})
 
     def same_spot(self, new: NewPlace) -> bool:
         """Whether a place saved again by name is this one, not another branch: unless
