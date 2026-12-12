@@ -213,7 +213,7 @@ def test_hebrew_names_are_searched_in_english_when_the_map_finds_nothing(make_ap
     class Tools:
         def resolve(self, queries, region=None):
             assert queries[0].text == "Vatican City, Vatican"
-            return Resolution(place_ids=["ChIJvatican"], save_url=None)
+            return Resolution(place_ids=["ChIJvatican"])
 
     app = make_app()
     discovery: Discovery = app.state.container.discovery

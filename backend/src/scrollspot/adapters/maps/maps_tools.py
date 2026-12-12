@@ -1,5 +1,6 @@
-"""Google's Maps Tools Resolution API: up to 20 place names in, Google place ids and one
-"save these places as a list in Google Maps" link out. Free."""
+"""Google's Maps Tools Resolution API: up to 20 place names in, Google place ids out, each
+with how sure Google is. Free. (Its own "save to Maps" link isn't used: the Google Maps app
+for iPhone doesn't open it; matching.shortlist_url builds one that it does.)"""
 
 from __future__ import annotations
 
@@ -18,8 +19,6 @@ class NameQuery:
 class Resolution:
     place_ids: list[str | None]
     """Google's place id for each query, by index; None where Google was not sure of it."""
-    save_url: str | None
-    """Opens the found places as a list to save in Google Maps."""
     unsure: list[str | None] = field(default_factory=list)
     """The id Google gave without being sure, by index: not the place itself but what
     holds its name (the city for a name without an address, a street, a building)."""
@@ -54,6 +53,5 @@ class MapsTools:
         missing = len(queries) - len(ids)
         return Resolution(
             place_ids=ids + [None] * missing,
-            save_url=data.get("saveToMapsUrl"),
             unsure=unsure + [None] * missing,
         )

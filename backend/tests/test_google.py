@@ -70,7 +70,6 @@ def test_maps_tools_resolves_names_and_returns_the_save_link() -> None:
     got = tools.resolve([NameQuery(n) for n in names], region="IT")
     assert got == Resolution(
         place_ids=["ChIJros", None, None],
-        save_url="https://maps.app.goo.gl/save123",
         unsure=[None, None, "ChIJrome"],
     )
     assert seen == {
@@ -194,7 +193,7 @@ class FakeTools:
         ]
         # Google's guess for a chain: the city around it, not the place.
         unsure = ["G-Rome" if n.startswith("Chain") else None for n in names]
-        return Resolution(place_ids=known, save_url=None, unsure=unsure)
+        return Resolution(place_ids=known, unsure=unsure)
 
 
 class FakeFinder:
