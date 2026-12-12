@@ -42,13 +42,19 @@ export function SaveToGoogleButton({
   const saved = usePlaces().data ?? [];
   const save = useSaveToMaps();
   const [busy, setBusy] = useState(false);
-  const [ready, setReady] = useState<SaveToMaps | null>(null);
+  const [ready, setReady] = useState<{ result: SaveToMaps; local: boolean } | null>(null);
   const [failed, setFailed] = useState(false);
   const [guided, setGuided] = useState<SavedPlace[]>([]);
-  // Without a key on the server, the places Google already knows by id are still a link
-  // away (its shortlist link needs no key); the rest are added one by one.
+  // Without a key on the server, or when Google refuses it (its daily limit used up, say),
+  // the places Google already knows by id are still a link away (its shortlist link needs
+  // no key); the rest are added one by one.
   const byId = new Map(saved.map((p) => [p.id, p]));
   const placesOf = (placeIds: string[]) => placeIds.flatMap((id) => byId.get(id) ?? []);
+  const keyless = (placeIds: string[]) => {
+    const local = shortlistOf(placesOf(placeIds));
+    if (local.links.length) setReady({ result: local, local: true });
+    else setGuided(placesOf(placeIds));
+  };
   if (!enabled && !ids) return null;
 
   const run = async () => {
@@ -57,11 +63,11 @@ export function SaveToGoogleButton({
     try {
       const placeIds = ids ?? (await prepare?.()) ?? [];
       if (!placeIds.length) return;
-      if (enabled) setReady(await save.mutateAsync(placeIds));
-      else {
-        const local = shortlistOf(placesOf(placeIds));
-        if (local.links.length) setReady(local);
-        else setGuided(placesOf(placeIds));
+      if (!enabled) return keyless(placeIds);
+      try {
+        setReady({ result: await save.mutateAsync(placeIds), local: false });
+      } catch {
+        keyless(placeIds);
       }
     } catch {
       setFailed(true);
@@ -83,8 +89,8 @@ export function SaveToGoogleButton({
       </Button>
       {failed && <p className="text-[14px] text-pin">{t.errors.generic}</p>}
       <ListReady
-        result={ready}
-        local={!enabled}
+        result={ready?.result ?? null}
+        local={ready?.local ?? false}
         into={into}
         onClose={() => setReady(null)}
         onRest={(rest) => {

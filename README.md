@@ -240,7 +240,7 @@ All settings are environment variables, which can also go in `backend/.env`:
 | `SCROLLSPOT_BACKEND` | `auto` | `api`, `claude-code`, `ollama` or `auto` |
 | `SCROLLSPOT_OLLAMA_MODEL` | `gemma3:4b` | Any Ollama vision model |
 | `SCROLLSPOT_OLLAMA_URL` | `http://localhost:11434` | Ollama server |
-| `GOOGLE_MAPS_API_KEY` | none | Recommended. With the **Maps Tools API** enabled (free), places are saved to Google Maps as a list in one tap and every place gets Google's id. With **Places API (New)** enabled too, Google also finds small venues, ranks trip ideas by popularity, and fills each place's card (photo, rating, opening hours, phone, booking); paid beyond the free monthly use. Without it: OpenStreetMap, and places are added to Google Maps one by one. Check it with `uv run scrollspot google-check` |
+| `GOOGLE_MAPS_API_KEY` | none | Recommended. With the **Maps Tools API** enabled (free), places are saved to Google Maps as a list in one tap and every place gets Google's id. With **Places API (New)** enabled too, Google also finds small venues, ranks trip ideas by popularity, and fills each place's card (photo, rating, opening hours, phone, booking); paid beyond the free monthly use. To try both free, with no billing account: a [Maps Demo Key](https://developers.google.com/maps/demo-key) (100 requests a day per API). Without it: OpenStreetMap, and places are added to Google Maps one by one. Check it with `uv run scrollspot google-check` |
 | `SCROLLSPOT_MODEL` | `claude-sonnet-5-5` | LLM used for extraction |
 | `SCROLLSPOT_OUTPUT_LANGUAGE` | `en` | Language of the "why" text |
 | `SCROLLSPOT_WHISPER_MODEL` | `small` | `tiny` … `large-v3`: trades speed for accuracy |

@@ -402,7 +402,8 @@ def test_sponsored_posts_are_recognised() -> None:
     assert not post("Best pasta in Rome, no ads here", ["rome", "pasta"]).sponsored
 
 
-def test_osm_stands_in_when_google_refuses_the_key() -> None:
+@pytest.mark.parametrize("status", [403, 429])  # the key refused, its daily limit used up
+def test_osm_stands_in_when_google_refuses(status: int) -> None:
     from scrollspot.adapters.maps.geocoder import FallbackGeocoder
     from scrollspot.domain.models import GeoMatch, Place
 
@@ -414,7 +415,7 @@ def test_osm_stands_in_when_google_refuses_the_key() -> None:
             Refusing.calls += 1
             request = httpx.Request("POST", "https://places.googleapis.com")
             raise httpx.HTTPStatusError(
-                "no", request=request, response=httpx.Response(403, request=request)
+                "no", request=request, response=httpx.Response(status, request=request)
             )
 
         def locate_address(self, address):

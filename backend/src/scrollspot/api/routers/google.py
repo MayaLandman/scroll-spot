@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import httpx
 from fastapi import APIRouter, HTTPException
 from pydantic import Field
 
@@ -33,6 +34,8 @@ def save_to_maps(body: SaveRequest, google: Google, owner: Owner) -> SaveToMaps:
         return google.save_to_maps(owner, body.place_ids)
     except GoogleNotConfigured as e:
         raise HTTPException(503, "Saving to Google Maps needs GOOGLE_MAPS_API_KEY") from e
+    except httpx.HTTPStatusError as e:  # the key refused, or its daily limit used up
+        raise HTTPException(503, f"Google refused ({e.response.status_code})") from e
 
 
 @router.post("/lists", summary="Link a Google Maps list by its share link")

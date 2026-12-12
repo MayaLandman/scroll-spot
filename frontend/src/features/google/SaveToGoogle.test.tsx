@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { SavedPlace } from "../../api/client";
 import { I18nProvider } from "../../i18n/I18n";
@@ -30,11 +30,15 @@ const place = (id: string, google: string | null): SavedPlace => ({
 
 const places = [place("Known", "G1"), place("Unknown", null), place("Alone", null)];
 
-// No Google key on the server.
+// No Google key on the server, unless a test sets one.
+const google = vi.hoisted(() => ({ enabled: false, save: vi.fn() }));
 vi.mock("../../api/google", () => ({
-  useGoogleEnabled: () => false,
-  useSaveToMaps: () => ({ mutateAsync: vi.fn() }),
+  useGoogleEnabled: () => google.enabled,
+  useSaveToMaps: () => ({ mutateAsync: google.save }),
 }));
+afterEach(() => {
+  google.enabled = false;
+});
 vi.mock("../../api/hooks", () => ({
   usePlaces: () => ({ data: places }),
   useUpdatePlace: () => ({ mutateAsync: vi.fn() }),
@@ -72,5 +76,23 @@ describe("saving to Google Maps without a key", () => {
     const hrefs = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
     expect(hrefs).toContain("https://maps.google.com/?q=Alone");
     expect(hrefs.some((h) => h?.includes("shortlist"))).toBe(false);
+  });
+});
+
+describe("saving to Google Maps when Google refuses the key", () => {
+  it("falls back to what works without it", async () => {
+    // Its daily limit used up, say: the server answers 503.
+    google.enabled = true;
+    google.save.mockRejectedValueOnce(new Error("503"));
+    const user = userEvent.setup();
+    render(
+      <I18nProvider lang="en">
+        <SaveToGoogleButton ids={["Known"]} />
+      </I18nProvider>,
+    );
+    await user.click(screen.getByRole("button", { name: "Save as a Google Maps list" }));
+    const link = screen.getByRole("link", { name: /Open in Google Maps/ });
+    expect(link.getAttribute("href")).toContain("map_action=shortlist&place_ids=G1");
+    expect(screen.queryByText(/Something went wrong/)).toBeNull();
   });
 });

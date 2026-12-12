@@ -432,7 +432,14 @@ def test_saved_places_keep_googles_rating_and_hours_for_their_plans(make_app) ->
     container = app.state.container
     container.discovery.geocoder = Maps()
 
-    # Upkeep asks Google only about places it knows by id; this one isn't yet.
+    # Upkeep asks Google only about places on a trip (their plans show the facts)...
+    container.places.update(saved["id"], google_place_id="G1")
+    container.upkeep.run()
+    assert client.get("/api/places").json()[0]["facts"] is None
+    trip = client.post("/api/trips", json={"destination": {"label": "Rome"}}).json()
+    client.post(f"/api/trips/{trip['id']}/stops", json={"place_ids": [saved["id"]]})
+    # ...and only those it knows by id; this one isn't yet.
+    container.places.update(saved["id"], google_place_id=None)
     container.upkeep.run()
     assert client.get("/api/places").json()[0]["facts"] is None
 

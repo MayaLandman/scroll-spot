@@ -76,11 +76,14 @@ class Upkeep:
                 self.trips.trips.save(covered, owner)
 
     def _facts(self, owner: str) -> None:
-        """Google's rating and hours for saved places without them, with only
-        OpenStreetMap's (Google may answer now), or kept for long."""
-        if self.discovery is None:
+        """Google's rating and hours, which a trip's plan shows, for the places on trips
+        without them, with only OpenStreetMap's (Google may answer now), or kept for long.
+        Only those: every request counts against the key's quota."""
+        if self.discovery is None or self.trips is None:
             return
+        on_trips = {s.place_id for t in self.trips.trips.all(owner) for s in t.stops}
         for place in self.places.all(owner):
             facts = place.facts
-            if facts is None or facts.source != "google" or facts.stale():
+            due = facts is None or facts.source != "google" or facts.stale()
+            if due and place.id in on_trips:
                 self.discovery.refresh_facts(place, owner)

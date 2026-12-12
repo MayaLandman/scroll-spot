@@ -24,8 +24,9 @@ T = TypeVar("T")
 
 class FallbackGeocoder:
     """The first geocoder while it answers, the second otherwise. A refused key (401/403)
-    rests the first for a while, so a run doesn't ask Google again for every place, and an
-    API enabled meanwhile is used without restarting the server."""
+    or a used-up daily limit (429, as a Maps Demo Key's) rests the first for a while, so a
+    run doesn't ask Google again for every place, and an API enabled or a limit renewed
+    meanwhile is used without restarting the server."""
 
     REST_SECONDS = 600
 
@@ -49,9 +50,13 @@ class FallbackGeocoder:
                 # Google says why in the body ("Places API (New) has not been used in
                 # project ... or it is disabled"): log it, it is the fix.
                 reason = e.response.text[:300]
-                if e.response.status_code in (401, 403):
+                if e.response.status_code in (401, 403, 429):
                     self.resting_until = time.monotonic() + self.REST_SECONDS
-                    log.warning("google places refused the key; using OpenStreetMap: %s", reason)
+                    log.warning(
+                        "google places refused (%s); using OpenStreetMap: %s",
+                        e.response.status_code,
+                        reason,
+                    )
                 else:
                     log.warning("google places failed (%s): %s", e.response.status_code, reason)
             except httpx.TransportError:
