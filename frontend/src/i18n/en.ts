@@ -175,6 +175,8 @@ export const en: Strings = {
     saving: "Making the list…",
     readyTitle: "Your list is ready in Google Maps",
     readyBody: "Open it and tap Save. It will wait for you in Google Maps, under your saved lists.",
+    readyInto: (title) =>
+      `In Google Maps, tap "Select all", then "Save", and choose the list "${title}" (not a new one). They'll then show here in the list.`,
     noneFound: "Google Maps couldn't find these places",
     open: "Open in Google Maps",
     part: (i, n, count) => `part ${i} of ${n}, ${count} places`,
@@ -226,7 +228,9 @@ export const en: Strings = {
       n === 1 ? "Save the place to My lists" : `Save the ${n} places to My lists`,
     fitsTitle: "Would fit this list",
     fitsBody: (title) =>
-      `Places you saved in the same cities, of the same kind, that aren't in the list. Only Google Maps adds to a list: each link opens the place there; tap Save and choose "${title}".`,
+      `Places you saved in the same cities, of the same kind, that aren't in the list. Only Google Maps adds to a list: the button opens them all there together, or each link opens one. Tap Save and choose "${title}".`,
+    addAllTo: (n) =>
+      n === 1 ? "Add to the Google Maps list" : `Add all ${n} to the Google Maps list`,
     addToGoogleList: "Save in Google Maps",
     notInLists: "Not in My lists yet",
     openList: "Open the list",

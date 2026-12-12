@@ -25,6 +25,7 @@ export function SaveToGoogleButton({
   size,
   variant,
   disabled,
+  into,
 }: {
   ids?: string[];
   prepare?: () => Promise<string[]>;
@@ -32,6 +33,9 @@ export function SaveToGoogleButton({
   size?: "md" | "lg";
   variant?: "primary" | "secondary" | "plain";
   disabled?: boolean;
+  /** A Google Maps list the user already has (and linked here): the places go into it,
+   * not into a new list. */
+  into?: string;
 }) {
   const { t } = useI18n();
   const enabled = useGoogleEnabled();
@@ -81,6 +85,7 @@ export function SaveToGoogleButton({
       <ListReady
         result={ready}
         local={!enabled}
+        into={into}
         onClose={() => setReady(null)}
         onRest={(rest) => {
           setReady(null);
@@ -118,10 +123,12 @@ function OneByOne({ places, onClose }: { places: SavedPlace[]; onClose: () => vo
 function ListReady({
   result,
   local,
+  into,
   onClose,
   onRest,
 }: {
   result: SaveToMaps | null;
+  into?: string;
   /** Made here without a key: the places left out were not looked for, only unknown. */
   local: boolean;
   onClose: () => void;
@@ -140,7 +147,11 @@ function ListReady({
       closeLabel={t.guided.close}
     >
       <div className="space-y-5">
-        {links.length > 0 && <p className="text-[15px] text-secondary">{t.google.readyBody}</p>}
+        {links.length > 0 && (
+          <p className="text-[15px] text-secondary">
+            {into ? t.google.readyInto(into) : t.google.readyBody}
+          </p>
+        )}
         <div className="grid gap-2">
           {links.map((link, i) => (
             <LinkButton
@@ -169,7 +180,7 @@ function ListReady({
             )}
           </div>
         )}
-        {links.length > 0 && (
+        {links.length > 0 && !into && (
           <div className="space-y-2 border-t border-hairline pt-4">
             <p className="text-[14px] text-secondary">{t.google.linkHint}</p>
             <LinkListForm />

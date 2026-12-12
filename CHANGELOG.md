@@ -5,6 +5,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- **Add new places to a Google list you already have, at once.** A linked list's "Would fit this list" opens all its fitting places in Google Maps through one save link, and says to pick that list (not a new one) after "Select all" and "Save"; the live sync then shows them in the list.
 - **Choose a trip's drawing by hand.** "Change drawing" on a trip's cover opens every drawing (named in both languages) and "Automatic"; a drawing chosen by hand stays through new dates and upkeep, and Automatic gives the choice back (`PATCH /api/trips/{id}` with `cover`).
 - A place in a linked list's sheet (in the list, or fitting it) opens in place as its card: what it is, hours, rating, its videos, Google Maps, and its note to copy into the Google list.
 - "Lists worth starting" offers a Google Maps list for every kind of saved place without one, from a single place (hotels too), not only kinds with three.
