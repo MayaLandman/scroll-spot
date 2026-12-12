@@ -5,6 +5,8 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- **How the user's Google Maps lists are organised is theirs to choose, any time: by kind of place ("Restaurants"), by city ("Rome"), or both ("Restaurants in Rome")**, kept with the account (a guest's choice comes along on signing in, unless the account has its own). The lists suggested to start follow it, and so do the places offered for each list: by kind, its kind from every city; by city, what is near its places (of its kind, if it is a list of one); by both, its kind near its places.
+- **A linked list's sheet shows first the places whose note there and here say different things**, each with both notes and what to do; the rest of the list follows.
 - **Every saved place has a summary, and says where it was saved from**: "Saved from a video" (its link, and watching it), "Saved from the list “…” in Google Maps" (opening the list), or "Saved in ScrollSpot" for a place found on the map or added by hand. The summary copied for Google Maps ends with the same lines, so every place has one to copy, also one with no note.
 - **A pin's card on a city's map shows the place's note with "Copy summary for Google Maps"** beside it.
 - **Notes are written in the app**: a pencil by a place's note, or "Add a note" where it has none, as Google Maps has its own.

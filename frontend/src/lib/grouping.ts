@@ -10,14 +10,20 @@ export interface CityGroup {
   places: SavedPlace[];
 }
 
+/** Which city a place is in, one key for every name it goes by: the English name, so
+ * "Roma" from a map and "Rome" from a video, or a city saved in Hebrew and in English, are
+ * one city. Null for a place with no city. */
+export function cityKey(place: SavedPlace): string | null {
+  const city = cityName(place, "en");
+  return city ? `${place.country_code ?? ""}|${city.toLowerCase()}` : null;
+}
+
 /** Saved places grouped by city, biggest city first, places newest first. */
 export function groupByCity(places: SavedPlace[], unknown: string, lang = "he"): CityGroup[] {
   const groups = new Map<string, CityGroup>();
   for (const place of places) {
-    // Grouped by the English name, so "Roma" from a map and "Rome" from a video, or a
-    // city saved in Hebrew and in English, land in one list.
     const city = cityName(place, lang) || unknown;
-    const key = `${place.country_code ?? ""}|${(cityName(place, "en") || city).toLowerCase()}`;
+    const key = cityKey(place) ?? `${place.country_code ?? ""}|${city.toLowerCase()}`;
     const group = groups.get(key) ?? {
       key,
       city,

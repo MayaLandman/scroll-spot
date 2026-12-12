@@ -1717,6 +1717,66 @@
           }
         }
       }
+    },
+    "/api/preferences": {
+      "get": {
+        "tags": [
+          "preferences"
+        ],
+        "summary": "The user's preferences (the defaults until they set any)",
+        "operationId": "get_preferences_api_preferences_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preferences-Output"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "preferences"
+        ],
+        "summary": "Set the user's preferences",
+        "operationId": "set_preferences_api_preferences_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Preferences-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preferences-Output"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4278,6 +4338,43 @@
         ],
         "title": "Post",
         "description": "Everything scraped from the post itself, before any media analysis."
+      },
+      "Preferences-Input": {
+        "properties": {
+          "lists_by": {
+            "type": "string",
+            "enum": [
+              "kind",
+              "place",
+              "both"
+            ],
+            "title": "Lists By",
+            "description": "How the user's Google Maps lists are organised; the lists suggested to start, and the places suggested for each list, follow it",
+            "default": "kind"
+          }
+        },
+        "type": "object",
+        "title": "Preferences"
+      },
+      "Preferences-Output": {
+        "properties": {
+          "lists_by": {
+            "type": "string",
+            "enum": [
+              "kind",
+              "place",
+              "both"
+            ],
+            "title": "Lists By",
+            "description": "How the user's Google Maps lists are organised; the lists suggested to start, and the places suggested for each list, follow it",
+            "default": "kind"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lists_by"
+        ],
+        "title": "Preferences"
       },
       "PriceRange": {
         "properties": {

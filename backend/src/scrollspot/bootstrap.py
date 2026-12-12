@@ -18,6 +18,7 @@ from scrollspot.adapters.db import (
     SqlGoogleListRepository,
     SqlJobRepository,
     SqlPlaceRepository,
+    SqlPreferenceRepository,
     SqlResultCache,
     SqlTripRepository,
     SqlUserRepository,
@@ -63,6 +64,7 @@ class Container:
     trips: SqlTripRepository
     trip_service: TripService
     google_lists: SqlGoogleListRepository
+    preferences: SqlPreferenceRepository
     google: GoogleService
     geocoder: Geocoder
     discovery: Discovery
@@ -111,6 +113,7 @@ def build_container(
     users = SqlUserRepository(engine)
     trips = SqlTripRepository(engine)
     google_lists = SqlGoogleListRepository(engine)
+    preferences = SqlPreferenceRepository(engine)
     key = settings.google_maps_api_key
     tools = MapsTools(key) if key else None
     finder = GooglePlacesGeocoder(key, settings.output_language) if key else None
@@ -140,6 +143,7 @@ def build_container(
         trips=trips,
         trip_service=trip_service,
         google_lists=google_lists,
+        preferences=preferences,
         google=GoogleService(
             places,
             google_lists,
@@ -148,6 +152,7 @@ def build_container(
             library,
             classifier=translator,
             finder=finder,
+            preferences=preferences,
         ),
         library=library,
         geocoder=geocoder,
@@ -164,7 +169,9 @@ def build_container(
 
         verifier = GoogleIdentityVerifier(settings.google_client_id)
     if verifier is not None:
-        container.accounts = AccountService(users, jobs, places, trips, google_lists, verifier)
+        container.accounts = AccountService(
+            users, jobs, places, trips, google_lists, preferences, verifier
+        )
     if queue:
         container.queue = (
             RedisQueue(settings.redis_url)

@@ -4,10 +4,12 @@ import { useState } from "react";
 
 import { useGoogle, useLiveGoogleSync, type LinkedList } from "../../api/google";
 import { usePlaces } from "../../api/hooks";
+import { usePreferences, useSetPreferences, type ListsBy } from "../../api/preferences";
 import { Button } from "../../components/Button";
 import { useI18n } from "../../i18n/context";
 import { categoryEmoji, categoryLabel } from "../../lib/categories";
-import { listsToCreate } from "../../lib/googleLists";
+import { listsToCreate, type ListToCreate } from "../../lib/googleLists";
+import { flag } from "../../lib/places";
 import { timeAgo } from "../../lib/time";
 import { LinkListForm } from "./LinkListForm";
 import { ListSheet } from "./ListSheet";
@@ -54,6 +56,7 @@ export function GoogleLists() {
         )}
       </div>
       <p className="px-1 text-[15px] text-secondary">{t.google.panelBody}</p>
+      <ListsByPicker />
       <p className="flex gap-2 rounded-2xl bg-soft px-4 py-3 text-[14px] text-secondary">
         <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
         {t.google.panelRich}
@@ -89,14 +92,56 @@ export function GoogleLists() {
   );
 }
 
-/** Kinds of saved places with no Google Maps list yet ("8 bakeries"), each a tap from
- * becoming one: Google Maps opens them as a list to save, and its link comes back here.
- * The biggest few first; the rest on asking. */
-function ListsToCreate({ lists, onLink }: { lists: LinkedList[]; onLink: () => void }) {
+const LISTS_BY: ListsBy[] = ["kind", "place", "both"];
+
+/** How the user's Google Maps lists are organised: by kind of place, by city, or both.
+ * The lists suggested to start, and the places suggested for each list, follow it. Three
+ * choices of one, each applied at once and changeable any time: a segmented control, its
+ * choices real radio buttons (arrow keys move between them). */
+function ListsByPicker() {
   const { t } = useI18n();
+  const current = usePreferences().data?.lists_by ?? "kind";
+  const set = useSetPreferences();
+  return (
+    <fieldset className="space-y-2 px-1">
+      <legend className="mb-2 text-[15px] font-semibold">{t.google.listsBy.title}</legend>
+      <div className="grid grid-cols-3 gap-1 rounded-full bg-soft p-1">
+        {LISTS_BY.map((by) => (
+          <label key={by} className="cursor-pointer">
+            <input
+              type="radio"
+              name="lists-by"
+              value={by}
+              checked={current === by}
+              onChange={() => set.mutate({ lists_by: by })}
+              className="peer sr-only"
+            />
+            <span className="block rounded-full px-2 py-2 text-center text-[14px] font-semibold text-secondary transition-colors peer-checked:bg-surface peer-checked:text-ink peer-checked:shadow-[var(--shadow-card)] peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
+              {t.google.listsBy[by]}
+            </span>
+          </label>
+        ))}
+      </div>
+      <p className="text-[13px] text-secondary">{t.google.listsBy.hint[current]}</p>
+    </fieldset>
+  );
+}
+
+/** Lists worth starting in Google Maps, as the user organises lists ("8 bakeries",
+ * "Rome", "Restaurants in Rome"), each a tap from becoming one: Google Maps opens them as
+ * a list to save, and its link comes back here. The biggest few first; the rest on asking. */
+function ListsToCreate({ lists, onLink }: { lists: LinkedList[]; onLink: () => void }) {
+  const { t, lang } = useI18n();
   const places = usePlaces().data ?? [];
+  const by = usePreferences().data?.lists_by ?? "kind";
   const [all, setAll] = useState(false);
-  const groups = listsToCreate(places, lists);
+  const groups = listsToCreate(places, lists, by, lang);
+  // Named as it would be in Google Maps: its kind, its city, or its kind in its city.
+  const listName = ({ kind, city }: ListToCreate) => {
+    const kindName = kind ? categoryLabel(t.categoriesPlural, kind) : null;
+    if (kindName && city) return t.google.kindIn(kindName, city.city);
+    return kindName ?? city?.city ?? "";
+  };
   if (groups.length === 0) return null;
   const shown = all ? groups : groups.slice(0, SUGGESTIONS_SHOWN);
   const hidden = groups.length - SUGGESTIONS_SHOWN;
@@ -104,18 +149,18 @@ function ListsToCreate({ lists, onLink }: { lists: LinkedList[]; onLink: () => v
     <div className="space-y-2 pt-2">
       <h3 className="px-1 text-[17px] font-semibold">{t.google.toCreateTitle}</h3>
       <ul className="space-y-2">
-        {shown.map(({ category, places: group }) => (
-          <li key={category} className="space-y-2 rounded-3xl bg-soft p-4">
+        {shown.map((group) => (
+          <li key={group.key} className="space-y-2 rounded-3xl bg-soft p-4">
             <p className="flex items-center gap-2 text-[15px] font-semibold">
               <span aria-hidden className="text-[20px]">
-                {categoryEmoji(category)}
+                {group.kind ? categoryEmoji(group.kind) : flag(group.city?.countryCode)}
               </span>
-              {t.google.toCreate(categoryLabel(t.categoriesPlural, category), group.length)}
+              {t.google.toCreate(listName(group), group.places.length)}
             </p>
             <SaveToGoogleButton
               variant="secondary"
               label={t.google.createList}
-              ids={group.map((p) => p.id)}
+              ids={group.places.map((p) => p.id)}
             />
           </li>
         ))}

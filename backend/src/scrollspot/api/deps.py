@@ -6,7 +6,12 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 
-from scrollspot.adapters.db import SqlJobRepository, SqlPlaceRepository, SqlResultCache
+from scrollspot.adapters.db import (
+    SqlJobRepository,
+    SqlPlaceRepository,
+    SqlPreferenceRepository,
+    SqlResultCache,
+)
 from scrollspot.bootstrap import Container
 from scrollspot.domain.users import LOCAL_OWNER, new_guest_id
 from scrollspot.services.discovery import Discovery
@@ -78,6 +83,10 @@ def _library(c: ContainerDep) -> Library:
     return c.library
 
 
+def _preferences(c: ContainerDep) -> SqlPreferenceRepository:
+    return c.preferences
+
+
 def _translations(c: ContainerDep) -> Translations:
     return c.translations
 
@@ -92,3 +101,4 @@ DiscoveryDep = Annotated[Discovery, Depends(_discovery)]
 RoutesDep = Annotated[Routes, Depends(_routes)]
 LibraryDep = Annotated[Library, Depends(_library)]
 TranslationsDep = Annotated[Translations, Depends(_translations)]
+PreferencesDep = Annotated[SqlPreferenceRepository, Depends(_preferences)]

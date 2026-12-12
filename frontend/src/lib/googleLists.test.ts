@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import type { LinkedList } from "../api/google";
 import type { SavedPlace } from "../api/client";
+import type { ListsBy } from "../api/preferences";
+import { savedPlace } from "../test/savedPlace";
 import type { Category } from "./categories";
-import { kindOfList, listsToCreate, shortlistOf } from "./googleLists";
+import { cityOfList, kindOfList, listsToCreate, shortlistOf } from "./googleLists";
 
 const place = (id: string, category: Category) => ({ id, category }) as SavedPlace;
 const linked = (title: string, saved: string[] = []) =>
@@ -27,16 +29,60 @@ describe("Google lists to create", () => {
   });
 
   it("offers a list for every kind with no list yet, one place is enough", () => {
-    expect(listsToCreate(places, []).map((g) => g.category)).toEqual([
-      "restaurant",
-      "bakery",
-      "cafe",
-    ]);
-    const offered = listsToCreate(places, [linked("Restaurants")]);
-    expect(offered.map((g) => [g.category, g.places.length])).toEqual([
+    const of = (lists: LinkedList[]) =>
+      listsToCreate(places, lists, "kind", "en").map((g) => [g.kind, g.places.length]);
+    expect(of([])).toEqual([
+      ["restaurant", 4],
       ["bakery", 3],
       ["cafe", 2],
     ]);
+    expect(of([linked("Restaurants")])).toEqual([
+      ["bakery", 3],
+      ["cafe", 2],
+    ]);
+  });
+
+  describe("by city, or by kind in each city", () => {
+    const inCities = [
+      savedPlace({ id: "r1", category: "restaurant" }),
+      savedPlace({ id: "r2", category: "restaurant" }),
+      savedPlace({ id: "b1", category: "bakery" }),
+      savedPlace({ id: "b2", category: "bakery" }),
+      savedPlace({ id: "r3", category: "restaurant", city: "Milan" }),
+      savedPlace({ id: "c1", category: "cafe", city: "Milan" }),
+      savedPlace({ id: "x", category: "cafe", city: null }),
+    ];
+    const offered = (by: ListsBy, lists: LinkedList[] = []) =>
+      listsToCreate(inCities, lists, by, "en").map((g) =>
+        [g.kind, g.city?.city, g.places.length].filter((x) => x !== null && x !== undefined),
+      );
+
+    it("offers each city; a city's list covers it, its pizza list doesn't", () => {
+      expect(offered("place")).toEqual([
+        ["Rome", 4],
+        ["Milan", 2],
+      ]);
+      expect(cityOfList(linked("Rome 🍝", ["r1", "b1"]), inCities)).toBe("IT|rome");
+      expect(offered("place", [linked("Rome 🍝", ["r1", "b1"])])).toEqual([["Milan", 2]]);
+      expect(offered("place", [linked("Restaurants", ["r1", "r2"])])).toEqual([
+        ["Rome", 4],
+        ["Milan", 2],
+      ]);
+    });
+
+    it("offers each kind in each city, the biggest first", () => {
+      expect(offered("both")).toEqual([
+        ["restaurant", "Rome", 2],
+        ["bakery", "Rome", 2],
+        ["cafe", "Milan", 1],
+        ["restaurant", "Milan", 1],
+      ]);
+      expect(offered("both", [linked("Restaurants", ["r1", "r2"])])).toEqual([
+        ["bakery", "Rome", 2],
+        ["cafe", "Milan", 1],
+        ["restaurant", "Milan", 1],
+      ]);
+    });
   });
 
   it("makes Google's shortlist links itself, 20 places each, for places with Google's id", () => {

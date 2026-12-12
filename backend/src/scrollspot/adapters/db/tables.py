@@ -94,6 +94,15 @@ class GoogleListRow(Base):
     data: Mapped[dict[str, Any]] = mapped_column(JsonType)
 
 
+class PreferencesRow(Base):
+    """An owner's preferences (domain/preferences.py)."""
+
+    __tablename__ = "preferences"
+
+    owner: Mapped[str] = mapped_column(String(64), primary_key=True)
+    data: Mapped[dict[str, Any]] = mapped_column(JsonType)
+
+
 class CatalogRow(Base):
     """A place videos recommend, shared by everyone (no owner): see domain/catalog.py.
     Its pin and how many videos name it are columns, to find the best near a point."""

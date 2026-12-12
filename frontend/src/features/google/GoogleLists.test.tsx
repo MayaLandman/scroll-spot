@@ -3,14 +3,24 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import type { SavedPlace } from "../../api/client";
+import type { ListsBy } from "../../api/preferences";
 import { I18nProvider } from "../../i18n/I18n";
+import { savedPlace } from "../../test/savedPlace";
 
-// Saved places of five kinds, none in a linked Google Maps list: five lists worth starting,
-// the biggest kinds first.
+// Saved places of five kinds in Rome, none in a linked Google Maps list: five lists worth
+// starting, the biggest kinds first.
 const kinds = ["restaurant", "cafe", "bar", "bakery", "museum"];
 const places = kinds.flatMap((category, k) =>
-  Array.from({ length: 5 - k }, (_, i) => ({ id: `${category}${i}`, category }) as SavedPlace),
+  Array.from({ length: 5 - k }, (_, i) =>
+    savedPlace({ id: `${category}${i}`, category: category as SavedPlace["category"] }),
+  ),
 );
+
+const preferences = vi.hoisted(() => ({ listsBy: "kind" as ListsBy, set: vi.fn() }));
+vi.mock("../../api/preferences", () => ({
+  usePreferences: () => ({ data: { lists_by: preferences.listsBy } }),
+  useSetPreferences: () => ({ mutate: preferences.set }),
+}));
 
 vi.mock("../../api/google", () => ({
   useGoogle: () => ({ data: { lists: [] } }),
@@ -50,5 +60,35 @@ describe("lists worth starting", () => {
     await user.click(screen.getByRole("button", { name: "Fewer suggestions" }));
     expect(screen.getAllByRole("button", { name: "Create a list in Google Maps" })).toHaveLength(3);
     expect(screen.getByRole("button", { name: "2 more suggestions" })).toBeTruthy();
+  });
+});
+
+describe("how lists are organised", () => {
+  const show = (by: ListsBy) => {
+    preferences.listsBy = by;
+    return render(
+      <I18nProvider lang="en">
+        <GoogleLists />
+      </I18nProvider>,
+    );
+  };
+
+  it("is the user's to choose at any time", async () => {
+    const user = userEvent.setup();
+    show("kind");
+    expect(screen.getByRole("radio", { name: "Kind of place" })).toHaveProperty("checked", true);
+    await user.click(screen.getByRole("radio", { name: "City" }));
+    expect(preferences.set).toHaveBeenCalledWith({ lists_by: "place" });
+  });
+
+  it("decides the lists suggested to start", () => {
+    show("place");
+    expect(screen.getByText(/Rome · 15 saved/)).toBeTruthy();
+    expect(screen.queryByText(/Restaurants · 5 saved/)).toBeNull();
+  });
+
+  it("by both, suggests each kind in each city", () => {
+    show("both");
+    expect(screen.getByText(/Restaurants in Rome · 5 saved/)).toBeTruthy();
   });
 });

@@ -62,7 +62,7 @@ function NoteForm({
   return (
     <div className="space-y-5">
       {drifts.map((drift) => (
-        <Drift
+        <NoteDifference
           key={drift.listId}
           place={place}
           drift={drift}
@@ -101,16 +101,19 @@ function NoteForm({
 /** One list's note beside the app's. Where the list's changed (or both, or they never said
  * the same), taking it is the advised action; where only the app's changed, copying the
  * summary to paste in Google Maps is, as no one can write the list from here. Keeping each
- * as it is stays a quiet choice: nothing is said again until one of them changes. */
-function Drift({
+ * as it is stays a quiet choice: nothing is said again until one of them changes. With
+ * `ours`, the app's note is shown too (where no field beside it shows it). */
+export function NoteDifference({
   place,
   drift,
+  ours = false,
   onSettled,
 }: {
   place: SavedPlace;
   drift: ListNoteDrift;
+  ours?: boolean;
   /** With the place's note now, if the list's was taken. */
-  onSettled: (taken: string | null) => void;
+  onSettled?: (taken: string | null) => void;
 }) {
   const { t, lang } = useI18n();
   const settle = useSettleNote();
@@ -118,14 +121,26 @@ function Drift({
   const choose = (take: boolean) =>
     settle.mutate(
       { place_id: place.id, list_id: drift.listId, take },
-      { onSuccess: (settled) => onSettled(take ? whyOf(settled, lang) : null) },
+      { onSuccess: (settled) => onSettled?.(take ? whyOf(settled, lang) : null) },
     );
-  const ours = drift.drift === "app";
+  const newerHere = drift.drift === "app";
+  const here = whyOf(place, lang);
   return (
     <section className="space-y-3 rounded-2xl bg-warning-soft p-4">
       <p className="text-[15px] font-semibold">
         {t.note.drift[drift.drift](isolated(drift.title))}
       </p>
+      {ours && (
+        <div className="space-y-1.5">
+          <p className="text-[13px] text-secondary">{t.note.here}</p>
+          <p
+            dir="auto"
+            className="whitespace-pre-line rounded-xl px-4 py-3 text-[15px] leading-relaxed text-secondary ring-1 ring-hairline"
+          >
+            {here || t.note.none}
+          </p>
+        </div>
+      )}
       <div className="space-y-1.5">
         <p className="text-[13px] text-secondary">{t.note.inList(isolated(drift.title))}</p>
         <p
@@ -135,7 +150,7 @@ function Drift({
           {drift.note}
         </p>
       </div>
-      {ours ? (
+      {newerHere ? (
         <div className="space-y-2">
           <p className="text-[14px] text-secondary">{t.note.pasteHint}</p>
           <div className="grid gap-2">

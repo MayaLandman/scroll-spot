@@ -97,6 +97,8 @@ export const en: Strings = {
       both: (list) => `The note was changed both here and in the list “${list}”`,
       apart: (list) => `The list “${list}” in Google Maps has another note`,
     },
+    here: "The note here:",
+    none: "No note here",
     compare: "Compare",
     inList: (list) => `The note in the list “${list}” in Google Maps:`,
     take: "Use the note from Google Maps",
@@ -256,6 +258,19 @@ export const en: Strings = {
       n === 1
         ? "1 place in the list has no note in Google Maps yet. Copy ours and paste it there."
         : `${n} places in the list have no note in Google Maps yet. Copy ours and paste it there.`,
+    listsBy: {
+      title: "My Google Maps lists are organised by",
+      kind: "Kind of place",
+      place: "City",
+      both: "Both",
+      hint: {
+        kind: "Like “Restaurants”. Lists to start follow it, and each list is offered places of its kind from every city.",
+        place:
+          "Like “Rome”. Lists to start follow it, and each list is offered places saved in its city.",
+        both: "Like “Restaurants in Rome”. Lists to start follow it, and each list is offered places of its kind in its city.",
+      },
+    },
+    kindIn: (kind, city) => `${kind} in ${city}`,
     panelTitle: "My Google Maps lists",
     panelBody:
       "Link your Google Maps lists, and their places are added to My lists, as is whatever you add to them later. For each list we'll suggest more of your saved places that fit it.",
@@ -294,6 +309,10 @@ export const en: Strings = {
     emptyList:
       "Google shows no places in this list. In Google Maps, open the list, tap Share and let anyone with the link view it.",
     inThisList: "In the list",
+    differTitle: (n) =>
+      n === 1
+        ? "One place whose note differs from here"
+        : `${n} places whose notes differ from here`,
     notSavedYet: "Not in My lists yet",
     saveMissing: (n) =>
       n === 1 ? "Save the place to My lists" : `Save the ${n} places to My lists`,

@@ -16,6 +16,7 @@ from scrollspot.domain.google import GoogleList, GooglePlace
 from scrollspot.domain.jobs import Job, JobStatus, JobSummary
 from scrollspot.domain.library import Locality, NewPlace, SavedPlace
 from scrollspot.domain.models import ExtractionResult, Finding, GeoMatch, LLMUsage, Place
+from scrollspot.domain.preferences import Preferences
 from scrollspot.domain.trips import Destination, TravelMode, Trip
 from scrollspot.domain.users import Identity, User
 
@@ -100,6 +101,12 @@ class PlaceResearcher(Protocol):
     """Searches the web for a place the map lookup could not find."""
 
     def research(self, place: Place, context: str) -> tuple[Finding | None, LLMUsage | None]: ...
+
+
+class PreferenceRepository(Protocol):
+    def get(self, owner: str = "local") -> Preferences: ...
+    def save(self, preferences: Preferences, owner: str = "local") -> Preferences: ...
+    def transfer(self, from_owner: str, to_owner: str) -> int: ...
 
 
 class UserRepository(Protocol):

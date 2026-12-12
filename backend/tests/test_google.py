@@ -716,3 +716,49 @@ def test_a_note_written_here_drops_its_old_translations(setup) -> None:
     assert noted["localized"]["he"] == {"name": None, "why": None, "city": "רומא", "address": None}
     assert client.patch("/api/places/nope", json={"why": "x"}).status_code == 404
     assert client.patch(f"/api/places/{pid}", json={"why": "x" * 2001}).status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("lists_by", "restaurants", "rome"),
+    [
+        # By kind: the restaurants list takes every restaurant, in Tel Aviv too; a list
+        # of places of every kind is no list of the kind the user makes.
+        ("kind", ["Manta Ray"], []),
+        # By place: each list takes what is near its places (of its kind, if it has one).
+        ("place", [], ["Giolitti"]),
+        # By both: its kind, near its places.
+        ("both", [], []),
+    ],
+)
+def test_places_fit_a_list_by_how_the_user_organises_lists(
+    setup, lists_by: str, restaurants: list[str], rome: list[str]
+) -> None:
+    client, google, ids = setup
+    names = {v: k for k, v in ids.items()}
+    for url, title, places in (
+        (
+            "https://maps.app.goo.gl/eat",
+            "Restaurants",
+            [GooglePlace(name="Roscioli", place_id="R")],
+        ),
+        (
+            "https://maps.app.goo.gl/rome",
+            "Rome 🍝",
+            [
+                GooglePlace(name="Roscioli", place_id="R"),
+                GooglePlace(name="Pantheon", lat=41.8986, lon=12.4769, place_id="P"),
+                GooglePlace(name="Trevi", lat=41.9009, lon=12.4833, place_id="T"),
+            ],
+        ),
+    ):
+        google.reader.lists[url] = GoogleList(id=title, title=title, url=url, places=places)
+        client.post("/api/google/lists", json={"url": url})
+    # Google's id makes Roscioli one place in both lists; two restaurants, far apart.
+    google.places.update(ids["Roscioli"], "local", google_place_id="R", category="restaurant")
+    google.places.update(ids["Manta Ray"], "local", category="restaurant")
+    client.put("/api/preferences", json={"lists_by": lists_by})
+    lists = {lst["list"]["title"]: lst for lst in client.get("/api/google").json()["lists"]}
+    # Roscioli is in both lists already; Pantheon and Trevi, saved when the lists were
+    # linked, are in the Rome list.
+    assert [names.get(i) for i in lists["Restaurants"]["suggested"]] == restaurants
+    assert [names.get(i) for i in lists["Rome 🍝"]["suggested"]] == rome

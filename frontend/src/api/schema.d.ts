@@ -558,6 +558,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The user's preferences (the defaults until they set any) */
+        get: operations["get_preferences_api_preferences_get"];
+        /** Set the user's preferences */
+        put: operations["set_preferences_api_preferences_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1546,6 +1564,26 @@ export interface components {
              * @description The creator marked the post as paid or gifted (#ad, שת"פ, paid partnership).
              */
             readonly sponsored: boolean;
+        };
+        /** Preferences */
+        "Preferences-Input": {
+            /**
+             * Lists By
+             * @description How the user's Google Maps lists are organised; the lists suggested to start, and the places suggested for each list, follow it
+             * @default kind
+             * @enum {string}
+             */
+            lists_by?: "kind" | "place" | "both";
+        };
+        /** Preferences */
+        "Preferences-Output": {
+            /**
+             * Lists By
+             * @description How the user's Google Maps lists are organised; the lists suggested to start, and the places suggested for each list, follow it
+             * @default kind
+             * @enum {string}
+             */
+            lists_by: "kind" | "place" | "both";
         };
         /** PriceRange */
         PriceRange: {
@@ -3116,6 +3154,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Translated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_preferences_api_preferences_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preferences-Output"];
+                };
+            };
+        };
+    };
+    set_preferences_api_preferences_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Preferences-Input"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preferences-Output"];
                 };
             };
             /** @description Validation Error */

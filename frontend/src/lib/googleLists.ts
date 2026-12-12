@@ -1,6 +1,7 @@
 import type { LinkedList, SaveToMaps } from "../api/google";
+import type { ListsBy } from "../api/preferences";
 import type { SavedPlace } from "../api/client";
-import { categoriesOf } from "./grouping";
+import { categoriesOf, cityKey, groupByCity, type CityGroup } from "./grouping";
 import { categoryNamed } from "./search";
 
 /** Places Google Maps opens as one list to save (its shortlist link takes up to 20). */
@@ -20,18 +21,68 @@ export function kindOfList(list: LinkedList, places: SavedPlace[]): string | nul
   return top && top !== "other" && count(top) >= MOST * kinds.length ? top : null;
 }
 
-/** Every kind of saved place with no list in Google Maps yet (one hotel is enough), the
- * biggest first: each could become a Google Maps list, linked back here. "Other" is no
- * kind of its own. */
+/** The city a linked list is in: the one most of the saved places in it share (by
+ * `cityKey`). */
+export function cityOfList(list: LinkedList, places: SavedPlace[]): string | null {
+  const byId = new Map(places.map((p) => [p.id, p]));
+  const keys = list.entries.flatMap((e) => {
+    const place = e.saved_id ? byId.get(e.saved_id) : undefined;
+    return place ? [cityKey(place)] : [];
+  });
+  const count = (key: string | null) => keys.filter((k) => k === key).length;
+  const top = [...new Set(keys)].sort((a, b) => count(b) - count(a))[0];
+  return top && count(top) >= MOST * keys.length ? top : null;
+}
+
+/** A list worth starting in Google Maps: a kind of place ("Bakeries"), a city ("Rome"),
+ * or a kind in a city ("Restaurants in Rome"), and the saved places it would hold. */
+export interface ListToCreate {
+  key: string;
+  kind: string | null;
+  city: CityGroup | null;
+  places: SavedPlace[];
+}
+
+/** The lists worth starting, as the user organises lists, that none of the linked ones
+ * is already (one hotel is enough for one), the biggest first; each could become a
+ * Google Maps list, linked back here. By kind: each kind of place, "other" being no
+ * kind. By place: each city, covered by a list of that city whose title names no kind
+ * (a city's pizza list is no list of the city). By both: each kind in each city. */
 export function listsToCreate(
   places: SavedPlace[],
   linked: LinkedList[],
-): { category: string; places: SavedPlace[] }[] {
-  const covered = new Set(linked.map((l) => kindOfList(l, places)).filter(Boolean));
-  return categoriesOf(places)
-    .filter((c) => c !== "other" && !covered.has(c))
-    .map((category) => ({ category, places: places.filter((p) => p.category === category) }))
-    .sort((a, b) => b.places.length - a.places.length);
+  by: ListsBy,
+  lang: string,
+): ListToCreate[] {
+  const all = categoriesOf(places);
+  const shapes = linked.map((l) => ({
+    kind: kindOfList(l, places),
+    named: categoryNamed(l.list.title, all) !== null,
+    city: cityOfList(l, places),
+  }));
+  const kinds = (of: SavedPlace[]) => categoriesOf(of).filter((c) => c !== "other");
+  const ofKind = (of: SavedPlace[], kind: string) => of.filter((p) => p.category === kind);
+  const cities = groupByCity(places, "", lang).filter((c) => c.city && cityKey(c.places[0]!));
+  const groups: ListToCreate[] =
+    by === "kind"
+      ? kinds(places)
+          .filter((kind) => !shapes.some((s) => s.kind === kind))
+          .map((kind) => ({ key: kind, kind, city: null, places: ofKind(places, kind) }))
+      : by === "place"
+        ? cities
+            .filter((city) => !shapes.some((s) => s.city === city.key && !s.named))
+            .map((city) => ({ key: city.key, kind: null, city, places: city.places }))
+        : cities.flatMap((city) =>
+            kinds(city.places)
+              .filter((kind) => !shapes.some((s) => s.kind === kind && s.city === city.key))
+              .map((kind) => ({
+                key: `${city.key}|${kind}`,
+                kind,
+                city,
+                places: ofKind(city.places, kind),
+              })),
+          );
+  return groups.sort((a, b) => b.places.length - a.places.length);
 }
 
 /** Google's places as one list in Google Maps, as Google Maps' own Save button builds it:

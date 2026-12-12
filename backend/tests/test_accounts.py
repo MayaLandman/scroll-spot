@@ -212,3 +212,21 @@ def test_a_guests_trips_move_into_the_account_and_stay_private(app) -> None:
     assert avner.get("/api/trips").json() == []
     assert avner.get(f"/api/trips/{trip['id']}").status_code == 404
     assert avner.delete(f"/api/trips/{trip['id']}").status_code == 404
+
+
+def test_preferences_come_along_unless_the_account_has_its_own(app) -> None:
+    """How lists are organised, chosen as a guest, is the account's on signing in, and
+    on every device; an account that chose already keeps its own choice."""
+    browser = TestClient(app)
+    assert browser.get("/api/preferences").json() == {"lists_by": "kind"}
+    assert browser.put("/api/preferences", json={"lists_by": "place"}).status_code == 200
+    browser.post("/api/auth/google", json={"credential": "maya-token"})
+    phone = TestClient(app)
+    phone.post("/api/auth/google", json={"credential": "maya-token"})
+    assert phone.get("/api/preferences").json() == {"lists_by": "place"}
+
+    laptop = TestClient(app)
+    laptop.put("/api/preferences", json={"lists_by": "both"})
+    laptop.post("/api/auth/google", json={"credential": "maya-token"})
+    assert laptop.get("/api/preferences").json() == {"lists_by": "place"}
+    assert laptop.put("/api/preferences", json={"lists_by": "city"}).status_code == 422

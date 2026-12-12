@@ -225,6 +225,7 @@ def reset_account(
             container.places,
             container.trips,
             container.google_lists,
+            container.preferences,
             verifier=None,  # type: ignore[arg-type]
         )
         done = service.reset(email)

@@ -10,6 +10,7 @@ from scrollspot.domain.ports import (
     IdentityVerifier,
     JobRepository,
     PlaceRepository,
+    PreferenceRepository,
     TripRepository,
     UserRepository,
 )
@@ -35,6 +36,7 @@ class AccountService:
         places: PlaceRepository,
         trips: TripRepository,
         google_lists: GoogleListRepository,
+        preferences: PreferenceRepository,
         verifier: IdentityVerifier,
     ) -> None:
         self.users = users
@@ -42,6 +44,7 @@ class AccountService:
         self.places = places
         self.trips = trips
         self.google_lists = google_lists
+        self.preferences = preferences
         self.verifier = verifier
 
     def sign_in(self, token: str, previous_owner: str | None) -> SignIn:
@@ -56,6 +59,7 @@ class AccountService:
             moved_places = self.places.transfer(previous_owner, user.id)
             moved_trips = self.trips.transfer(previous_owner, user.id)
             self.google_lists.transfer(previous_owner, user.id)
+            self.preferences.transfer(previous_owner, user.id)
         log.info(
             "signed in",
             extra={"user": user.id, "new": created, "jobs": moved_jobs, "places": moved_places},
@@ -72,5 +76,6 @@ class AccountService:
         places = self.places.transfer(user.id, LOCAL_OWNER)
         self.trips.transfer(user.id, LOCAL_OWNER)
         self.google_lists.transfer(user.id, LOCAL_OWNER)
+        self.preferences.transfer(user.id, LOCAL_OWNER)
         log.info("account reset", extra={"user": user.id, "jobs": jobs, "places": places})
         return user, jobs, places

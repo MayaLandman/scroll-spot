@@ -51,7 +51,13 @@ from scrollspot.domain.library import (
     video_links,
 )
 from scrollspot.domain.names import city_country
-from scrollspot.domain.ports import GoogleListRepository, PlaceFinder, PlaceRepository
+from scrollspot.domain.ports import (
+    GoogleListRepository,
+    PlaceFinder,
+    PlaceRepository,
+    PreferenceRepository,
+)
+from scrollspot.domain.preferences import ListsBy
 from scrollspot.services.library import Library
 
 log = logging.getLogger(__name__)
@@ -148,20 +154,29 @@ SUGGEST_KM = 15
 SUGGEST_MAX = 20
 
 
+def _kind_of(lst: GoogleList, inside: list[SavedPlace]) -> CategoryName | None:
+    """The kind of place a list is for: named in its title ("Street food"), or shared by
+    most of the saved places in it."""
+    named = guess_category(lst.title)
+    if named or not inside:
+        return named
+    kinds = [p.category for p in inside]
+    top = max(set(kinds), key=kinds.count)
+    return top if top != "other" and kinds.count(top) >= 0.6 * len(kinds) else None
+
+
 def _fitting(
-    lst: GoogleList, inside: list[SavedPlace], saved: list[SavedPlace]
+    lst: GoogleList, inside: list[SavedPlace], saved: list[SavedPlace], lists_by: ListsBy
 ) -> list[SavedPlace]:
-    """Saved places that belong in a list but aren't in it: near its places and of its
-    kind (named in its title, "Street food", or shared by most of its places). A list of
-    no one kind gets no suggestions: anything nearby would fit, so nothing does."""
+    """Saved places that belong in a list but aren't in it, by how the user organises
+    lists. By kind, a list of one kind takes that kind's places wherever they are. By
+    place, a list takes the places near its own (of its kind, if it is a list of one). By
+    both, the places of its kind near its own. A list of no one kind takes nothing by kind
+    or both: it is no list of the kind the user makes."""
+    kind = _kind_of(lst, inside)
     pins = [(g.lat, g.lon) for g in lst.places if g.lat is not None and g.lon is not None]
-    if not pins:
+    if (lists_by != "place" and kind is None) or (lists_by != "kind" and not pins):
         return []
-    kind = guess_category(lst.title)
-    if kind is None and inside:
-        top = max({p.category for p in inside}, key=[p.category for p in inside].count)
-        if [p.category for p in inside].count(top) >= 0.6 * len(inside) and top != "other":
-            kind = top
     ids = {p.id for p in inside}
 
     def near(p: SavedPlace) -> bool:
@@ -169,9 +184,10 @@ def _fitting(
             return False
         return any(metres((p.lat, p.lon), pin) <= SUGGEST_KM * 1000 for pin in pins)
 
-    if kind is None:
-        return []
-    return [p for p in saved if p.id not in ids and near(p) and p.category == kind][:SUGGEST_MAX]
+    def fits(p: SavedPlace) -> bool:
+        return (kind is None or p.category == kind) and (lists_by == "kind" or near(p))
+
+    return [p for p in saved if p.id not in ids and fits(p)][:SUGGEST_MAX]
 
 
 class GoogleService:
@@ -184,8 +200,10 @@ class GoogleService:
         library: Library,
         classifier: Classifier | None = None,
         finder: PlaceFinder | None = None,
+        preferences: PreferenceRepository | None = None,
     ) -> None:
         self.places = places
+        self.preferences = preferences
         self.lists = lists
         self.tools = tools
         self.finder = finder
@@ -250,9 +268,10 @@ class GoogleService:
         self, owner: str, marked: int = 0, errors: list[str] | None = None, added: int = 0
     ) -> GoogleState:
         saved = self.places.all(owner)
+        lists_by = self.preferences.get(owner).lists_by if self.preferences else "kind"
         return GoogleState(
             enabled=self.tools is not None,
-            lists=[self._linked(lst, saved) for lst in self.lists.all(owner)],
+            lists=[self._linked(lst, saved, lists_by) for lst in self.lists.all(owner)],
             marked=marked,
             added=added,
             errors=errors or [],
@@ -490,7 +509,7 @@ class GoogleService:
         return marked
 
     @staticmethod
-    def _linked(lst: GoogleList, saved: list[SavedPlace]) -> LinkedList:
+    def _linked(lst: GoogleList, saved: list[SavedPlace], lists_by: ListsBy) -> LinkedList:
         inside = [p for p in saved if any(same_place(p, g) for g in lst.places)]
         missing = sum(1 for g in lst.places if not any(same_place(p, g) for p in saved))
         return LinkedList(
@@ -501,5 +520,5 @@ class GoogleService:
                 _entry(lst.id, g, next((p for p in saved if same_place(p, g)), None))
                 for g in lst.places
             ],
-            suggested=[p.id for p in _fitting(lst, inside, saved)],
+            suggested=[p.id for p in _fitting(lst, inside, saved, lists_by)],
         )
