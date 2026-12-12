@@ -195,8 +195,6 @@ export const en: Strings = {
         ? "1 place Google doesn't know by id yet, to add on its own:"
         : `${n} places Google doesn't know by id yet, to add one by one:`,
     oneByOne: "Add one by one",
-    oneAtATime:
-      "Google Maps on iPhone doesn't open several places from one link, so we go through them one at a time.",
     linkHint:
       "Want what's already saved marked for you? After saving, share the list from Google Maps to ScrollSpot, or paste its link here.",
     panelTitle: "My Google Maps lists",

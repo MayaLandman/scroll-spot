@@ -75,7 +75,8 @@ the rest."""
 def shortlist_url(place_ids: list[str]) -> str:
     """Opens Google's places as one list in Google Maps, to save with "Select all". Built
     as Google Maps' own Save button builds it: on maps.google.com, the ids joined by bare
-    commas."""
+    commas. The Google Maps app for iPhone opens this one; www.google.com/maps/@ (the
+    Resolution API's saveToMapsUrl) it answers with "link not supported"."""
     if not 0 < len(place_ids) <= SHORTLIST:
         raise ValueError(f"1 to {SHORTLIST} places per link")
     ids = ",".join(quote(p, safe="") for p in place_ids)

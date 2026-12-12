@@ -35,7 +35,8 @@ export function listsToCreate(
 }
 
 /** Google's places as one list in Google Maps, as Google Maps' own Save button builds it:
- * on maps.google.com, the ids joined by bare commas. */
+ * on maps.google.com, the ids joined by bare commas. The Google Maps app for iPhone opens
+ * this one; www.google.com/maps/@ it answers with "link not supported". */
 export function shortlistUrl(placeIds: string[]): string {
   const ids = placeIds.map(encodeURIComponent).join(",");
   return `https://maps.google.com/maps/@?api=1&map_action=shortlist&place_ids=${ids}`;
@@ -66,19 +67,6 @@ export function shortlistOf(places: SavedPlace[]): SaveToMaps {
     links,
     unresolved: places.filter((p) => !isPlaceId(p.google_place_id)).map((p) => p.id),
   };
-}
-
-/** Whether Google's shortlist link works on this device. The Google Maps app for iPhone and
- * iPad takes the link over (Google's universal links claim /maps/@) and answers "link not
- * supported", so there the places are added one by one. */
-export function shortlistWorks(
-  nav: Pick<Navigator, "userAgent" | "maxTouchPoints"> = navigator,
-): boolean {
-  // An iPad asks for desktop pages as a Mac; only its touch screen tells it apart.
-  const apple =
-    /iPhone|iPad|iPod/.test(nav.userAgent) ||
-    (/Macintosh/.test(nav.userAgent) && nav.maxTouchPoints > 1);
-  return !apple;
 }
 
 /** A Place ID ('ChIJ…'), the id Google Maps links take; a list page's other ids ('/g/…',

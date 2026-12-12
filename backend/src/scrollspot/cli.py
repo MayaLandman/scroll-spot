@@ -254,6 +254,7 @@ def google_check(
 
     from scrollspot.adapters.maps.google_places import GooglePlacesGeocoder
     from scrollspot.adapters.maps.maps_tools import MapsTools, NameQuery
+    from scrollspot.adapters.maps.matching import shortlist_url
     from scrollspot.core.config import get_settings
 
     key = get_settings().google_maps_api_key
@@ -280,12 +281,10 @@ def google_check(
                 console.print(f"  [yellow]unsure[/]  {query}  (Google guessed {guess})")
             else:
                 console.print(f"  [red]not found[/]  {query}")
-        if answer.save_url:
-            console.print(
-                "  Open this on a computer to save them as a list in Google Maps"
-                " (the app for iPhone does not open it):"
-            )
-            print("  " + answer.save_url)
+        found = [p for p in answer.place_ids if p]
+        if found:
+            console.print("  Open this on your phone to save them as a list in Google Maps:")
+            print("  " + shortlist_url(found))
 
     console.print("\n[bold]Places API (New)[/] (place cards: hours, open now, photos)")
     places = GooglePlacesGeocoder(key, "he")
