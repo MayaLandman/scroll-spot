@@ -1,7 +1,7 @@
 """Small jobs for the fast model: translating short texts (why a place is recommended,
 its name, city and address), so what was saved in one language reads in the other, and
 telling the category of places no map service categorised ("Bao Bao - Ravioleria" is a
-restaurant)."""
+restaurant), and what the user's lists are for and which places belong in them."""
 
 from __future__ import annotations
 
@@ -31,6 +31,10 @@ class Chooser(Protocol):
 class ListJudge(Protocol):
     def fits(self, title: str, members: list[str], candidates: list[dict[str, str]]) -> list[bool]:
         """Whether each candidate belongs in the list, as its keeper would judge."""
+        ...
+
+    def kinds(self, lists: list[dict[str, str]], categories: Sequence[str]) -> list[str]:
+        """The kind of place each list (title, emoji, places) is for, or "other"."""
         ...
 
 
@@ -86,6 +90,19 @@ def build_fits_prompt(title: str, members: list[str], candidates: list[dict[str,
     )
 
 
+def build_kinds_prompt(lists: list[dict[str, str]], categories: Sequence[str]) -> str:
+    return (
+        "Each item is a Google Maps list someone keeps: its title, the emoji they gave it,"
+        " and some of the places in it. Which one kind of place does its title say the list"
+        " is for? Categories (name: what it is):\n"
+        + _categories(categories)
+        + '\n\n"מאפים" with 🥐 is for bakeries; "מעדניות" with 🧀 for shops. "other" when'
+        " the title names no one kind of place: a city, a trip, favourites, or a kind none"
+        ' of these is. Reply with only a JSON object {"texts": [...]}, one category name per'
+        " list, in order.\n\n" + json.dumps({"lists": lists}, ensure_ascii=False)
+    )
+
+
 def build_choose_prompt(question: str, options: dict[str, str]) -> str:
     return (
         f"{question}\n\nPick the one option that fits best. Options (name: what it is):\n"
@@ -120,6 +137,9 @@ class _FastModel:
     def fits(self, title: str, members: list[str], candidates: list[dict[str, str]]) -> list[bool]:
         reply = self._complete(build_fits_prompt(title, members, candidates))
         return [a.casefold().startswith("y") for a in parse_reply(reply, len(candidates))]
+
+    def kinds(self, lists: list[dict[str, str]], categories: Sequence[str]) -> list[str]:
+        return parse_reply(self._complete(build_kinds_prompt(lists, categories)), len(lists))
 
 
 class ClaudeApiTranslator(_FastModel):

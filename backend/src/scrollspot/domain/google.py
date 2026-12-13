@@ -16,6 +16,7 @@ from typing import Literal
 from pydantic import Field
 
 from scrollspot.domain.base import Schema
+from scrollspot.domain.categories import CategoryName, guess_category
 from scrollspot.domain.geo import metres
 from scrollspot.domain.library import SavedPlace, note_words
 
@@ -59,6 +60,36 @@ class GoogleList(Schema):
         description="By saved place id: whether the fast model judged it to belong in this "
         "list, as its keeper would (a supermarket list takes no Christmas market)",
     )
+    kind: CategoryName | None = Field(
+        default=None,
+        description="The kind of place the fast model read the list to be for, from its "
+        'title, emoji and places ("מעדניות" 🧀: shops); None for no one kind',
+    )
+    kind_of: str | None = Field(
+        default=None, description="The title `kind` was read from: a list renamed is read again"
+    )
+
+    @property
+    def titled_kind(self) -> CategoryName | None:
+        """The kind of place the list's title says it is for: by a word in it ("בתי קפה"),
+        or as the fast model read it."""
+        return guess_category(self.title) or (self.kind if self.kind_of == self.title else None)
+
+    @property
+    def kind_unread(self) -> bool:
+        """Whether the list's title names no kind by a word and the model hasn't read it."""
+        return self.kind_of != self.title and guess_category(self.title) is None
+
+    def learned(self, fresh: GoogleList) -> GoogleList:
+        """The list as read again from Google Maps, with what was learned of it here kept."""
+        return fresh.model_copy(
+            update={
+                "imported": self.imported,
+                "fits": self.fits,
+                "kind": self.kind,
+                "kind_of": self.kind_of,
+            }
+        )
 
 
 class GoogleListSummary(Schema):
@@ -167,6 +198,14 @@ class LinkedList(Schema):
         default_factory=builtins.list,
         description="Saved places that would fit this list (same area, same kind of "
         "place) but aren't in it, to offer adding them in Google Maps",
+    )
+    kind: CategoryName | None = Field(
+        default=None, description="The kind of place the list is for, if it is for one"
+    )
+    kind_from: Literal["title", "places"] | None = Field(
+        default=None,
+        description='What says so: its title ("מאפים", by a word or as the model read it), '
+        "or most of the saved places in it",
     )
 
 

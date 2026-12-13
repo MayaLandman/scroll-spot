@@ -102,6 +102,8 @@ describe("linked lists", () => {
     missing: todo ? 1 : 0,
     suggested: [],
     entries: [],
+    kind: null,
+    kind_from: null,
   });
 
   it("show five, those with something to do first, and all of them on asking", async () => {

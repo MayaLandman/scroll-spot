@@ -2,24 +2,10 @@ import type { LinkedList, SaveToMaps } from "../api/google";
 import type { ListsBy } from "../api/preferences";
 import type { SavedPlace } from "../api/client";
 import { categoriesOf, cityKey, groupByCity, type CityGroup } from "./grouping";
-import { categoryNamed } from "./search";
 
 /** Places Google Maps opens as one list to save (its shortlist link takes up to 20). */
 const SHORTLIST = 20;
 const MOST = 0.6;
-
-/** The kind a linked list is for: named in its title ("מסעדות", "Street food"), or
- * shared by most of the saved places in it. */
-export function kindOfList(list: LinkedList, places: SavedPlace[]): string | null {
-  const all = categoriesOf(places);
-  const named = categoryNamed(list.list.title, all);
-  if (named) return named;
-  const byId = new Map(places.map((p) => [p.id, p.category]));
-  const kinds = list.entries.flatMap((e) => (e.saved_id && byId.get(e.saved_id)) || []);
-  const count = (kind: string) => kinds.filter((k) => k === kind).length;
-  const top = [...new Set(kinds)].sort((a, b) => count(b) - count(a))[0];
-  return top && top !== "other" && count(top) >= MOST * kinds.length ? top : null;
-}
 
 /** The city a linked list is in: the one most of the saved places in it share (by
  * `cityKey`). */
@@ -47,17 +33,18 @@ export interface ListToCreate {
  * is already (one hotel is enough for one), the biggest first; each could become a
  * Google Maps list, linked back here. By kind: each kind of place, "other" being no
  * kind. By place: each city, covered by a list of that city whose title names no kind
- * (a city's pizza list is no list of the city). By both: each kind in each city. */
+ * (a city's pizza list is no list of the city). By both: each kind in each city. A linked
+ * list's kind is the server's: its title's ("מאפים", read by the model where no word
+ * names it), or most of its places'. */
 export function listsToCreate(
   places: SavedPlace[],
   linked: LinkedList[],
   by: ListsBy,
   lang: string,
 ): ListToCreate[] {
-  const all = categoriesOf(places);
   const shapes = linked.map((l) => ({
-    kind: kindOfList(l, places),
-    named: categoryNamed(l.list.title, all) !== null,
+    kind: l.kind,
+    named: l.kind_from === "title",
     city: cityOfList(l, places),
   }));
   const kinds = (of: SavedPlace[]) => categoriesOf(of).filter((c) => c !== "other");

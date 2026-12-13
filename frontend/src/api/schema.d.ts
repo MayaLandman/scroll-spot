@@ -1180,6 +1180,16 @@ export interface components {
              * @description Saved places that would fit this list (same area, same kind of place) but aren't in it, to offer adding them in Google Maps
              */
             suggested: string[];
+            /**
+             * Kind
+             * @description The kind of place the list is for, if it is for one
+             */
+            kind: ("restaurant" | "pizzeria" | "sushi" | "street_food" | "cafe" | "bakery" | "dessert" | "gelato" | "bar" | "market" | "shop" | "hotel" | "attraction" | "museum" | "viewpoint" | "park" | "beach" | "other") | null;
+            /**
+             * Kind From
+             * @description What says so: its title ("מאפים", by a word or as the model read it), or most of the saved places in it
+             */
+            kind_from: ("title" | "places") | null;
         };
         /**
          * ListEntry

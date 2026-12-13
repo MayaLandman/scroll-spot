@@ -5,13 +5,16 @@ import type { SavedPlace } from "../api/client";
 import type { ListsBy } from "../api/preferences";
 import { savedPlace } from "../test/savedPlace";
 import type { Category } from "./categories";
-import { cityOfList, kindOfList, listsToCreate, shortlistOf } from "./googleLists";
+import { cityOfList, listsToCreate, shortlistOf } from "./googleLists";
 
 const place = (id: string, category: Category) => ({ id, category }) as SavedPlace;
-const linked = (title: string, saved: string[] = []) =>
+/** A linked list as the server sends it: the kind its title names, if any. */
+const linked = (title: string, saved: string[] = [], kind: Category | null = null) =>
   ({
     list: { title },
     entries: saved.map((saved_id) => ({ name: saved_id, saved_id })),
+    kind,
+    kind_from: kind ? "title" : null,
   }) as unknown as LinkedList;
 
 describe("Google lists to create", () => {
@@ -22,12 +25,6 @@ describe("Google lists to create", () => {
     ...["o1", "o2", "o3"].map((id) => place(id, "other")),
   ];
 
-  it("knows a list's kind by its title or by most of its places", () => {
-    expect(kindOfList(linked("מסעדות"), places)).toBe("restaurant");
-    expect(kindOfList(linked("Weekend in Rome", ["b1", "b2", "r1"]), places)).toBe("bakery");
-    expect(kindOfList(linked("Mixed", ["b1", "r1"]), places)).toBeNull();
-  });
-
   it("offers a list for every kind with no list yet, one place is enough", () => {
     const of = (lists: LinkedList[]) =>
       listsToCreate(places, lists, "kind", "en").map((g) => [g.kind, g.places.length]);
@@ -36,8 +33,13 @@ describe("Google lists to create", () => {
       ["bakery", 3],
       ["cafe", 2],
     ]);
-    expect(of([linked("Restaurants")])).toEqual([
+    expect(of([linked("Restaurants", [], "restaurant")])).toEqual([
       ["bakery", 3],
+      ["cafe", 2],
+    ]);
+    // "מאפים" is the bakery list, however its title is spelt: the server says so.
+    expect(of([linked("מאפים", [], "bakery")])).toEqual([
+      ["restaurant", 4],
       ["cafe", 2],
     ]);
   });
@@ -64,7 +66,7 @@ describe("Google lists to create", () => {
       ]);
       expect(cityOfList(linked("Rome 🍝", ["r1", "b1"]), inCities)).toBe("IT|rome");
       expect(offered("place", [linked("Rome 🍝", ["r1", "b1"])])).toEqual([["Milan", 2]]);
-      expect(offered("place", [linked("Restaurants", ["r1", "r2"])])).toEqual([
+      expect(offered("place", [linked("Restaurants", ["r1", "r2"], "restaurant")])).toEqual([
         ["Rome", 4],
         ["Milan", 2],
       ]);
@@ -77,7 +79,7 @@ describe("Google lists to create", () => {
         ["cafe", "Milan", 1],
         ["restaurant", "Milan", 1],
       ]);
-      expect(offered("both", [linked("Restaurants", ["r1", "r2"])])).toEqual([
+      expect(offered("both", [linked("Restaurants", ["r1", "r2"], "restaurant")])).toEqual([
         ["bakery", "Rome", 2],
         ["cafe", "Milan", 1],
         ["restaurant", "Milan", 1],

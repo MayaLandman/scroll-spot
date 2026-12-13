@@ -3222,6 +3222,54 @@
             "type": "array",
             "title": "Suggested",
             "description": "Saved places that would fit this list (same area, same kind of place) but aren't in it, to offer adding them in Google Maps"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "restaurant",
+                  "pizzeria",
+                  "sushi",
+                  "street_food",
+                  "cafe",
+                  "bakery",
+                  "dessert",
+                  "gelato",
+                  "bar",
+                  "market",
+                  "shop",
+                  "hotel",
+                  "attraction",
+                  "museum",
+                  "viewpoint",
+                  "park",
+                  "beach",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind",
+            "description": "The kind of place the list is for, if it is for one"
+          },
+          "kind_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "title",
+                  "places"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind From",
+            "description": "What says so: its title (\"מאפים\", by a word or as the model read it), or most of the saved places in it"
           }
         },
         "type": "object",
@@ -3230,7 +3278,9 @@
           "matched",
           "missing",
           "entries",
-          "suggested"
+          "suggested",
+          "kind",
+          "kind_from"
         ],
         "title": "LinkedList",
         "description": "A linked list, and how it lines up with the saved places."

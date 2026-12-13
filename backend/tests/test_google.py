@@ -384,11 +384,13 @@ def test_saved_places_that_are_one_place_in_google_count_once(setup) -> None:
 
 def test_linked_lists_mark_saved_places_and_stay_in_sync(setup) -> None:
     client, google, ids = setup
+    # A city's list, of every kind: offered the saved places near its own.
+    client.put("/api/preferences", json={"lists_by": "place"})
     client.post("/api/google/save", json={"place_ids": [ids["Roscioli"]]})
     url = "https://maps.app.goo.gl/rome"
     google.reader.lists[url] = GoogleList(
         id="L1",
-        title="Gelato in Rome",
+        title="Rome",
         url=url,
         source="link",
         places=[
@@ -418,7 +420,7 @@ def test_linked_lists_mark_saved_places_and_stay_in_sync(setup) -> None:
     state = client.post("/api/google/lists", json={"url": url}).json()
     # Roscioli is marked; Bonci, only in Google, is saved to My lists at once.
     assert (state["marked"], state["added"]) == (1, 1)
-    assert state["lists"][0]["list"]["title"] == "Gelato in Rome"
+    assert state["lists"][0]["list"]["title"] == "Rome"
     assert (state["lists"][0]["matched"], state["lists"][0]["missing"]) == (2, 0)
     by_name = {p["name"]: p for p in client.get("/api/places").json()}
     assert by_name["Roscioli"]["in_google"] and not by_name["Giolitti"]["in_google"]
@@ -432,7 +434,7 @@ def test_linked_lists_mark_saved_places_and_stay_in_sync(setup) -> None:
         "pizzeria",
         True,
     )
-    # Giolitti is gelato, near the list's places, and not in it: offered for the list.
+    # Giolitti is near the list's places, and not in it: offered for the list.
     assert state["lists"][0]["suggested"] == [by_name["Giolitti"]["id"]]
 
     # Added in Google Maps later: the next sync marks it, no box to tick.
@@ -453,14 +455,15 @@ def test_linked_lists_mark_saved_places_and_stay_in_sync(setup) -> None:
         "Rome",
     )
 
-    # A video in a note becomes the place's video, to watch in the app.
+    # A video in a note becomes the place's video, to watch in the app; the list stays
+    # among where it came from.
     reel = "https://www.instagram.com/reel/Dee4mw1R_pG/?igsh=x"
     google.reader.lists[url].places.append(
         GooglePlace(name="Manufactus", lat=41.8975, lon=12.4720, note=f"Made to measure {reel}")
     )
     client.post("/api/google/sync?force=true")
     made = next(p for p in client.get("/api/places").json() if p["name"] == "Manufactus")
-    assert (made["why"], made["sources"]) == ("Made to measure", [reel])
+    assert (made["why"], made["sources"]) == ("Made to measure", [reel, url])
 
     # A name no word explains is categorised by the fast model.
     asked: list[list[dict[str, str]]] = []
@@ -478,7 +481,7 @@ def test_linked_lists_mark_saved_places_and_stay_in_sync(setup) -> None:
     bao = next(p for p in client.get("/api/places").json() if p["name"] == "Bao Bao - Ravioleria")
     assert bao["category"] == "restaurant"
     # The list's title goes along as a hint, not as the answer.
-    bao_asked = {"name": "Bao Bao - Ravioleria", "note": "Not too busy", "list": "Gelato in Rome"}
+    bao_asked = {"name": "Bao Bao - Ravioleria", "note": "Not too busy", "list": "Rome"}
     assert bao_asked in asked[0]
     client.post("/api/google/sync?force=true")
     assert len(asked) == 1  # asked once a run, even about the places that stayed "other"
@@ -493,7 +496,7 @@ def test_linked_lists_mark_saved_places_and_stay_in_sync(setup) -> None:
     # A list that can't be read is named, and its last copy is kept.
     del google.reader.lists[url]
     state = client.post("/api/google/sync?force=true").json()
-    assert state["errors"] == ["Gelato in Rome"] and state["lists"][0]["list"]["count"] == 6
+    assert state["errors"] == ["Rome"] and state["lists"][0]["list"]["count"] == 6
     assert (
         client.post("/api/google/lists", json={"url": "https://example.com/x"}).status_code == 422
     )
@@ -741,6 +744,9 @@ def test_places_offered_to_a_list_are_those_the_model_says_belong(setup) -> None
             asked.append((title, members, candidates))
             return ["Christmas" not in c["name"] for c in candidates]
 
+        def kinds(self, lists, categories):
+            return ["other" for _ in lists]  # "Rome 🛒": its places say what it is for
+
     google.judge = Judge()
     client.post("/api/google/lists", json={"url": url})
     # Mercadona came in as a market (its list's places say what the list is for).
@@ -765,31 +771,117 @@ def test_places_offered_to_a_list_are_those_the_model_says_belong(setup) -> None
     assert state["lists"][0]["suggested"] == [ids["Roscioli"]]
 
 
-def test_a_place_whose_list_names_another_kind_is_asked_about_again(setup) -> None:
-    """A "market" in the list "סופרים" (a supermarket, named by no word) is put to the
-    model, once a run, which says what it is."""
+def test_a_place_keeps_the_kind_of_the_list_it_is_in(setup) -> None:
+    """A hotel kept in "בתי קפה" for its breakfast is a café, whatever its name says, and
+    so is one saved from the video its note links; a hotel in "ברים" is a bar, a "market"
+    in "סופרים" a shop. A place keeps its own kind where that is one of its lists' (gelato
+    also in the cafés) or a closer kind of one (a pizzeria in "מסעדות"). Places saved
+    before are put right on the next sync."""
     client, google, _ = setup
-    url = "https://maps.app.goo.gl/super2"
-    google.reader.lists[url] = GoogleList(
-        id="S2", title="סופרים", url=url, places=[GooglePlace(name="Mercadona", lat=41.9, lon=12.5)]
+    cafes, bars, food, gelato, shops = (
+        f"https://maps.app.goo.gl/{name}" for name in ("cafes", "bars", "food", "gelato", "shops")
     )
-    client.post("/api/google/lists", json={"url": url})
-    mercadona = next(p for p in client.get("/api/places").json() if p["name"] == "Mercadona")
-    assert mercadona["category"] == "shop"  # the list's kind, with no model
-    google.places.update(mercadona["id"], "local", category="market")
+    video = "https://www.tiktok.com/@romesomuch/video/1"
+    lists = {
+        gelato: ("גלידה", [GooglePlace(name="Giolitti", lat=41.9009, lon=12.4766)]),
+        cafes: (
+            "בתי קפה",
+            [
+                GooglePlace(name="Hotel de la Ville", lat=41.9058, lon=12.4823),
+                GooglePlace(name="The Hoxton, Rome", lat=41.9201, lon=12.4919),
+                GooglePlace(name="Giolitti", lat=41.9009, lon=12.4766),
+            ],
+        ),
+        bars: (
+            "ברים",
+            [GooglePlace(name="Hotel d'Inghilterra", lat=41.9049, lon=12.4805, note=video)],
+        ),
+        food: ("מסעדות", [GooglePlace(name="Sorbillo Pizzeria", lat=41.903, lon=12.47)]),
+        shops: ("סופרים", [GooglePlace(name="Mercadona", lat=41.9, lon=12.5)]),
+    }
+    for url, (title, places) in lists.items():
+        google.reader.lists[url] = GoogleList(id=title, title=title, url=url, places=places)
+        client.post("/api/google/lists", json={"url": url})
+
+    def kinds() -> dict[str, str]:
+        return {p["name"]: p["category"] for p in client.get("/api/places").json()}
+
+    expected = {
+        "Hotel de la Ville": "cafe",
+        "The Hoxton, Rome": "cafe",
+        "Hotel d'Inghilterra": "bar",
+        "Sorbillo Pizzeria": "pizzeria",
+        "Giolitti": "gelato",
+        "Mercadona": "shop",
+    }
+    assert {name: kinds()[name] for name in expected} == expected
+    # Saved from the video its note links, and from the list.
+    inghilterra = next(p for p in client.get("/api/places").json() if "Inghilterra" in p["name"])
+    assert inghilterra["sources"] == [video, bars]
+
+    # Saved before as their names or videos had them, the list not among their sources:
+    # put right.
+    by_name = {p["name"]: p["id"] for p in client.get("/api/places").json()}
+    for name, wrong in (
+        ("Hotel de la Ville", "hotel"),
+        ("Hotel d'Inghilterra", "hotel"),
+        ("Mercadona", "market"),
+    ):
+        google.places.update(by_name[name], "local", category=wrong, sources=[video])
+    client.post("/api/google/sync?force=true")
+    assert {name: kinds()[name] for name in expected} == expected
+
+
+def test_a_list_named_by_no_word_is_read_by_the_model_once_per_title(setup) -> None:
+    """ "מאפים" names bakeries by a word, even with nothing in it yet. "Sweet tooth" 🍨
+    names its kind by none, so the model reads it from its title, emoji and places, once
+    per title: its places take that kind and it is offered the saved places of it. Renamed,
+    it is read again; for no one kind, most of its places say what it is."""
+    client, google, ids = setup
+    pastries, sweet = "https://maps.app.goo.gl/pastries", "https://maps.app.goo.gl/sweet"
+    google.reader.lists[pastries] = GoogleList(id="P", title="מאפים", url=pastries)
+    google.reader.lists[sweet] = GoogleList(
+        id="SW",
+        title="Sweet tooth",
+        icon="🍨",
+        url=sweet,
+        places=[GooglePlace(name="Frigidarium", lat=41.8975, lon=12.4697)],
+    )
     asked: list[list[dict[str, str]]] = []
+    answer = "gelato"
 
-    class Classifier:
-        def classify(self, places, categories):
-            asked.append(places)
-            return ["shop" for _ in places]
+    class Judge:
+        def fits(self, title, members, candidates):
+            return [True for _ in candidates]
 
-    google.classifier = Classifier()
+        def kinds(self, lists, categories):
+            asked.append(lists)
+            return [answer for _ in lists]
+
+    google.judge = Judge()
+
+    def linked(state: dict, title: str) -> tuple[str, str]:
+        lst = next(x for x in state["lists"] if x["list"]["title"] == title)
+        return lst["kind"], lst["kind_from"]
+
+    state = client.post("/api/google/lists", json={"url": pastries}).json()
+    assert linked(state, "מאפים") == ("bakery", "title") and asked == []
+
+    state = client.post("/api/google/lists", json={"url": sweet}).json()
+    assert asked == [[{"title": "Sweet tooth", "emoji": "🍨", "places": "Frigidarium"}]]
+    assert linked(state, "Sweet tooth") == ("gelato", "title")
+    frigidarium = next(p for p in client.get("/api/places").json() if p["name"] == "Frigidarium")
+    assert frigidarium["category"] == "gelato"
+    sweet_tooth = next(x for x in state["lists"] if x["list"]["title"] == "Sweet tooth")
+    assert sweet_tooth["suggested"] == [ids["Giolitti"]]
     client.post("/api/google/sync?force=true")
-    client.post("/api/google/sync?force=true")
-    assert "Mercadona" in [p["name"] for p in asked[0]] and len(asked) == 1
-    kind = next(p["category"] for p in client.get("/api/places").json() if p["name"] == "Mercadona")
-    assert kind == "shop"
+    assert len(asked) == 1  # read once for its title
+
+    answer = "other"
+    google.reader.lists[sweet] = google.reader.lists[sweet].model_copy(update={"title": "Rome"})
+    state = client.post("/api/google/sync?force=true").json()
+    assert asked[-1][0]["title"] == "Rome"
+    assert linked(state, "Rome") == ("gelato", "places")
 
 
 def test_the_vatican_is_counted_in_rome(setup) -> None:

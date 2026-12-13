@@ -101,7 +101,21 @@ KEYWORDS: list[tuple[CategoryName, tuple[str, ...]]] = [
     ("street_food", ("street food", "אוכל רחוב", "food truck", "kiosk", "דוכן", "דוכנים")),
     (
         "bakery",
-        ("bakery", "boulangerie", "panificio", "forno", "panadería", "מאפיה", "מאפייה", "מאפיות"),
+        (
+            "bakery",
+            "boulangerie",
+            "panificio",
+            "forno",
+            "panadería",
+            "bagel*",
+            "מאפיה",
+            "מאפייה",
+            "מאפיות",
+            "מאפה",
+            "מאפים",
+            "בייגל",
+            "בייגלים",
+        ),
     ),
     ("cafe", ("cafe", "café", "caffè", "caffe", "coffee", "espresso", "קפה", "בית קפה")),
     # A sushi bar is sushi, and a ramen bar a restaurant, not bars.
@@ -133,7 +147,21 @@ KEYWORDS: list[tuple[CategoryName, tuple[str, ...]]] = [
     ("beach", ("beach", "spiaggia", "playa", "plage", "חוף", "חופים")),
     ("park", ("park", "parco", "parque", "garden", "giardino", "פארק", "פארקים", "גן")),
     ("viewpoint", ("viewpoint", "belvedere", "mirador", "lookout", "תצפית", "תצפיות")),
-    ("shop", ("shop", "store", "boutique", "חנות", "חנויות")),
+    ("attraction", ("attraction", "sights", "landmark", "אטרקציה", "אטרקציות")),
+    (
+        "shop",
+        (
+            "shop",
+            "store",
+            "boutique",
+            "delicatessen",
+            "חנות",
+            "חנויות",
+            "מעדניה",
+            "מעדנייה",
+            "מעדניות",
+        ),
+    ),
     (
         "restaurant",
         (
@@ -153,8 +181,17 @@ KEYWORDS: list[tuple[CategoryName, tuple[str, ...]]] = [
     ),
 ]
 # Kinds that are a closer kind of another: a pizzeria and a sushi place are restaurants,
-# so a list of pizzerias makes a "restaurant" in it a pizzeria.
-KIND_OF: dict[CategoryName, CategoryName] = {"pizzeria": "restaurant", "sushi": "restaurant"}
+# so a list of pizzerias makes a "restaurant" in it a pizzeria, and a pizzeria in a list
+# of restaurants stays one; a museum or a view is a sight, gelato a dessert.
+KIND_OF: dict[CategoryName, CategoryName] = {
+    "pizzeria": "restaurant",
+    "sushi": "restaurant",
+    "gelato": "dessert",
+    "museum": "attraction",
+    "viewpoint": "attraction",
+    "park": "attraction",
+    "beach": "attraction",
+}
 
 
 def refines(kind: CategoryName, general: CategoryName) -> bool:
@@ -163,9 +200,11 @@ def refines(kind: CategoryName, general: CategoryName) -> bool:
 
 
 # A keyword ending in "*" matches the start of a word: "pizz*" is pizza, pizzeria and
-# Pizzarium.
+# Pizzarium. One in Latin letters matches its plural too, as lists are named ("Bakeries",
+# "Beaches", "bares").
 # Hebrew joins "the", "in", "to" and "and" to the word: "המסעדה", "בשוק".
 _PREFIX = re.compile(r"^[הבלוכמש](?=[֐-׿]{2})")
+_HEBREW = re.compile(r"[֐-׿]")
 
 
 def _words(text: str) -> str:
@@ -177,15 +216,29 @@ def _words(text: str) -> str:
     return f" {' '.join(words)} | {' '.join(bare)} "
 
 
+def _forms(keyword: str) -> tuple[str, ...]:
+    """What a keyword matches in `_words`: the start of a word for "pizz*", else the whole
+    word, and in Latin letters its plural too."""
+    if keyword.endswith("*"):
+        return (f" {keyword[:-1]}",)
+    if _HEBREW.search(keyword):
+        return (f" {keyword} ",)
+    plural = f"{keyword[:-1]}ies" if keyword.endswith("y") else f"{keyword}es"
+    return (f" {keyword} ", f" {keyword}s ", f" {plural} ")
+
+
+_MATCHING = [
+    (category, [f for k in keywords for f in _forms(k)]) for category, keywords in KEYWORDS
+]
+
+
 def guess_category(*texts: str | None) -> CategoryName | None:
     """The category the first text that names one names, or None."""
     for text in texts:
         if not text:
             continue
         words = _words(text)
-        for category, keywords in KEYWORDS:
-            if any(
-                f" {k[:-1]}" in words if k.endswith("*") else f" {k} " in words for k in keywords
-            ):
+        for category, forms in _MATCHING:
+            if any(form in words for form in forms):
                 return category
     return None
