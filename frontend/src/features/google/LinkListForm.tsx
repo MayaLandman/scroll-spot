@@ -52,6 +52,9 @@ export function LinkListForm({ howOpen = false }: { howOpen?: boolean }) {
         </Button>
       </div>
       <p role="status" className="text-[14px]">
+        {/* Each place is saved with its town in every language: a long list takes a
+            minute, and says so. */}
+        {link.isPending && <span className="text-secondary">{t.google.linking}</span>}
         {link.isError && <span className="text-pin">{t.google.unreadable}</span>}
         {link.isSuccess && (
           <span className="text-success">

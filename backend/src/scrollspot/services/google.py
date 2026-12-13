@@ -277,10 +277,13 @@ class GoogleService:
         )
 
     def link(self, owner: str, url: str) -> GoogleState:
-        """Link a list by its share link, and save its places to My lists.
-        `ListUnavailable` if it can't be read."""
-        lst = self.lists.save(self.reader.read(url), owner)
+        """Link a list by its share link, and save its places to My lists. The list is
+        kept once its places are in, so it never shows half there ("0 in My lists") while
+        a long one comes in. `ListUnavailable` if it can't be read."""
+        lst = self.reader.read(url)
         added = self._import(owner, lst)
+        if not lst.places:  # nothing came in, so nothing kept it yet
+            self.lists.save(lst, owner)
         self._notes(owner)
         return self.state(owner, marked=self._mark(owner), added=added)
 

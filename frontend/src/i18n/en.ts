@@ -265,6 +265,7 @@ export const en: Strings = {
     linkPlaceholder: "Link to a Google Maps list",
     link: "Link",
     linked: "List linked",
+    linking: "Linking the list and adding its places to My lists. A long list can take a minute.",
     unreadable: "Couldn't read that list. In Google Maps, open it, tap Share and copy the link.",
     listMeta: (count, matched) =>
       `${count === 1 ? "1 place" : `${count} places`}, ${matched} also here`,
@@ -307,6 +308,8 @@ export const en: Strings = {
       "Google Maps opens them as a list. Save it, share it, and paste its link here to link it. Then we'll suggest more places that fit it.",
     moreSuggestions: (n) => (n === 1 ? "1 more suggestion" : `${n} more suggestions`),
     fewerSuggestions: "Fewer suggestions",
+    allLists: (n) => `Show all ${n} lists`,
+    fewerLists: "Show fewer lists",
     saveDay: "This day in Google Maps",
   },
   evidence: {

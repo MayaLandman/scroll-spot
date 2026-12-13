@@ -694,3 +694,22 @@ def test_a_place_from_a_list_takes_its_kind_from_its_name_or_list_never_its_note
     client.post("/api/google/sync?force=true")
     assert {name: kinds()[name] for name in expected} == expected
     assert (kinds()["Roscioli Sushi"], kinds()["Manta Ray"]) == ("sushi", "restaurant")
+
+
+def test_a_list_is_kept_once_its_places_are_in_and_an_empty_one_too(setup) -> None:
+    client, google, _ = setup
+    url, empty = "https://maps.app.goo.gl/big", "https://maps.app.goo.gl/empty"
+    google.reader.lists[url] = GoogleList(
+        id="B",
+        title="Rome",
+        url=url,
+        places=[GooglePlace(name="Pantheon", lat=41.8986, lon=12.4769)],
+    )
+    google.reader.lists[empty] = GoogleList(id="E", title="Desserts", url=empty, places=[])
+    state = client.post("/api/google/lists", json={"url": url}).json()
+    assert [(lst["list"]["title"], lst["matched"]) for lst in state["lists"]] == [("Rome", 1)]
+    state = client.post("/api/google/lists", json={"url": empty}).json()
+    assert {lst["list"]["title"]: lst["list"]["count"] for lst in state["lists"]} == {
+        "Rome": 1,
+        "Desserts": 0,
+    }

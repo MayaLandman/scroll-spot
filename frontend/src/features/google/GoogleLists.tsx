@@ -17,6 +17,14 @@ import { SaveToGoogleButton } from "./SaveToGoogle";
 
 /** Lists worth starting shown at first; the rest wait behind "more suggestions". */
 const SUGGESTIONS_SHOWN = 3;
+/** Linked lists shown before "Show all": with the tile to link one more, six tiles, full
+ * rows in two columns and in three. */
+const LISTS_SHOWN = 5;
+
+/** A list with something to do (places not in My lists yet, saved places that fit it, or
+ * none read from it) comes first; the rest keep their order. */
+const needsLook = ({ missing, suggested, list }: LinkedList) =>
+  missing > 0 || suggested.length > 0 || list.count === 0;
 
 const ago = (seconds: number, lang: string) =>
   timeAgo(new Date(seconds * 1000).toISOString(), lang);
@@ -32,6 +40,12 @@ export function GoogleLists() {
   const { last, syncing, refresh } = useLiveGoogleSync(true);
   const [open, setOpen] = useState<string | null>(null);
   const [linking, setLinking] = useState(false);
+  // Many lists don't all show: those with something to do first, the rest on asking
+  // (progressive disclosure, as "More suggestions" below does).
+  const [all, setAll] = useState(false);
+  const ordered = [...lists.filter(needsLook), ...lists.filter((l) => !needsLook(l))];
+  const shown = all ? ordered : ordered.slice(0, LISTS_SHOWN);
+  const hidden = lists.length - LISTS_SHOWN;
   const current = lists.find((l) => l.list.id === open) ?? null;
   const newest = Math.max(0, ...lists.map((l) => l.list.synced_at));
 
@@ -68,7 +82,7 @@ export function GoogleLists() {
         <p className="px-1 text-[14px] text-pin">{t.google.errors(last.errors.join(", "))}</p>
       )}
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-2">
-        {lists.map((item) => (
+        {shown.map((item) => (
           <li key={item.list.id}>
             <ListCard item={item} onOpen={() => setOpen(item.list.id)} />
           </li>
@@ -85,6 +99,23 @@ export function GoogleLists() {
           </button>
         </li>
       </ul>
+      {hidden > 0 && (
+        <Button
+          variant="secondary"
+          className="w-full"
+          aria-expanded={all}
+          icon={
+            all ? (
+              <ChevronUp className="size-4" aria-hidden />
+            ) : (
+              <ChevronDown className="size-4" aria-hidden />
+            )
+          }
+          onClick={() => setAll((v) => !v)}
+        >
+          {all ? t.google.fewerLists : t.google.allLists(lists.length)}
+        </Button>
+      )}
       {linking && <LinkListForm howOpen />}
       <ListsToCreate lists={lists} onLink={() => setLinking(true)} />
       <ListSheet item={current} onClose={() => setOpen(null)} />

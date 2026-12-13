@@ -22,8 +22,9 @@ vi.mock("../../api/preferences", () => ({
   useSetPreferences: () => ({ mutate: preferences.set }),
 }));
 
+const google = vi.hoisted(() => ({ lists: [] as unknown[] }));
 vi.mock("../../api/google", () => ({
-  useGoogle: () => ({ data: { lists: [] } }),
+  useGoogle: () => ({ data: { lists: google.lists } }),
   useLiveGoogleSync: () => ({ last: null, syncing: false, refresh: vi.fn() }),
 }));
 vi.mock("../../api/hooks", () => ({ usePlaces: () => ({ data: places }) }));
@@ -90,5 +91,33 @@ describe("how lists are organised", () => {
   it("by both, suggests each kind in each city", () => {
     show("both");
     expect(screen.getByText(/Restaurants in Rome · 5 saved/)).toBeTruthy();
+  });
+});
+
+describe("linked lists", () => {
+  // Seven linked lists; the fourth and sixth have something to do.
+  const linked = (n: number, todo = false) => ({
+    list: { id: `L${n}`, title: `List ${n}`, url: null, icon: null, count: 3, synced_at: 0 },
+    matched: 3,
+    missing: todo ? 1 : 0,
+    suggested: [],
+    entries: [],
+  });
+
+  it("show five, those with something to do first, and all of them on asking", async () => {
+    const user = userEvent.setup();
+    google.lists = [1, 2, 3, 4, 5, 6, 7].map((n) => linked(n, n === 4 || n === 6));
+    render(
+      <I18nProvider lang="en">
+        <GoogleLists />
+      </I18nProvider>,
+    );
+    const titles = () => screen.queryAllByText(/^List \d$/).map((el) => el.textContent);
+    expect(titles()).toEqual(["List 4", "List 6", "List 1", "List 2", "List 3"]);
+    await user.click(screen.getByRole("button", { name: "Show all 7 lists" }));
+    expect(titles()).toHaveLength(7);
+    await user.click(screen.getByRole("button", { name: "Show fewer lists" }));
+    expect(titles()).toHaveLength(5);
+    google.lists = [];
   });
 });

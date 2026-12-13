@@ -46,26 +46,36 @@ class Library:
             return None
 
     def city_in(self, place: PlaceFields, language: str) -> str | None:
-        """The place's town in a language, from the most certain source there is: the
-        map's name for the town at the pin, the map's records for the town's name, and
-        only then the fast model's transliteration."""
+        """The place's town in a language: the map's records for the town by its name and
+        country (asked once a town, so a list of forty places in one city costs one
+        question), else the map's name for the town at the pin, and only then the fast
+        model's transliteration."""
+        city = place.city or place.city_local
+        if city and place.country_code:
+            name = self._recorded_name(city, place.country_code, language)
+            if written_in(name, language):
+                return name
         if place.lat is not None and place.lon is not None:
             here = self.locality(place.lat, place.lon, language)
             if here and written_in(here.city, language):
                 return here.city
-        city = place.city or place.city_local
         return self.town_name(city, place.country_code, language) if city else None
+
+    def _recorded_name(self, city: str, country_code: str | None, language: str) -> str | None:
+        """A town's name in a language as the map's records have it (asked once a town)."""
+        if self.gazetteer is None:
+            return None
+        try:
+            return self.gazetteer.city_name(city, country_code, language)
+        except Exception as e:  # named another way instead
+            log.warning("city name unavailable", extra={"city": city, "error": str(e)})
+            return None
 
     def town_name(self, city: str, country_code: str | None, language: str) -> str | None:
         """A town's name in a language: the map's records, then the fast model."""
-        if self.gazetteer is not None:
-            try:
-                name = self.gazetteer.city_name(city, country_code, language)
-            except Exception as e:  # the model names it instead
-                log.warning("city name unavailable", extra={"city": city, "error": str(e)})
-                name = None
-            if written_in(name, language):
-                return name
+        name = self._recorded_name(city, country_code, language)
+        if written_in(name, language):
+            return name
         if self.translator is not None:
             try:
                 [name] = self.translator.translate([city], language, names=True)
