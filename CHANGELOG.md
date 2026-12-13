@@ -5,6 +5,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- **Sushi is a kind of its own: "Sushi restaurants" (״מסעדות סושי״, 🍣)**, from a place's name ("Zuma בר סושי", "Matsuri Sushi Bar") or its list ("סושי"), and from Google's "sushi_restaurant". A restaurant in a list of pizzerias or of sushi becomes one, and a restaurant whose name says pizzeria or sushi is one, put right on the next sync.
 - **A place's card stands whole from the first frame, as in Google Maps**: what is known shows at once (a saved place keeps the rating, price and hours from the last time its card opened), what is on its way holds its place in its size (no "loading…" line), the photo fades in over the kind's emoji, and a card opened again in the session shows everything at once. The map's details no longer wait for Wikipedia: what a place is comes apart (`GET /api/places/about`) and fills its place when it comes.
 - **A linked list's sheet opens on what to act on**: the saved places that fit it first, then notes that differ, and the list itself folded.
 - **On a computer, the link to open on the phone**: "Copy the link, to open on your phone" in the ready sheet copies the link itself, which the Google Maps app opens. The address the computer's browser shows once the list is open is no link for the phone: Google turns the link into a page the app for iPhone refuses.

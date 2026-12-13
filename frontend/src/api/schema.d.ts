@@ -779,7 +779,7 @@ export interface components {
              * @default other
              * @enum {string}
              */
-            category: "restaurant" | "pizzeria" | "street_food" | "cafe" | "bakery" | "dessert" | "gelato" | "bar" | "market" | "shop" | "hotel" | "attraction" | "museum" | "viewpoint" | "park" | "beach" | "other";
+            category: "restaurant" | "pizzeria" | "sushi" | "street_food" | "cafe" | "bakery" | "dessert" | "gelato" | "bar" | "market" | "shop" | "hotel" | "attraction" | "museum" | "viewpoint" | "park" | "beach" | "other";
             /** City */
             city: string | null;
             /** Country */
@@ -1322,7 +1322,7 @@ export interface components {
              * @default other
              * @enum {string}
              */
-            category?: "restaurant" | "pizzeria" | "street_food" | "cafe" | "bakery" | "dessert" | "gelato" | "bar" | "market" | "shop" | "hotel" | "attraction" | "museum" | "viewpoint" | "park" | "beach" | "other";
+            category?: "restaurant" | "pizzeria" | "sushi" | "street_food" | "cafe" | "bakery" | "dessert" | "gelato" | "bar" | "market" | "shop" | "hotel" | "attraction" | "museum" | "viewpoint" | "park" | "beach" | "other";
             /** City */
             city?: string | null;
             /** Country */
@@ -1547,7 +1547,7 @@ export interface components {
             /** In Google */
             in_google?: boolean | null;
             /** Category */
-            category?: ("restaurant" | "pizzeria" | "street_food" | "cafe" | "bakery" | "dessert" | "gelato" | "bar" | "market" | "shop" | "hotel" | "attraction" | "museum" | "viewpoint" | "park" | "beach" | "other") | null;
+            category?: ("restaurant" | "pizzeria" | "sushi" | "street_food" | "cafe" | "bakery" | "dessert" | "gelato" | "bar" | "market" | "shop" | "hotel" | "attraction" | "museum" | "viewpoint" | "park" | "beach" | "other") | null;
             /**
              * Why
              * @description The user's own note for the place
@@ -1640,7 +1640,7 @@ export interface components {
              * @default other
              * @enum {string}
              */
-            category: "restaurant" | "pizzeria" | "street_food" | "cafe" | "bakery" | "dessert" | "gelato" | "bar" | "market" | "shop" | "hotel" | "attraction" | "museum" | "viewpoint" | "park" | "beach" | "other";
+            category: "restaurant" | "pizzeria" | "sushi" | "street_food" | "cafe" | "bakery" | "dessert" | "gelato" | "bar" | "market" | "shop" | "hotel" | "attraction" | "museum" | "viewpoint" | "park" | "beach" | "other";
             /** City */
             city: string | null;
             /** Country */
@@ -1782,7 +1782,7 @@ export interface components {
              * @default other
              * @enum {string}
              */
-            category: "restaurant" | "pizzeria" | "street_food" | "cafe" | "bakery" | "dessert" | "gelato" | "bar" | "market" | "shop" | "hotel" | "attraction" | "museum" | "viewpoint" | "park" | "beach" | "other";
+            category: "restaurant" | "pizzeria" | "sushi" | "street_food" | "cafe" | "bakery" | "dessert" | "gelato" | "bar" | "market" | "shop" | "hotel" | "attraction" | "museum" | "viewpoint" | "park" | "beach" | "other";
             /** City */
             city: string | null;
             /** Country */

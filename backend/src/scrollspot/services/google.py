@@ -26,6 +26,7 @@ from scrollspot.domain.categories import (
     CategoryName,
     guess_category,
     known_category,
+    refines,
 )
 from scrollspot.domain.geo import metres
 from scrollspot.domain.google import (
@@ -430,17 +431,22 @@ class GoogleService:
         return guess_category(title) or "other"
 
     @staticmethod
-    def _recategorised(place: SavedPlace, title: str) -> CategoryName | None:
-        """The category of a place from a list, where the one it has is wrong by the rule
-        above: its name says another kind ("Zuma sushi bar"), or only words of its note
-        gave it one and the list is of another kind (a "bar" from a friend called Bar, in
-        the list "Pizzerias"). None where it stands."""
+    def _recategorised(place: SavedPlace, title: str | None) -> CategoryName | None:
+        """A place's category put right, None where it stands. Any place: a "restaurant"
+        whose name says what kind ("Sorbillo Pizzeria", "Zuma sushi bar"). A place from a
+        list (its title in hand): what its name says, else the list's kind, where the
+        list's says more ("Pizzerias" of a restaurant) or only words of its note gave the
+        one it has (a "bar" from a friend called Bar)."""
         named = guess_category(place.name)
         if named:
-            return named if named != place.category else None
-        listed = guess_category(title)
+            if named == place.category:
+                return None
+            return named if title is not None or refines(named, place.category) else None
+        listed = guess_category(title) if title else None
+        if not listed or listed == place.category:
+            return None
         by_note = place.category != "other" and guess_category(place.why) == place.category
-        return listed if listed and by_note and listed != place.category else None
+        return listed if by_note or refines(listed, place.category) else None
 
     def _fill_gaps(self, owner: str) -> None:
         """Places saved without a country or a category get them (the country of a saved
@@ -459,7 +465,7 @@ class GoogleService:
                 category = self._category(place.name, place.why, title)
                 if category != "other":
                     update["category"] = category
-            elif title is not None and (fixed := self._recategorised(place, title)):
+            elif fixed := self._recategorised(place, title):
                 update["category"] = fixed
             if not place.country_code and place.lat is not None and place.lon is not None:
                 near = _nearest(

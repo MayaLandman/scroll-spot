@@ -18,6 +18,7 @@ from pydantic import BeforeValidator
 CategoryName = Literal[
     "restaurant",
     "pizzeria",
+    "sushi",
     "street_food",
     "cafe",
     "bakery",
@@ -79,8 +80,9 @@ KEYWORDS: list[tuple[CategoryName, tuple[str, ...]]] = [
         ("bakery", "boulangerie", "panificio", "forno", "panadería", "מאפיה", "מאפייה", "מאפיות"),
     ),
     ("cafe", ("cafe", "café", "caffè", "caffe", "coffee", "espresso", "קפה", "בית קפה")),
-    # A sushi bar is a restaurant, not a bar.
-    ("restaurant", ("sushi", "סושי", "ramen", "ראמן", "izakaya", "איזקאיה")),
+    # A sushi bar is sushi, and a ramen bar a restaurant, not bars.
+    ("sushi", ("sushi", "סושי", "omakase", "אומקאסה", "temaki", "טמאקי")),
+    ("restaurant", ("ramen", "ראמן", "izakaya", "איזקאיה")),
     (
         "bar",
         ("bar", "bars", "pub", "wine bar", "cocktail", "enoteca", "bodega", "בר", "ברים", "פאב"),
@@ -110,6 +112,16 @@ KEYWORDS: list[tuple[CategoryName, tuple[str, ...]]] = [
         ),
     ),
 ]
+# Kinds that are a closer kind of another: a pizzeria and a sushi place are restaurants,
+# so a list of pizzerias makes a "restaurant" in it a pizzeria.
+KIND_OF: dict[CategoryName, CategoryName] = {"pizzeria": "restaurant", "sushi": "restaurant"}
+
+
+def refines(kind: CategoryName, general: CategoryName) -> bool:
+    """Whether `kind` says more of a place than `general` does (pizzeria of restaurant)."""
+    return KIND_OF.get(kind) == general
+
+
 # A keyword ending in "*" matches the start of a word: "pizz*" is pizza, pizzeria and
 # Pizzarium.
 # Hebrew joins "the", "in", "to" and "and" to the word: "המסעדה", "בשוק".

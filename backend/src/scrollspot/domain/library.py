@@ -103,6 +103,8 @@ _KINDS: dict[str, CategoryName] = {
     "food": "restaurant",
     "pizza_restaurant": "pizzeria",
     "pizzeria": "pizzeria",
+    "sushi_restaurant": "sushi",
+    "sushi": "sushi",
     "cafe": "cafe",
     "coffee_shop": "cafe",
     "bar": "bar",

@@ -12,7 +12,18 @@ from scrollspot.domain.verify import MISMATCH_BELOW, name_similarity
 # a cafe called "כיכר 44" with a square ("כיכר" means square), and a Hebrew name can't
 # be compared with the English one it returns, so the name check can't catch it.
 VENUES = frozenset(
-    {"restaurant", "cafe", "bar", "bakery", "pastry", "gelato", "pizzeria", "shop", "hotel"}
+    {
+        "restaurant",
+        "cafe",
+        "bar",
+        "bakery",
+        "pastry",
+        "gelato",
+        "pizzeria",
+        "sushi",
+        "shop",
+        "hotel",
+    }
 )
 NOT_VENUES = frozenset(
     {"highway", "place", "boundary", "landuse", "railway", "waterway", "natural"}

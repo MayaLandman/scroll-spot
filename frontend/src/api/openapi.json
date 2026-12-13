@@ -2341,6 +2341,7 @@
             "enum": [
               "restaurant",
               "pizzeria",
+              "sushi",
               "street_food",
               "cafe",
               "bakery",
@@ -3627,6 +3628,7 @@
             "enum": [
               "restaurant",
               "pizzeria",
+              "sushi",
               "street_food",
               "cafe",
               "bakery",
@@ -4304,6 +4306,7 @@
                 "enum": [
                   "restaurant",
                   "pizzeria",
+                  "sushi",
                   "street_food",
                   "cafe",
                   "bakery",
@@ -4574,6 +4577,7 @@
             "enum": [
               "restaurant",
               "pizzeria",
+              "sushi",
               "street_food",
               "cafe",
               "bakery",
@@ -4949,6 +4953,7 @@
             "enum": [
               "restaurant",
               "pizzeria",
+              "sushi",
               "street_food",
               "cafe",
               "bakery",
