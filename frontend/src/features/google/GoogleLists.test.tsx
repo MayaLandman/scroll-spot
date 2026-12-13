@@ -107,7 +107,7 @@ describe("linked lists", () => {
     section: null,
   });
 
-  it("show five, those with something to do first, and all of them on asking", async () => {
+  it("show six, those with something to do first, and all of them on asking", async () => {
     const user = userEvent.setup();
     google.lists = [1, 2, 3, 4, 5, 6, 7].map((n) => linked(n, n === 4 || n === 6));
     render(
@@ -116,11 +116,15 @@ describe("linked lists", () => {
       </I18nProvider>,
     );
     const titles = () => screen.queryAllByText(/^List \d$/).map((el) => el.textContent);
-    expect(titles()).toEqual(["List 4", "List 6", "List 1", "List 2", "List 3"]);
+    expect(titles()).toEqual(["List 4", "List 6", "List 1", "List 2", "List 3", "List 5"]);
+    // Linking one more is above them, not among them.
+    expect(screen.getByText("7 lists linked")).toBeTruthy();
+    const link = screen.getAllByRole("button", { name: "Link a list" });
+    expect(link.some((b) => b.closest("ul"))).toBe(false);
     await user.click(screen.getByRole("button", { name: "Show all 7 lists" }));
     expect(titles()).toHaveLength(7);
     await user.click(screen.getByRole("button", { name: "Show fewer lists" }));
-    expect(titles()).toHaveLength(5);
+    expect(titles()).toHaveLength(6);
     google.lists = [];
   });
 });

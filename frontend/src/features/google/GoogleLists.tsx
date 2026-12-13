@@ -18,9 +18,8 @@ import { SaveToGoogleButton } from "./SaveToGoogle";
 
 /** Lists worth starting shown at first; the rest wait behind "more suggestions". */
 const SUGGESTIONS_SHOWN = 3;
-/** Linked lists shown before "Show all": with the tile to link one more, six tiles, full
- * rows in two columns and in three. */
-const LISTS_SHOWN = 5;
+/** Linked lists shown before "Show all": full rows in two columns and in three. */
+const LISTS_SHOWN = 6;
 
 /** A list with something to do (places not in My lists yet, saved places that fit it, or
  * none read from it) comes first; the rest keep their order. */
@@ -82,24 +81,41 @@ export function GoogleLists() {
       {last && last.errors.length > 0 && (
         <p className="px-1 text-[14px] text-pin">{t.google.errors(last.errors.join(", "))}</p>
       )}
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-2">
-        {shown.map((item) => (
-          <li key={item.list.id}>
-            <ListCard item={item} onOpen={() => setOpen(item.list.id)} />
-          </li>
-        ))}
-        <li>
-          <button
-            type="button"
+      {lists.length > 0 ? (
+        // Linking one more is the lists' own action, above them where it always is: not a
+        // tile after the few shown, with the rest folded below it.
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1 pt-1">
+          <span className="text-[14px] text-secondary">{t.google.linkedCount(lists.length)}</span>
+          <Button
+            variant="secondary"
+            icon={<Plus className="size-4" aria-hidden />}
             onClick={() => setLinking((v) => !v)}
             aria-expanded={linking}
-            className="flex h-full min-h-32 w-full flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-hairline p-4 text-[15px] font-semibold text-secondary hover:border-accent hover:text-accent"
           >
-            <Plus className="size-5" aria-hidden />
             {t.google.addList}
-          </button>
-        </li>
-      </ul>
+          </Button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setLinking((v) => !v)}
+          aria-expanded={linking}
+          className="flex min-h-32 w-full flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-hairline p-4 text-[15px] font-semibold text-secondary hover:border-accent hover:text-accent"
+        >
+          <Plus className="size-5" aria-hidden />
+          {t.google.addList}
+        </button>
+      )}
+      {linking && <LinkListForm howOpen />}
+      {lists.length > 0 && (
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-2">
+          {shown.map((item) => (
+            <li key={item.list.id}>
+              <ListCard item={item} onOpen={() => setOpen(item.list.id)} />
+            </li>
+          ))}
+        </ul>
+      )}
       {hidden > 0 && (
         <Button
           variant="secondary"
@@ -117,7 +133,6 @@ export function GoogleLists() {
           {all ? t.google.fewerLists : t.google.allLists(lists.length)}
         </Button>
       )}
-      {linking && <LinkListForm howOpen />}
       <ListsToCreate lists={lists} onLink={() => setLinking(true)} />
       <ListSheet item={current} onClose={() => setOpen(null)} />
     </section>
