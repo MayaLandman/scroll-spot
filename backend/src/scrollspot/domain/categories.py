@@ -50,8 +50,25 @@ Category = Annotated[CategoryName, BeforeValidator(known_category)]
 
 # The more specific kinds first: a "pizza restaurant" is a pizzeria.
 KEYWORDS: list[tuple[CategoryName, tuple[str, ...]]] = [
-    ("pizzeria", ("pizz*", "pizzería", "פיצה", "פיצות", "פיצריה")),
-    ("gelato", ("gelat*", "ice cream", "helado", "heladería", "גלידה", "גלידריה")),
+    # Hebrew both ways it is spelt (פיצריה, פיצרייה), and in the plural a list is named in.
+    (
+        "pizzeria",
+        ("pizz*", "pizzería", "פיצה", "פיצות", "פיצריה", "פיצרייה", "פיצריית", "פיצריות"),
+    ),
+    (
+        "gelato",
+        (
+            "gelat*",
+            "ice cream",
+            "helado",
+            "heladería",
+            "גלידה",
+            "גלידות",
+            "גלידריה",
+            "גלידרייה",
+            "גלידריות",
+        ),
+    ),
     (
         "dessert",
         ("dessert", "desserts", "pastry", "pasticceria", "pâtisserie", "קינוח", "קינוחים"),
@@ -59,9 +76,11 @@ KEYWORDS: list[tuple[CategoryName, tuple[str, ...]]] = [
     ("street_food", ("street food", "אוכל רחוב", "food truck", "kiosk", "דוכן", "דוכנים")),
     (
         "bakery",
-        ("bakery", "boulangerie", "panificio", "forno", "panadería", "מאפייה", "מאפיות"),
+        ("bakery", "boulangerie", "panificio", "forno", "panadería", "מאפיה", "מאפייה", "מאפיות"),
     ),
     ("cafe", ("cafe", "café", "caffè", "caffe", "coffee", "espresso", "קפה", "בית קפה")),
+    # A sushi bar is a restaurant, not a bar.
+    ("restaurant", ("sushi", "סושי", "ramen", "ראמן", "izakaya", "איזקאיה")),
     (
         "bar",
         ("bar", "bars", "pub", "wine bar", "cocktail", "enoteca", "bodega", "בר", "ברים", "פאב"),

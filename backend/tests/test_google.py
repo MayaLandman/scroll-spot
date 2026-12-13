@@ -762,3 +762,41 @@ def test_places_fit_a_list_by_how_the_user_organises_lists(
     # linked, are in the Rome list.
     assert [names.get(i) for i in lists["Restaurants"]["suggested"]] == restaurants
     assert [names.get(i) for i in lists["Rome 🍝"]["suggested"]] == rome
+
+
+def test_a_place_from_a_list_takes_its_kind_from_its_name_or_list_never_its_note(setup) -> None:
+    """A friend called Bar in a note is no bar, and a sushi bar is a restaurant; places
+    categorised so before are put right on the next sync."""
+    client, google, _ = setup
+    google.classifier = None  # the list's kind decides where the name names none
+    pizza, sushi = "https://maps.app.goo.gl/pizza", "https://maps.app.goo.gl/sushi"
+    google.reader.lists[pizza] = GoogleList(
+        id="P",
+        title="פיצריות",
+        url=pizza,
+        places=[
+            GooglePlace(name="Sorbillo Roma Terenzio", lat=41.903, lon=12.47, note="בר ושני המליצו")
+        ],
+    )
+    google.reader.lists[sushi] = GoogleList(
+        id="S",
+        title="סושי",
+        url=sushi,
+        places=[GooglePlace(name="Zuma בר סושי", lat=41.9, lon=12.48)],
+    )
+    for url in (pizza, sushi):
+        client.post("/api/google/lists", json={"url": url})
+
+    def kinds() -> dict[str, str]:
+        return {p["name"]: p["category"] for p in client.get("/api/places").json()}
+
+    assert kinds()["Sorbillo Roma Terenzio"] == "pizzeria"
+    assert kinds()["Zuma בר סושי"] == "restaurant"
+
+    # Categorised by the note's words, or as a bar for "בר סושי", before: put right.
+    by_name = {p["name"]: p["id"] for p in client.get("/api/places").json()}
+    google.places.update(by_name["Sorbillo Roma Terenzio"], "local", category="bar")
+    google.places.update(by_name["Zuma בר סושי"], "local", category="bar")
+    client.post("/api/google/sync?force=true")
+    assert kinds()["Sorbillo Roma Terenzio"] == "pizzeria"
+    assert kinds()["Zuma בר סושי"] == "restaurant"

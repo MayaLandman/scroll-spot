@@ -22,6 +22,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - **One search field** (with its button inside: the app's green once there is something to look for, a quiet grey before) for adding a place and for a trip's map.
 
 ### Fixed
+- **A place from a list takes its kind from its name or its list, never from words in its note**: "בר ושני המליצו" (two friends) made a pizzeria a bar, and "Zuma בר סושי" was a bar; a sushi bar is a restaurant. Places categorised so before are put right on the next sync. Hebrew list names are read in the plural and both spellings ("פיצריות", "פיצרייה", "גלידריות").
 - **The top of a sheet's body is no longer cut**: its outline (the list's "Open the list" button) was clipped by the scrolling body.
 - **On an iPhone, "Open in Google Maps" opens the Google Maps app itself** (by the app's scheme for Google Maps links), not Safari first: there, Google turned the list into a page whose "open in the app" the app refused. "No Google Maps app? Open in the browser" keeps the link for a phone without it.
 - **Hebrew text quotes as Hebrew does, with ״…״**, in place of „…” and straight quotes (״מסעדות״, ״שמירה״); a test keeps every Hebrew string so.

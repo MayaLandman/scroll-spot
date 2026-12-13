@@ -420,13 +420,27 @@ class GoogleService:
         )
 
     def _category(self, name: str, note: str | None, title: str | None) -> CategoryName:
-        """A place's category from its own words ("Colom Restaurant"). The list's title
-        ("Gelato in Rome") is only a hint: with the fast model, it decides, title in hand;
-        without it, the title's kind is the best guess."""
-        own = guess_category(name, note)
+        """A place's category from its name ("Colom Restaurant"). The list's title
+        ("Gelato in Rome") is only a hint: with the fast model, it decides, title and note
+        in hand; without it, the title's kind is the best guess. Never the note's words
+        alone: a note is free text, and "בר ושני המליצו" is two friends, not a bar."""
+        own = guess_category(name)
         if own or self.classifier is not None:
             return own or "other"
         return guess_category(title) or "other"
+
+    @staticmethod
+    def _recategorised(place: SavedPlace, title: str) -> CategoryName | None:
+        """The category of a place from a list, where the one it has is wrong by the rule
+        above: its name says another kind ("Zuma sushi bar"), or only words of its note
+        gave it one and the list is of another kind (a "bar" from a friend called Bar, in
+        the list "Pizzerias"). None where it stands."""
+        named = guess_category(place.name)
+        if named:
+            return named if named != place.category else None
+        listed = guess_category(title)
+        by_note = place.category != "other" and guess_category(place.why) == place.category
+        return listed if listed and by_note and listed != place.category else None
 
     def _fill_gaps(self, owner: str) -> None:
         """Places saved without a country or a category get them (the country of a saved
@@ -440,11 +454,13 @@ class GoogleService:
             if videos:
                 update["why"] = why
                 update["sources"] = [*videos, *(s for s in place.sources if s not in videos)]
+            title = next((titles[s] for s in place.sources if s in titles), None)
             if place.category == "other":
-                title = next((titles[s] for s in place.sources if s in titles), None)
                 category = self._category(place.name, place.why, title)
                 if category != "other":
                     update["category"] = category
+            elif title is not None and (fixed := self._recategorised(place, title)):
+                update["category"] = fixed
             if not place.country_code and place.lat is not None and place.lon is not None:
                 near = _nearest(
                     [p for p in saved if p.country_code and p.id != place.id],
