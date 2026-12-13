@@ -59,6 +59,7 @@ def make_app(settings: Settings, tmp_path: Path):
         container.routes.router = None
         # Nor any model: tests that need one hand in a fake.
         container.google.classifier = None
+        container.google.judge = None
         container.discovery.translator = None
         container.discovery.encyclopedia = None
         container.translations.translator = None

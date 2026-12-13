@@ -1,0 +1,49 @@
+"""The fast model's small jobs: what it is asked, and how its replies are read."""
+
+from __future__ import annotations
+
+import json
+
+from scrollspot.adapters.llm.translate import (
+    _FastModel,
+    build_classify_prompt,
+    build_fits_prompt,
+)
+from scrollspot.domain.categories import CATEGORIES, guess_category
+
+
+class Scripted(_FastModel):
+    """A model that answers with what it is handed, and keeps what it was asked."""
+
+    def __init__(self, reply: dict) -> None:
+        self.reply = json.dumps(reply)
+        self.prompts: list[str] = []
+
+    def _complete(self, prompt: str) -> str:
+        self.prompts.append(prompt)
+        return self.reply
+
+
+def test_categories_come_with_what_they_are() -> None:
+    prompt = build_classify_prompt([{"name": "Mercadona", "list": "סופרים"}], CATEGORIES)
+    # A supermarket is a shop, not a market: the model is told so, not left to guess.
+    assert "- shop: a store: a boutique, a supermarket" in prompt
+    assert "not a supermarket" in prompt and '"list": "סופרים"' in prompt
+
+
+def test_a_list_judge_says_which_candidates_belong() -> None:
+    model = Scripted({"texts": ["no", "Yes"]})
+    candidates = [
+        {"name": "כיכר הבימה", "kind": "market", "note": "שוק כריסטמס"},
+        {"name": "Carrefour", "kind": "shop", "note": ""},
+    ]
+    assert model.fits("סופרים", ["Mercadona", "Spar"], candidates) == [False, True]
+    assert model.prompts[0] == build_fits_prompt("סופרים", ["Mercadona", "Spar"], candidates)
+    assert '"סופרים"' in model.prompts[0] and "Mercadona, Spar" in model.prompts[0]
+
+
+def test_supermarkets_are_shops_by_their_names() -> None:
+    for name in ("Supermercato", "Supermercado Dia", "סופר יודה", "סופרים", "מכולת השכונה"):
+        assert guess_category(name) == "shop", name
+    for name in ("Mercato Centrale", "שוק הכרמל"):
+        assert guess_category(name) == "market", name

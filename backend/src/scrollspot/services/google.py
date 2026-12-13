@@ -16,7 +16,7 @@ from urllib.parse import quote_plus
 
 import httpx
 
-from scrollspot.adapters.llm.translate import Classifier
+from scrollspot.adapters.llm.translate import Classifier, ListJudge
 from scrollspot.adapters.maps.google_places import NEAR_METRES
 from scrollspot.adapters.maps.maps_tools import MapsTools, NameQuery
 from scrollspot.adapters.maps.matching import SHORTLIST, shortlist_url
@@ -149,6 +149,8 @@ def _nearest(saved: list[SavedPlace], g: GooglePlace, km: float = 25) -> SavedPl
 
 
 CLASSIFY_BATCH = 40
+# Places the model judges for one list in a run.
+JUDGE_BATCH = 30
 SUGGEST_KM = 15
 SUGGEST_MAX = 20
 
@@ -186,7 +188,7 @@ def _fitting(
     def fits(p: SavedPlace) -> bool:
         return (kind is None or p.category == kind) and (lists_by == "kind" or near(p))
 
-    return [p for p in saved if p.id not in ids and fits(p)][:SUGGEST_MAX]
+    return [p for p in saved if p.id not in ids and fits(p)]
 
 
 class GoogleService:
@@ -200,9 +202,11 @@ class GoogleService:
         classifier: Classifier | None = None,
         finder: PlaceFinder | None = None,
         preferences: PreferenceRepository | None = None,
+        judge: ListJudge | None = None,
     ) -> None:
         self.places = places
         self.preferences = preferences
+        self.judge = judge
         self.lists = lists
         self.tools = tools
         self.finder = finder
@@ -267,10 +271,11 @@ class GoogleService:
         self, owner: str, marked: int = 0, errors: list[str] | None = None, added: int = 0
     ) -> GoogleState:
         saved = self.places.all(owner)
-        lists_by = self.preferences.get(owner).lists_by if self.preferences else "kind"
+        lists_by = self._lists_by(owner)
+        judged = self.judge is not None
         return GoogleState(
             enabled=self.tools is not None,
-            lists=[self._linked(lst, saved, lists_by) for lst in self.lists.all(owner)],
+            lists=[self._linked(lst, saved, lists_by, judged) for lst in self.lists.all(owner)],
             marked=marked,
             added=added,
             errors=errors or [],
@@ -285,6 +290,7 @@ class GoogleService:
         if not lst.places:  # nothing came in, so nothing kept it yet
             self.lists.save(lst, owner)
         self._notes(owner)
+        self._judge(owner)
         return self.state(owner, marked=self._mark(owner), added=added)
 
     def sync(self, owner: str, force: bool = False) -> GoogleState:
@@ -305,10 +311,12 @@ class GoogleService:
                 log.warning("google list unreadable", extra={"list": lst.id, "error": str(e)})
                 errors.append(lst.title)
                 continue
-            fresh = self.lists.save(fresh.model_copy(update={"imported": lst.imported}), owner)
+            kept = {"imported": lst.imported, "fits": lst.fits}
+            fresh = self.lists.save(fresh.model_copy(update=kept), owner)
             added += self._import(owner, fresh)
         self._fill_gaps(owner)
         self._notes(owner)
+        self._judge(owner)
         return self.state(owner, marked=self._mark(owner), errors=errors, added=added)
 
     def unlink(self, owner: str, list_id: str) -> bool:
@@ -466,13 +474,27 @@ class GoogleService:
 
     def _classify(self, owner: str, titles: dict[str, str]) -> None:
         """Places no word gave a category to ("Bao Bao - Ravioleria") are categorised by
-        the fast model, from their name, note and list, once per run."""
+        the fast model, from their name, note and list, once per run; and so are places
+        whose list names another kind than theirs (a "market" in the list "Supermarkets"):
+        the model, which knows the place, says which is right."""
         if self.classifier is None:
             return
+        kinds = {url: guess_category(title) for url, title in titles.items()}
+
+        def disagrees(place: SavedPlace) -> bool:
+            listed = next((kinds[s] for s in place.sources if kinds.get(s)), None)
+            return (
+                listed is not None
+                and listed != place.category
+                and guess_category(place.name) is None
+                and not refines(listed, place.category)
+                and not refines(place.category, listed)
+            )
+
         todo = [
             p
             for p in self.places.all(owner)
-            if p.category == "other" and p.id not in self._classified
+            if (p.category == "other" or disagrees(p)) and p.id not in self._classified
         ][:CLASSIFY_BATCH]
         if not todo:
             return
@@ -492,7 +514,7 @@ class GoogleService:
             return
         for place, answer in zip(todo, answers, strict=True):
             category = known_category(answer)
-            if category != "other":
+            if category not in ("other", place.category):
                 self.places.update(place.id, owner, category=category)
 
     def _mark(self, owner: str) -> int:
@@ -512,8 +534,40 @@ class GoogleService:
                 marked += 1
         return marked
 
+    def _lists_by(self, owner: str) -> ListsBy:
+        return self.preferences.get(owner).lists_by if self.preferences else "kind"
+
+    def _judge(self, owner: str) -> None:
+        """The places each list's kind and area offer it, judged by the fast model as the
+        list's keeper would (a list of supermarkets takes no Christmas market; it knows the
+        places, the words can't). Each verdict is kept with the list and asked once; a
+        place not judged yet isn't offered."""
+        if self.judge is None:
+            return
+        saved = self.places.all(owner)
+        lists_by = self._lists_by(owner)
+        for lst in self.lists.all(owner):
+            inside = [p for p in saved if any(same_place(p, g) for g in lst.places)]
+            todo = [p for p in _fitting(lst, inside, saved, lists_by) if p.id not in lst.fits]
+            todo = todo[:JUDGE_BATCH]
+            if not todo:
+                continue
+            asked = [
+                {"name": p.name, "kind": p.category, "city": p.city or "", "note": p.why}
+                for p in todo
+            ]
+            try:
+                verdicts = self.judge.fits(lst.title, [g.name for g in lst.places][:30], asked)
+            except Exception as e:  # the model is outside: any failure just waits a run
+                log.warning("list fit unavailable", extra={"list": lst.id, "error": str(e)})
+                continue
+            fits = {**lst.fits, **{p.id: v for p, v in zip(todo, verdicts, strict=True)}}
+            self.lists.save(lst.model_copy(update={"fits": fits}), owner)
+
     @staticmethod
-    def _linked(lst: GoogleList, saved: list[SavedPlace], lists_by: ListsBy) -> LinkedList:
+    def _linked(
+        lst: GoogleList, saved: list[SavedPlace], lists_by: ListsBy, judged: bool
+    ) -> LinkedList:
         inside = [p for p in saved if any(same_place(p, g) for g in lst.places)]
         missing = sum(1 for g in lst.places if not any(same_place(p, g) for p in saved))
         return LinkedList(
@@ -524,5 +578,11 @@ class GoogleService:
                 _entry(lst.id, g, next((p for p in saved if same_place(p, g)), None))
                 for g in lst.places
             ],
-            suggested=[p.id for p in _fitting(lst, inside, saved, lists_by)],
+            # Judged by the model where there is one: only places it said belong; without
+            # one, what the kind and the area offer.
+            suggested=[
+                p.id
+                for p in _fitting(lst, inside, saved, lists_by)
+                if lst.fits.get(p.id, not judged)
+            ][:SUGGEST_MAX],
         )

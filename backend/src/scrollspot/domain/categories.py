@@ -36,6 +36,30 @@ CategoryName = Literal[
     "other",
 ]
 CATEGORIES: tuple[str, ...] = get_args(CategoryName)
+
+# What each category is, for the fast model to tell them apart as a person would: a
+# supermarket is a shop, not a market; a Christmas fair is a market.
+CATEGORY_GUIDE: dict[CategoryName, str] = {
+    "restaurant": "a place to sit down for a meal (trattoria, bistro, steakhouse, ramen)",
+    "pizzeria": "a place for pizza",
+    "sushi": "a place for sushi (sushi bar, omakase)",
+    "street_food": "food to take away or eat standing (supplì, falafel, food truck, stall)",
+    "cafe": "coffee and a light bite",
+    "bakery": "bread and pastries to take away",
+    "dessert": "sweets, cakes and pastries (patisserie, dessert bar)",
+    "gelato": "ice cream",
+    "bar": "drinks: cocktails, wine, beer, pub",
+    "market": "an open-air, covered or seasonal market or fair, a food hall (a Christmas"
+    " market, a flea market, a farmers' market); not a supermarket",
+    "shop": "a store: a boutique, a supermarket, a grocery, a deli, a pharmacy, a mall",
+    "hotel": "a place to stay",
+    "attraction": "a sight or an experience (a monument, a square, a church, a tour)",
+    "museum": "a museum or a gallery",
+    "viewpoint": "a view over the city or the landscape",
+    "park": "a park or a garden",
+    "beach": "a beach",
+    "other": "none of these",
+}
 # Names used before the list was settled, or that models sometimes answer with.
 _ALIASES = {"pastry": "dessert", "food": "restaurant", "fast_food": "street_food"}
 
@@ -86,6 +110,22 @@ KEYWORDS: list[tuple[CategoryName, tuple[str, ...]]] = [
     (
         "bar",
         ("bar", "bars", "pub", "wine bar", "cocktail", "enoteca", "bodega", "בר", "ברים", "פאב"),
+    ),
+    # A supermarket is a shop, before the market its name holds a word of.
+    (
+        "shop",
+        (
+            "supermarket*",
+            "supermercat*",
+            "supermercad*",
+            "supermarché",
+            "grocery",
+            "סופר",
+            "סופרים",
+            "סופרמרקט",
+            "סופרמרקטים",
+            "מכולת",
+        ),
     ),
     ("market", ("market", "mercato", "mercado", "mercat", "marché", "שוק", "שווקים")),
     ("hotel", ("hotel", "hostel", "b&b", "albergo", "מלון", "מלונות")),

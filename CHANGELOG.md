@@ -5,6 +5,8 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- **The fast model judges which saved places belong in each list**, as its keeper would: the places a list's kind and area offer it are put to the model with the list's name and places, and only those it says belong are offered (a supermarket list takes no Christmas market). Each verdict is kept with the list and asked once; a place not judged yet isn't offered; changing how lists are organised judges the new ones at once.
+- **The fast model knows what each kind of place is** ("a supermarket is a shop, not a market; a Christmas fair is a market"), and is asked again about a place whose list names another kind than its own (a "market" in the list "סופרים").
 - **Many linked lists don't all show**: five, those with something to do first (places not in My lists yet, saved places that fit, nothing read from it), and "Show all 14 lists" for the rest, folding back with "Show fewer lists".
 - **Linking a list says what it is doing**: "Linking the list and adding its places to My lists. A long list can take a minute."
 - **A saved place shows its details at a glance, always, as a Google Maps list does**: under its name, its rating and price, whether it is open now, and today's hours. A place whose details were never seen, or not for three days, asks for them as it comes into view (not before: Google's terms allow no fetching ahead), and they are kept for next time. Its name, or that line, opens its whole card in its place (photo, the week's hours, address, phone, website, booking).
@@ -25,6 +27,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - **Notes as a feature of their own**: writing or changing a place's note in the app, the marks and the comparison where a linked list's note differs, "Copy summary for Google Maps" (in rows, cards, the guided adding and a video's results) and the hints to paste notes in Google Maps. They weighed the app down. A place still shows why it was saved (a list's note comes in with it, and follows the list) and where it was saved from.
 
 ### Fixed
+- **Supermarkets are shops, not markets**, by their names ("Supermercato", "סופר", "מכולת") and their lists ("סופרים").
 - **A list being linked no longer shows as "0 in My lists, not in My lists yet"** while its places come in: it is kept once they are in (an empty one too).
 - **Places from a list come in faster**: a town's name in Hebrew is asked once a town, not once a place (a list of 41 places in Rome asked OpenStreetMap, one question a second, for each).
 - **A place closed all day says "Closed today"**, once, not "Closed now · Closed".

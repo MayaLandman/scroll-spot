@@ -153,6 +153,7 @@ def build_container(
             classifier=translator,
             finder=finder,
             preferences=preferences,
+            judge=translator,
         ),
         library=library,
         geocoder=geocoder,

@@ -713,3 +713,80 @@ def test_a_list_is_kept_once_its_places_are_in_and_an_empty_one_too(setup) -> No
         "Rome": 1,
         "Desserts": 0,
     }
+
+
+def test_places_offered_to_a_list_are_those_the_model_says_belong(setup) -> None:
+    """A list of supermarkets whose places came in as markets (no word in its title says
+    otherwise) is offered the markets the kind finds; the model, which knows them, keeps
+    the Christmas market out.
+    Its verdicts are kept with the list and asked once, and a place it hasn't judged yet
+    isn't offered."""
+    client, google, ids = setup
+    url = "https://maps.app.goo.gl/super"
+    google.reader.lists[url] = GoogleList(
+        id="SUP",
+        title="Rome 🛒",
+        url=url,
+        places=[GooglePlace(name="Mercadona", lat=41.894, lon=12.473, place_id="M")],
+    )
+    for name in ("Giolitti", "Roscioli"):
+        google.places.update(ids[name], "local", category="market")
+    google.places.update(
+        ids["Giolitti"], "local", name="Christmas Market", why="Lights and mulled wine"
+    )
+    asked: list[tuple[str, list[str], list[dict[str, str]]]] = []
+
+    class Judge:
+        def fits(self, title, members, candidates):
+            asked.append((title, members, candidates))
+            return ["Christmas" not in c["name"] for c in candidates]
+
+    google.judge = Judge()
+    client.post("/api/google/lists", json={"url": url})
+    # Mercadona came in as a market (its list's places say what the list is for).
+    mercadona = next(p for p in client.get("/api/places").json() if p["name"] == "Mercadona")
+    google.places.update(mercadona["id"], "local", category="market")
+    state = client.post("/api/google/sync?force=true").json()
+    suggested = state["lists"][0]["suggested"]
+    assert suggested == [ids["Roscioli"]]
+    assert asked[-1][0] == "Rome 🛒" and asked[-1][1] == ["Mercadona"]
+    count = len(asked)
+    client.post("/api/google/sync?force=true")
+    assert len(asked) == count  # judged once, kept with the list
+
+    # A failing model offers nothing it hasn't judged, and tries again next run.
+    class Down:
+        def fits(self, title, members, candidates):
+            raise RuntimeError("model down")
+
+    google.places.update(ids["Manta Ray"], "local", category="market", lat=41.895, lon=12.474)
+    google.judge = Down()
+    state = client.post("/api/google/sync?force=true").json()
+    assert state["lists"][0]["suggested"] == [ids["Roscioli"]]
+
+
+def test_a_place_whose_list_names_another_kind_is_asked_about_again(setup) -> None:
+    """A "market" in the list "סופרים" (a supermarket, named by no word) is put to the
+    model, once a run, which says what it is."""
+    client, google, _ = setup
+    url = "https://maps.app.goo.gl/super2"
+    google.reader.lists[url] = GoogleList(
+        id="S2", title="סופרים", url=url, places=[GooglePlace(name="Mercadona", lat=41.9, lon=12.5)]
+    )
+    client.post("/api/google/lists", json={"url": url})
+    mercadona = next(p for p in client.get("/api/places").json() if p["name"] == "Mercadona")
+    assert mercadona["category"] == "shop"  # the list's kind, with no model
+    google.places.update(mercadona["id"], "local", category="market")
+    asked: list[list[dict[str, str]]] = []
+
+    class Classifier:
+        def classify(self, places, categories):
+            asked.append(places)
+            return ["shop" for _ in places]
+
+    google.classifier = Classifier()
+    client.post("/api/google/sync?force=true")
+    client.post("/api/google/sync?force=true")
+    assert "Mercadona" in [p["name"] for p in asked[0]] and len(asked) == 1
+    kind = next(p["category"] for p in client.get("/api/places").json() if p["name"] == "Mercadona")
+    assert kind == "shop"

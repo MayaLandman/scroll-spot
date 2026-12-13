@@ -11,6 +11,7 @@ from collections.abc import Callable, Sequence
 from typing import Any, Protocol
 
 from scrollspot.adapters.llm.base import LLMReplyError, parse_json_object
+from scrollspot.domain.categories import CATEGORY_GUIDE, known_category
 
 LANGUAGES = {"he": "Hebrew", "en": "English"}
 
@@ -27,7 +28,13 @@ class Chooser(Protocol):
     def choose(self, question: str, options: dict[str, str]) -> str: ...
 
 
-class FastModel(Translator, Classifier, Chooser, Protocol):
+class ListJudge(Protocol):
+    def fits(self, title: str, members: list[str], candidates: list[dict[str, str]]) -> list[bool]:
+        """Whether each candidate belongs in the list, as its keeper would judge."""
+        ...
+
+
+class FastModel(Translator, Classifier, Chooser, ListJudge, Protocol):
     """The fast model, for the small jobs."""
 
 
@@ -49,13 +56,33 @@ def build_prompt(texts: list[str], language: str, names: bool = False) -> str:
     )
 
 
+def _categories(categories: Sequence[str]) -> str:
+    """Each category with what it is, so the model tells them apart as a person would."""
+    return "\n".join(f"- {c}: {CATEGORY_GUIDE.get(known_category(c), c)}" for c in categories)
+
+
 def build_classify_prompt(places: list[dict[str, str]], categories: Sequence[str]) -> str:
     return (
-        "For each place, pick the one category that fits it best from this list: "
-        + ", ".join(categories)
-        + '. Use its name, and the note and the list it was saved in when given. "other" '
-        'only when none fits. Reply with only a JSON object {"texts": [...]}, one category '
-        "per place, in order.\n\n" + json.dumps({"places": places}, ensure_ascii=False)
+        "For each place, pick the one category that fits it best. Categories (name: what"
+        " it is):\n"
+        + _categories(categories)
+        + "\n\nUse what you know of the place, its name, and the note and the list it was"
+        ' saved in when given. "other" only when none fits. Reply with only a JSON object'
+        ' {"texts": [...]}, one category name per place, in order.\n\n'
+        + json.dumps({"places": places}, ensure_ascii=False)
+    )
+
+
+def build_fits_prompt(title: str, members: list[str], candidates: list[dict[str, str]]) -> str:
+    return (
+        f'A Google Maps list is called "{title}"'
+        + (f" and holds: {', '.join(members)}." if members else ".")
+        + " For each candidate place below, say whether someone who keeps this list would"
+        " put it in: the same kind of place the list is for (a supermarket list takes"
+        " supermarkets, not a Christmas market; a pizza list takes pizzerias), in the area"
+        " the list covers if it is about a place. Use what you know of each place, its"
+        ' kind and note. Reply with only a JSON object {"texts": [...]}, "yes" or "no" per'
+        " candidate, in order.\n\n" + json.dumps({"candidates": candidates}, ensure_ascii=False)
     )
 
 
@@ -89,6 +116,10 @@ class _FastModel:
 
     def choose(self, question: str, options: dict[str, str]) -> str:
         return parse_reply(self._complete(build_choose_prompt(question, options)), 1)[0]
+
+    def fits(self, title: str, members: list[str], candidates: list[dict[str, str]]) -> list[bool]:
+        reply = self._complete(build_fits_prompt(title, members, candidates))
+        return [a.casefold().startswith("y") for a in parse_reply(reply, len(candidates))]
 
 
 class ClaudeApiTranslator(_FastModel):

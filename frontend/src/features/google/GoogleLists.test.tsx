@@ -79,7 +79,7 @@ describe("how lists are organised", () => {
     show("kind");
     expect(screen.getByRole("radio", { name: "Kind of place" })).toHaveProperty("checked", true);
     await user.click(screen.getByRole("radio", { name: "City" }));
-    expect(preferences.set).toHaveBeenCalledWith({ lists_by: "place" });
+    expect(preferences.set).toHaveBeenCalledWith({ lists_by: "place" }, expect.anything());
   });
 
   it("decides the lists suggested to start", () => {

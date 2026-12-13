@@ -70,7 +70,7 @@ export function GoogleLists() {
         )}
       </div>
       <p className="px-1 text-[15px] text-secondary">{t.google.panelBody}</p>
-      <ListsByPicker />
+      <ListsByPicker onChange={refresh} />
       <p className="flex gap-2 rounded-2xl bg-soft px-4 py-3 text-[14px] text-secondary">
         <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
         {t.google.panelRich}
@@ -129,7 +129,7 @@ const LISTS_BY: ListsBy[] = ["kind", "place", "both"];
  * The lists suggested to start, and the places suggested for each list, follow it. Three
  * choices of one, each applied at once and changeable any time: a segmented control, its
  * choices real radio buttons (arrow keys move between them). */
-function ListsByPicker() {
+function ListsByPicker({ onChange }: { onChange: () => void }) {
   const { t } = useI18n();
   const current = usePreferences().data?.lists_by ?? "kind";
   const set = useSetPreferences();
@@ -144,7 +144,8 @@ function ListsByPicker() {
               name="lists-by"
               value={by}
               checked={current === by}
-              onChange={() => set.mutate({ lists_by: by })}
+              // The places it offers each list now are judged in the sync that follows.
+              onChange={() => set.mutate({ lists_by: by }, { onSuccess: onChange })}
               className="peer sr-only"
             />
             <span className="block rounded-full px-2 py-2 text-center text-[14px] font-semibold text-secondary transition-colors peer-checked:bg-surface peer-checked:text-ink peer-checked:shadow-[var(--shadow-card)] peer-focus-visible:ring-2 peer-focus-visible:ring-accent">

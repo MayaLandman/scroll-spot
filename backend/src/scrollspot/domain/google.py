@@ -54,6 +54,11 @@ class GoogleList(Schema):
         description="Places already saved to My lists from it once (removing one there "
         "doesn't bring it back on the next sync)",
     )
+    fits: dict[str, bool] = Field(
+        default_factory=dict,
+        description="By saved place id: whether the fast model judged it to belong in this "
+        "list, as its keeper would (a supermarket list takes no Christmas market)",
+    )
 
 
 class GoogleListSummary(Schema):
