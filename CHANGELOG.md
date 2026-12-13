@@ -19,6 +19,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - **One search field** (with its button inside: the app's green once there is something to look for, a quiet grey before) for adding a place and for a trip's map.
 
 ### Fixed
+- **Hebrew text quotes as Hebrew does, with ״…״**, in place of „…” and straight quotes (״מסעדות״, ״שמירה״); a test keeps every Hebrew string so.
 - **Saved places show at once everywhere.** A saved place joins the lists from the server's answer, and every view of saved places (the Google lists' counts, trips, found places' "saved") is fetched again after a save, a removal or a list's change; before, only the lists were. The offline copy of the places answers only offline: its 4-second timeout served the list from before a save whenever the server was slow right after it.
 - **A removed place leaves its trips.** Its stops stayed, and the trip counted places it no longer showed; upkeep clears such stops left from before, also for those with no places left.
 - **Places with a wrong pin are found in Google by their name in town.** "כיכר 44" was pinned by OpenStreetMap at a square 1.5 km away; not found near the pin, a place is looked for in its town by its very name, and found, takes Google's pin and address.
