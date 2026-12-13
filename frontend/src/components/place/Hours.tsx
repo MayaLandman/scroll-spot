@@ -12,12 +12,14 @@ export function Hours({ hours }: { hours: OpeningHours }) {
   const [week, setWeek] = useState(false);
   const days = weekOf(hours, lang);
   const today = days.find((d) => d.today);
-  const open = isOpen(hours);
+  // Closed all day is said once ("Closed today"), not as "closed now" and "closed".
+  const closedToday = !hours.always_open && today !== undefined && today.ranges.length === 0;
+  const open = closedToday ? null : isOpen(hours);
   const todayText = hours.always_open
     ? t.place.alwaysOpen
     : today?.ranges.length
       ? today.ranges.join(", ")
-      : t.place.closed;
+      : t.place.closedToday;
   return (
     <div className="flex gap-3">
       <Clock className="mt-0.5 size-4 shrink-0 text-tertiary" aria-hidden />

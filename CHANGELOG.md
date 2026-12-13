@@ -5,7 +5,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
-- **A saved place's details open from its row**: its name, or "Hours and details" under it, opens its card in its place (photo, rating, open now and the week's hours, address, phone, website, booking), and closing it returns to the row. Under the name, as in a Google Maps list, the rating, price and whether it is open now, from what was kept the last time its details were seen.
+- **A saved place shows its details at a glance, always, as a Google Maps list does**: under its name, its rating and price, whether it is open now, and today's hours. A place whose details were never seen, or not for three days, asks for them as it comes into view (not before: Google's terms allow no fetching ahead), and they are kept for next time. Its name, or that line, opens its whole card in its place (photo, the week's hours, address, phone, website, booking).
 - **Sushi is a kind of its own: "Sushi restaurants" (״מסעדות סושי״, 🍣)**, from a place's name ("Zuma בר סושי", "Matsuri Sushi Bar") or its list ("סושי"), and from Google's "sushi_restaurant". A restaurant in a list of pizzerias or of sushi becomes one, and a restaurant whose name says pizzeria or sushi is one, put right on the next sync.
 - **A place's card stands whole from the first frame, as in Google Maps**: what is known shows at once (a saved place keeps the rating, price and hours from the last time its card opened), what is on its way holds its place in its size (no "loading…" line), the photo fades in over the kind's emoji, and a card opened again in the session shows everything at once. The map's details no longer wait for Wikipedia: what a place is comes apart (`GET /api/places/about`) and fills its place when it comes.
 - **A linked list's sheet opens on what to act on**: the saved places that fit it first, and the list itself folded.
@@ -23,6 +23,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - **Notes as a feature of their own**: writing or changing a place's note in the app, the marks and the comparison where a linked list's note differs, "Copy summary for Google Maps" (in rows, cards, the guided adding and a video's results) and the hints to paste notes in Google Maps. They weighed the app down. A place still shows why it was saved (a list's note comes in with it, and follows the list) and where it was saved from.
 
 ### Fixed
+- **A place closed all day says "Closed today"**, once, not "Closed now · Closed".
 - **A place from a list takes its kind from its name or its list, never from words in its note**: "בר ושני המליצו" (two friends) made a pizzeria a bar, and "Zuma בר סושי" was a bar; a sushi bar is a restaurant. Places categorised so before are put right on the next sync. Hebrew list names are read in the plural and both spellings ("פיצריות", "פיצרייה", "גלידריות").
 - **The top of a sheet's body is no longer cut**: its outline (the list's "Open the list" button) was clipped by the scrolling body.
 - **On an iPhone, "Open in Google Maps" opens the Google Maps app itself** (by the app's scheme for Google Maps links), not Safari first: there, Google turned the list into a page whose "open in the app" the app refused. "No Google Maps app? Open in the browser" keeps the link for a phone without it.

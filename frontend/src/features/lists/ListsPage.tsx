@@ -451,7 +451,13 @@ function SavedRow({ place, lit }: { place: SavedPlace; lit: boolean }) {
     <PlaceRow
       lit={lit}
       onOpen={() => setOpen(true)}
-      facts={<FactsLine place={place} onOpen={() => setOpen(true)} />}
+      facts={
+        <FactsLine
+          place={place}
+          details={savedCard(place, lang).details}
+          onOpen={() => setOpen(true)}
+        />
+      }
       data={{
         id: place.id,
         name: nameOf(place, lang),

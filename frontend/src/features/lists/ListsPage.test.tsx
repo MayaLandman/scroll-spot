@@ -31,6 +31,21 @@ vi.mock("../../api/hooks", () => ({
   useUpdatePlace: () => ({ mutateAsync: vi.fn() }),
   useRefreshPlaces: () => vi.fn(),
 }));
+// Google's details for a place as it comes into view: Manta Ray's rating and hours.
+vi.mock("../../api/places", () => ({
+  usePlaceDetails: (key: { savedId: string } | null) => ({
+    isLoading: false,
+    data:
+      key && key.savedId === "Manta Ray"
+        ? {
+            rating: 4.4,
+            rating_count: 812,
+            price_level: 2,
+            hours: { always_open: true, periods: [], week: null, open_now: true },
+          }
+        : undefined,
+  }),
+}));
 vi.mock("../../components/place/PlaceCard", () => ({
   PlaceCard: ({ place, onClose }: { place: { name: string }; onClose: () => void }) => (
     <article aria-label={place.name}>
@@ -116,7 +131,7 @@ describe("removing a saved place", () => {
 });
 
 describe("a saved place's details", () => {
-  it("open in its place from its row, and close back to it", async () => {
+  it("show at a glance under its name, and its name opens them all in its place", async () => {
     const user = userEvent.setup();
     render(
       <MemoryRouter>
@@ -125,12 +140,13 @@ describe("a saved place's details", () => {
         </I18nProvider>
       </MemoryRouter>,
     );
-    const [details] = screen.getAllByRole("button", { name: /Hours and details/ });
-    await user.click(details!);
-    const card = screen.getByRole("article");
+    // No button to ask for them: they are there.
+    expect(screen.queryByRole("button", { name: /Hours and details/ })).toBeNull();
+    const glance = screen.getByRole("button", { name: /4\.4.*Open now.*Open 24 hours/ });
+    await user.click(glance);
+    const card = screen.getByRole("article", { name: "Manta Ray" });
     await user.click(within(card).getByRole("button", { name: "close" }));
     expect(screen.queryByRole("article")).toBeNull();
-    // Its name opens it too.
     await user.click(screen.getByRole("button", { name: "Manta Ray" }));
     expect(screen.getByRole("article", { name: "Manta Ray" })).toBeTruthy();
   });

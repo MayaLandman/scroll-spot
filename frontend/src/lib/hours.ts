@@ -76,3 +76,11 @@ export function weekOf(hours: OpeningHours, lang: string, now = new Date()): Day
     return { day, label: label(day), ranges: hoursOn(hours, day) ?? [], today: day === today };
   });
 }
+
+/** Today's openings at the place, "12:00–15:30" each: empty when closed today, null when
+ * the week isn't known. */
+export function todayHours(hours: OpeningHours, lang: string, now = new Date()): string[] | null {
+  if (hours.always_open) return ["00:00–24:00"];
+  if (!hours.week?.length && hours.periods.length === 0) return null;
+  return weekOf(hours, lang, now).find((d) => d.today)?.ranges ?? null;
+}
