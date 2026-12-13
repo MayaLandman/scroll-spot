@@ -63,6 +63,43 @@ describe("saving to Google Maps without a key", () => {
     expect(screen.getByText("Unknown")).toBeTruthy();
   });
 
+  it("on an iPhone, opens the places straight in the Google Maps app", async () => {
+    const user = userEvent.setup();
+    const agent = vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla (iPhone)");
+    render(
+      <I18nProvider lang="en">
+        <SaveToGoogleButton ids={["Known"]} />
+      </I18nProvider>,
+    );
+    await user.click(screen.getByRole("button", { name: "Save as a Google Maps list" }));
+    const app = screen.getByRole("link", { name: /Open in Google Maps/ });
+    expect(app.getAttribute("href")).toBe(
+      "comgooglemapsurl://maps.google.com/maps/@?api=1&map_action=shortlist&place_ids=G1",
+    );
+    expect(app.getAttribute("target")).toBeNull(); // an app, not a tab
+    // Without the app, the same link in the browser.
+    expect(screen.getByRole("link", { name: "Open in the browser" }).getAttribute("href")).toBe(
+      "https://maps.google.com/maps/@?api=1&map_action=shortlist&place_ids=G1",
+    );
+    agent.mockRestore();
+  });
+
+  it("on a computer, offers a code to save the places from the phone", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(pointer: fine)" }));
+    render(
+      <I18nProvider lang="en">
+        <SaveToGoogleButton ids={["Known"]} />
+      </I18nProvider>,
+    );
+    await user.click(screen.getByRole("button", { name: "Save as a Google Maps list" }));
+    expect(screen.getByText("Saving from your phone?")).toBeTruthy();
+    expect(await screen.findByAltText(/A code to scan/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy the link" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Open in the browser" })).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
   it("goes one by one at once when Google knows none of them", async () => {
     const user = userEvent.setup();
     render(

@@ -5,6 +5,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- **On a computer, the list to save from the phone**: the ready sheet shows a code for the phone's camera, which opens the places in the Google Maps app, and the link to copy. The address the computer's browser shows once the list is open is no link for the phone: Google turns the link into a page the app for iPhone refuses.
 - **How the user's Google Maps lists are organised is theirs to choose, any time: by kind of place ("Restaurants"), by city ("Rome"), or both ("Restaurants in Rome")**, kept with the account (a guest's choice comes along on signing in, unless the account has its own). The lists suggested to start follow it, and so do the places offered for each list: by kind, its kind from every city; by city, what is near its places (of its kind, if it is a list of one); by both, its kind near its places.
 - **A linked list's sheet shows first the places whose note there and here say different things**, each with both notes and what to do; the rest of the list follows.
 - **Every saved place has a summary, and says where it was saved from**: "Saved from a video" (its link, and watching it), "Saved from the list “…” in Google Maps" (opening the list), or "Saved in ScrollSpot" for a place found on the map or added by hand. The summary copied for Google Maps ends with the same lines, so every place has one to copy, also one with no note.
@@ -19,6 +20,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - **One search field** (with its button inside: the app's green once there is something to look for, a quiet grey before) for adding a place and for a trip's map.
 
 ### Fixed
+- **On an iPhone, "Open in Google Maps" opens the Google Maps app itself** (by the app's scheme for Google Maps links), not Safari first: there, Google turned the list into a page whose "open in the app" the app refused. "No Google Maps app? Open in the browser" keeps the link for a phone without it.
 - **Hebrew text quotes as Hebrew does, with ״…״**, in place of „…” and straight quotes (״מסעדות״, ״שמירה״); a test keeps every Hebrew string so.
 - **Saved places show at once everywhere.** A saved place joins the lists from the server's answer, and every view of saved places (the Google lists' counts, trips, found places' "saved") is fetched again after a save, a removal or a list's change; before, only the lists were. The offline copy of the places answers only offline: its 4-second timeout served the list from before a save whenever the server was slow right after it.
 - **A removed place leaves its trips.** Its stops stayed, and the trip counted places it no longer showed; upkeep clears such stops left from before, also for those with no places left.

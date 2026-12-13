@@ -8,12 +8,14 @@ import { Button, LinkButton } from "../../components/Button";
 import { Sheet } from "../../components/Sheet";
 import { useI18n } from "../../i18n/context";
 import { categoryLabel } from "../../lib/categories";
+import { isComputer, isIOS } from "../../lib/device";
 import { shortlistOf } from "../../lib/googleLists";
 import { nameOf, whyOf } from "../../lib/localize";
-import { googleMapsUrl } from "../../lib/mapsLinks";
+import { googleMapsUrl, inMapsApp } from "../../lib/mapsLinks";
 import { GuidedAdd } from "../guided/GuidedAdd";
-import { LinkListForm } from "./LinkListForm";
 import { useSummary } from "../notes/summary";
+import { LinkListForm } from "./LinkListForm";
+import { PhoneHandoff } from "./PhoneHandoff";
 
 /** Saves places in Google Maps as one list (one per 20 places: Google's limit). Takes the
  * saved places' ids, or a way to get them (saving a video's places first). When some are
@@ -224,6 +226,11 @@ function ListReady({
   const links = result?.links ?? [];
   // Parts open in turn: the next one to open is the one to press.
   const [opened, setOpened] = useState(0);
+  const next = Math.min(opened, links.length - 1);
+  // On an iPhone, straight into the Google Maps app; on a computer, also a code to save
+  // the list from the phone.
+  const [ios] = useState(isIOS);
+  const [computer] = useState(isComputer);
   const missing = (result?.unresolved ?? []).map((id) => names.get(id)).filter(Boolean);
 
   return (
@@ -249,8 +256,9 @@ function ListReady({
           {links.map((link, i) => (
             <LinkButton
               key={link.url}
-              href={link.url}
-              variant={i === Math.min(opened, links.length - 1) ? "primary" : "secondary"}
+              href={ios ? inMapsApp(link.url) : link.url}
+              newTab={!ios}
+              variant={i === next ? "primary" : "secondary"}
               className="h-12 text-[17px]"
               icon={<ExternalLink className="size-5" aria-hidden />}
               onClick={() => setOpened((n) => Math.max(n, i + 1))}
@@ -261,6 +269,29 @@ function ListReady({
             </LinkButton>
           ))}
         </div>
+        {ios && links.length > 0 && (
+          <p className="text-[14px] text-secondary">
+            {t.google.noApp}{" "}
+            <a
+              href={links[next]!.url}
+              target="_blank"
+              rel="noreferrer"
+              className="font-medium text-action underline-offset-2 hover:underline"
+            >
+              {t.google.inBrowser}
+            </a>
+          </p>
+        )}
+        {computer && links.length > 0 && (
+          <PhoneHandoff
+            url={links[next]!.url}
+            part={
+              links.length > 1
+                ? t.google.part(next + 1, links.length, links[next]!.count)
+                : undefined
+            }
+          />
+        )}
         {missing.length > 0 && (
           <div className="space-y-2 rounded-2xl bg-warning-soft px-4 py-3 text-[14px]">
             <p>

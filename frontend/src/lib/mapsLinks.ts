@@ -48,3 +48,11 @@ export function tidyAddress(text: string): string {
   }
   return parts.join(", ");
 }
+
+/** A Google Maps link that opens straight in the Google Maps app for iPhone, by the app's
+ * own scheme for Google Maps links, and not in Safari first: there Google turns a list of
+ * places into a page whose "open in the app" the app refuses. Only for a phone that has
+ * the app; elsewhere the link itself. */
+export function inMapsApp(url: string): string {
+  return url.replace(/^https?:\/\//, "comgooglemapsurl://");
+}

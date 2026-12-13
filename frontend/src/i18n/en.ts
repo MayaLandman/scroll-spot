@@ -220,6 +220,15 @@ export const en: Strings = {
         `Pick the list "${title}", not a new one. The places then show here in the list.`,
     },
     noneFound: "Google Maps couldn't find these places",
+    noApp: "No Google Maps app?",
+    inBrowser: "Open in the browser",
+    phone: {
+      title: "Saving from your phone?",
+      body: "Scan the code with your phone's camera, and the places open in the Google Maps app.",
+      code: "A code to scan that opens the places in Google Maps",
+      copy: "Copy the link",
+      copied: "Link copied",
+    },
     someInGoogleTitle: "Some are in Google Maps already",
     someInGoogle: (inGoogle, all) =>
       inGoogle === 1

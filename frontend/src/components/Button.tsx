@@ -60,6 +60,7 @@ export function LinkButton({
   variant = "secondary",
   className,
   onClick,
+  newTab = true,
 }: {
   href: string;
   icon?: ReactNode;
@@ -67,11 +68,13 @@ export function LinkButton({
   variant?: Variant;
   className?: string;
   onClick?: () => void;
+  /** Off for a link that opens an app, which would leave an empty tab behind. */
+  newTab?: boolean;
 }) {
   return (
     <a
       href={href}
-      target="_blank"
+      target={newTab ? "_blank" : undefined}
       rel="noreferrer"
       onClick={onClick}
       className={clsx(
