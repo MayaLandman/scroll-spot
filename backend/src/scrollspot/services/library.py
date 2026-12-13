@@ -6,8 +6,10 @@ list, whatever they came from."""
 from __future__ import annotations
 
 import logging
+from typing import TypeVar
 
 from scrollspot.adapters.llm.translate import Translator
+from scrollspot.domain.geo import as_travelled
 from scrollspot.domain.library import (
     LANGUAGES,
     Locality,
@@ -20,6 +22,8 @@ from scrollspot.domain.library import (
 from scrollspot.domain.ports import Gazetteer, PlaceRepository
 
 log = logging.getLogger(__name__)
+
+P = TypeVar("P", bound=PlaceFields)
 
 
 class Library:
@@ -86,6 +90,26 @@ class Library:
                 return name
         return None
 
+    @staticmethod
+    def out_of_enclave(place: PlaceFields) -> dict[str, object]:
+        """What moves a place in an enclave to the city it is counted in (the Vatican's
+        museums to Rome, Italy): its town named anew in every language. Nothing for a
+        place in none. Its address stays as the map has it."""
+        around = as_travelled(place.country_code)
+        if around is None:
+            return {}
+        code, country, city = around
+        localized = {
+            lang: words.model_copy(update={"city": None}) for lang, words in place.localized.items()
+        }
+        return {
+            "country_code": code,
+            "country": country,
+            "city": city,
+            "city_local": None,
+            "localized": localized,
+        }
+
     def located(self, place: NewPlace) -> NewPlace:
         """The place named after the town at its pin, in English, and its town named in
         every other language the app speaks, before it is stored: no place is saved with
@@ -106,6 +130,11 @@ class Library:
             if here and here.country_code and here.country_code != place.country_code:
                 update |= {"country_code": here.country_code, "country": here.country}
         place = place.model_copy(update=update) if update else place
+        return self.town_named(place.model_copy(update=self.out_of_enclave(place)))
+
+    def town_named(self, place: P) -> P:
+        """The place with its town named in every language the app speaks, where it isn't
+        yet."""
         localized = dict(place.localized)
         for lang in LANGUAGES:
             if lang == "en" or not (place.city or place.city_local) or place.city_in(lang):

@@ -457,6 +457,10 @@ class GoogleService:
                     update["category"] = category
             elif fixed := self._recategorised(place, title):
                 update["category"] = fixed
+            if moved := self.library.out_of_enclave(place):
+                # Its town in every language comes with the move, as for a new place.
+                named = self.library.town_named(place.model_copy(update=moved))
+                update |= {**moved, "localized": named.localized}
             if not place.country_code and place.lat is not None and place.lon is not None:
                 near = _nearest(
                     [p for p in saved if p.country_code and p.id != place.id],

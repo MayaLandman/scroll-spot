@@ -790,3 +790,49 @@ def test_a_place_whose_list_names_another_kind_is_asked_about_again(setup) -> No
     assert "Mercadona" in [p["name"] for p in asked[0]] and len(asked) == 1
     kind = next(p["category"] for p in client.get("/api/places").json() if p["name"] == "Mercadona")
     assert kind == "shop"
+
+
+def test_the_vatican_is_counted_in_rome(setup) -> None:
+    """A place in the Vatican belongs with Rome, Italy, as a traveller counts it: saved
+    there from now on, and put there on the next sync if it was saved as its own country.
+    Its address stays as the map has it."""
+    client, google, ids = setup
+    from scrollspot.domain.library import Locality
+
+    class Vatican:
+        def locality_at(self, lat, lon, language="en"):
+            return Locality(city=None, country_code="VA", country="Vatican City")
+
+        def city_name(self, city, country_code, language):
+            return {"he": "רומא"}.get(language) if city == "Rome" else None
+
+    google.library.gazetteer = Vatican()
+    url = "https://maps.app.goo.gl/vatican"
+    google.reader.lists[url] = GoogleList(
+        id="V",
+        title="Museums",
+        url=url,
+        places=[
+            GooglePlace(
+                name="Vatican Museums",
+                lat=41.9065,
+                lon=12.4536,
+                address="00120 Vatican City",
+                place_id="G-VM",
+            )
+        ],
+    )
+    client.post("/api/google/lists", json={"url": url})
+
+    def where(name: str) -> tuple:
+        p = next(p for p in client.get("/api/places").json() if p["name"] == name)
+        return p["country_code"], p["country"], p["city"], p["localized"]["he"]["city"]
+
+    assert where("Vatican Museums") == ("IT", "Italy", "Rome", "רומא")
+    vatican = next(p for p in client.get("/api/places").json() if p["name"] == "Vatican Museums")
+    assert vatican["address"] == "00120 Vatican City"
+
+    # Saved as a country of its own before: put in Rome on the next sync.
+    google.places.update(ids["Giolitti"], "local", country_code="VA", country="Vatican City")
+    client.post("/api/google/sync?force=true")
+    assert where("Giolitti") == ("IT", "Italy", "Rome", "רומא")
