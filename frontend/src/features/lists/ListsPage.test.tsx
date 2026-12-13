@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
@@ -29,6 +29,16 @@ vi.mock("../../api/hooks", () => ({
   useMe: () => ({ data: { guest: false } }),
   useDeletePlace: () => ({ mutate: remove, isPending: false }),
   useUpdatePlace: () => ({ mutateAsync: vi.fn() }),
+  useRefreshPlaces: () => vi.fn(),
+}));
+vi.mock("../../components/place/PlaceCard", () => ({
+  PlaceCard: ({ place, onClose }: { place: { name: string }; onClose: () => void }) => (
+    <article aria-label={place.name}>
+      <button type="button" onClick={onClose}>
+        close
+      </button>
+    </article>
+  ),
 }));
 vi.mock("../../api/google", () => ({
   useGoogleEnabled: () => true,
@@ -102,5 +112,26 @@ describe("removing a saved place", () => {
     expect(remove).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Remove?" }));
     expect(remove).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a saved place's details", () => {
+  it("open in its place from its row, and close back to it", async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <I18nProvider lang="en">
+          <ListsPage />
+        </I18nProvider>
+      </MemoryRouter>,
+    );
+    const [details] = screen.getAllByRole("button", { name: /Hours and details/ });
+    await user.click(details!);
+    const card = screen.getByRole("article");
+    await user.click(within(card).getByRole("button", { name: "close" }));
+    expect(screen.queryByRole("article")).toBeNull();
+    // Its name opens it too.
+    await user.click(screen.getByRole("button", { name: "Manta Ray" }));
+    expect(screen.getByRole("article", { name: "Manta Ray" })).toBeTruthy();
   });
 });

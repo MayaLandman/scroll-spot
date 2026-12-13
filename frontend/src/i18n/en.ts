@@ -134,6 +134,7 @@ export const en: Strings = {
     saved: "In your lists",
     fromVideo: "From the video",
     loading: "Loading details",
+    details: "Hours and details",
     position: (index: number, count: number) => `${index} of ${count}`,
     previous: "Previous place",
     next: "Next place",

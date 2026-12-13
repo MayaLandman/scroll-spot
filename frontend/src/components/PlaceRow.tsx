@@ -36,12 +36,18 @@ export function PlaceRow({
   data,
   actions,
   summary,
+  facts,
+  onOpen,
   lit = false,
 }: {
   data: PlaceRowData;
   actions?: ReactNode;
   /** In place of the why, quote and videos: a saved place's own summary. */
   summary?: ReactNode;
+  /** Under the name: the place at a glance (rating, open now). */
+  facts?: ReactNode;
+  /** Opens the place's details: its name is then the way there too. */
+  onOpen?: () => void;
   /** Just added or found: lit for a moment, so the eye finds it. */
   lit?: boolean;
 }) {
@@ -77,7 +83,19 @@ export function PlaceRow({
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline gap-x-2">
-          <h3 className="text-[18px] font-semibold leading-snug">{data.name}</h3>
+          <h3 className="text-[18px] font-semibold leading-snug">
+            {onOpen ? (
+              <button
+                type="button"
+                onClick={onOpen}
+                className="text-start underline-offset-4 hover:underline"
+              >
+                {data.name}
+              </button>
+            ) : (
+              data.name
+            )}
+          </h3>
           <span className="text-[15px] text-secondary">{data.place}</span>
         </div>
         {!data.hideCategory && (
@@ -89,6 +107,7 @@ export function PlaceRow({
             {category}
           </p>
         )}
+        {facts}
         {summary ?? (
           <>
             {data.why && (

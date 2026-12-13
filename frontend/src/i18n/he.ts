@@ -140,6 +140,7 @@ export const he = {
     saved: "שמור אצלך",
     fromVideo: "מהסרטון",
     loading: "טוען פרטים",
+    details: "שעות ופרטים",
     position: (index: number, count: number) => `${index} מתוך ${count}`,
     previous: "המקום הקודם",
     next: "המקום הבא",

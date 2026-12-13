@@ -122,6 +122,13 @@ export function useUpdatePlace() {
   });
 }
 
+/** Fetches the saved places again: after what the server keeps with them changed on the
+ * side (the rating and hours kept when a place's details were seen). */
+export function useRefreshPlaces(): () => void {
+  const client = useQueryClient();
+  return () => void client.invalidateQueries({ queryKey: keys.places });
+}
+
 export function useDeletePlace() {
   const client = useQueryClient();
   return useMutation({
