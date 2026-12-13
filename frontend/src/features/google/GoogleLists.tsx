@@ -9,6 +9,7 @@ import { Button } from "../../components/Button";
 import { useI18n } from "../../i18n/context";
 import { categoryEmoji, categoryLabel } from "../../lib/categories";
 import { listsToCreate, type ListToCreate } from "../../lib/googleLists";
+import { useKindOf } from "../lists/useKindOf";
 import { flag } from "../../lib/places";
 import { timeAgo } from "../../lib/time";
 import { LinkListForm } from "./LinkListForm";
@@ -167,7 +168,8 @@ function ListsToCreate({ lists, onLink }: { lists: LinkedList[]; onLink: () => v
   const places = usePlaces().data ?? [];
   const by = usePreferences().data?.lists_by ?? "kind";
   const [all, setAll] = useState(false);
-  const groups = listsToCreate(places, lists, by, lang);
+  const kindOf = useKindOf();
+  const groups = listsToCreate(places, lists, by, lang, kindOf);
   // Named as it would be in Google Maps: its kind, its city, or its kind in its city.
   const listName = ({ kind, city }: ListToCreate) => {
     const kindName = kind ? categoryLabel(t.categoriesPlural, kind) : null;

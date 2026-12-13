@@ -87,6 +87,9 @@ KEYWORDS: list[tuple[CategoryName, tuple[str, ...]]] = [
             "ice cream",
             "helado",
             "heladería",
+            "frozen yogurt",
+            "froyo",
+            "יוגורט",
             "גלידה",
             "גלידות",
             "גלידריה",
@@ -117,7 +120,21 @@ KEYWORDS: list[tuple[CategoryName, tuple[str, ...]]] = [
             "בייגלים",
         ),
     ),
-    ("cafe", ("cafe", "café", "caffè", "caffe", "coffee", "espresso", "קפה", "בית קפה")),
+    (
+        "cafe",
+        (
+            "cafe",
+            "café",
+            "caffè",
+            "caffe",
+            "coffee",
+            "coffee shop",
+            "espresso",
+            "קפה",
+            "בית קפה",
+            "בתי קפה",
+        ),
+    ),
     # A sushi bar is sushi, and a ramen bar a restaurant, not bars.
     ("sushi", ("sushi", "סושי", "omakase", "אומקאסה", "temaki", "טמאקי")),
     ("restaurant", ("ramen", "ראמן", "izakaya", "איזקאיה")),
@@ -180,6 +197,60 @@ KEYWORDS: list[tuple[CategoryName, tuple[str, ...]]] = [
         ),
     ),
 ]
+# Keywords that are a sort of their kind, not its name: a place they name is of the kind,
+# but a list titled by one is a kind of its own within it ("יוגורט" of gelato, "סופרים"
+# of shops).
+WITHIN: frozenset[str] = frozenset(
+    {
+        "frozen yogurt",
+        "froyo",
+        "יוגורט",
+        "bagel*",
+        "בייגל",
+        "בייגלים",
+        "omakase",
+        "אומקאסה",
+        "temaki",
+        "טמאקי",
+        "ramen",
+        "ראמן",
+        "izakaya",
+        "איזקאיה",
+        "trattoria",
+        "osteria",
+        "taverna",
+        "bistro",
+        "brasserie",
+        "pub",
+        "פאב",
+        "wine bar",
+        "cocktail",
+        "enoteca",
+        "bodega",
+        "food truck",
+        "kiosk",
+        "דוכן",
+        "דוכנים",
+        "supermarket*",
+        "supermercat*",
+        "supermercad*",
+        "supermarché",
+        "grocery",
+        "סופר",
+        "סופרים",
+        "סופרמרקט",
+        "סופרמרקטים",
+        "מכולת",
+        "boutique",
+        "delicatessen",
+        "מעדניה",
+        "מעדנייה",
+        "מעדניות",
+        "hostel",
+        "b&b",
+    }
+)
+
 # Kinds that are a closer kind of another: a pizzeria and a sushi place are restaurants,
 # so a list of pizzerias makes a "restaurant" in it a pizzeria, and a pizzeria in a list
 # of restaurants stays one; a museum or a view is a sight, gelato a dessert.
@@ -230,6 +301,31 @@ def _forms(keyword: str) -> tuple[str, ...]:
 _MATCHING = [
     (category, [f for k in keywords for f in _forms(k)]) for category, keywords in KEYWORDS
 ]
+# The forms of the keywords that name their kind as a whole.
+_NAMING = [
+    (category, [f for k in keywords if k not in WITHIN for f in _forms(k)])
+    for category, keywords in KEYWORDS
+]
+
+
+def _is_form(phrase: str, form: str) -> bool:
+    """Whether a whole phrase is what a keyword's form matches: the word (" bakery "), or
+    one word a "pizz*" keyword starts."""
+    if form.endswith(" "):
+        return form == f" {phrase} "
+    return " " not in phrase and f" {phrase}".startswith(form)
+
+
+def kind_named(title: str) -> CategoryName | None:
+    """The kind a title is the name of, all of it ("מאפים", "Bakeries", "בתי קפה"), not
+    only a word in it ("מסעדות איטלקיות", "Rome 🛒") or a sort of it ("יוגורט",
+    "סופרים")."""
+    words = re.findall(r"[\w&']+", unicodedata.normalize("NFKC", title).casefold())
+    for phrase in (" ".join(words), " ".join(_PREFIX.sub("", w) for w in words)):
+        for category, forms in _NAMING:
+            if phrase and any(_is_form(phrase, form) for form in forms):
+                return category
+    return None
 
 
 def guess_category(*texts: str | None) -> CategoryName | None:

@@ -29,22 +29,16 @@ import { savedCard, type MapPoint } from "../../lib/cards";
 import { placesMap } from "../../lib/myMaps";
 import { PlaceRow } from "../../components/PlaceRow";
 import { useI18n } from "../../i18n/context";
-import {
-  categoriesOf,
-  groupByCategory,
-  groupByCity,
-  groupByCountry,
-  type CityGroup,
-  type CountryGroup,
-} from "../../lib/grouping";
+import { groupByCity, groupByCountry, type CityGroup, type CountryGroup } from "../../lib/grouping";
+import { groupByKind, type Kind } from "../../lib/kinds";
 import { nameOf, whyOf } from "../../lib/localize";
 import { googleMapsUrl } from "../../lib/mapsLinks";
 import { flag } from "../../lib/places";
-import { categoryNamed, placeMatches } from "../../lib/search";
+import { kindNamed, placeMatches } from "../../lib/search";
 import { useGoogleEnabled } from "../../api/google";
 import { SignInPanel } from "../account/AccountSheet";
 import { GoogleLists } from "../google/GoogleLists";
-import { CategoryChips } from "./CategoryChips";
+import { KindChips } from "./KindChips";
 import { MyMapButton } from "../google/MyMapButton";
 import { SaveToGoogleButton } from "../google/SaveToGoogle";
 import { PlaceSummary } from "../notes/PlaceSummary";
@@ -52,7 +46,8 @@ import { useMyMapWords } from "../google/useMyMapWords";
 import { GuidedAdd } from "../guided/GuidedAdd";
 import { AddPlaceSheet } from "./AddPlace";
 import { FactsLine } from "./FactsLine";
-import { categoryEmoji, categoryLabel } from "../../lib/categories";
+import { categoryLabel } from "../../lib/categories";
+import { useKindOf } from "./useKindOf";
 
 export function ListsPage() {
   const { t, lang } = useI18n();
@@ -65,17 +60,20 @@ export function ListsPage() {
   const [reveal, setReveal] = useState<string | null>(null);
   const [lit, setLit] = useState<string | null>(null);
   const all = useMemo(() => places.data ?? [], [places.data]);
-  const categories = useMemo(() => categoriesOf(all), [all]);
-  // Searching a category's name ("שווקים") filters by it, and its chip lights up.
-  const named = categoryNamed(q, categories);
-  const category = named ?? picked;
+  // Places by kind as the user's own Google Maps lists divide them ("יוגורט").
+  const kindOf = useKindOf();
+  const groups = useMemo(() => groupByKind(all, kindOf), [all, kindOf]);
+  const kinds = groups.map((g) => g.kind);
+  // Searching a kind's name ("שווקים", "יוגורט") filters by it, and its chip lights up.
+  const named = kindNamed(q, kinds);
+  const kind = named ?? kinds.find((k) => k.key === picked) ?? null;
   const countries = useMemo(() => {
     const visible = all.filter(
-      (p) => (!category || p.category === category) && (named || placeMatches(p, q, lang)),
+      (p) => (!kind || kindOf(p).key === kind.key) && (named || placeMatches(p, q, lang)),
     );
     const cities = groupByCity(visible, t.lists.unknownCity, lang);
     return groupByCountry(cities, lang, t.lists.unknownCountry);
-  }, [all, category, named, q, t, lang]);
+  }, [all, kind, kindOf, named, q, t, lang]);
   const search = (value: string) => setParams(value ? { q: value } : {}, { replace: true });
   // ?add=<name> opens adding a place by hand, with that name looked for (from the top bar).
   const adding = params.get("add");
@@ -176,10 +174,15 @@ export function ListsPage() {
             </button>
           )}
         </label>
-        {categories.length > 1 && (
-          <CategoryChips categories={categories} counts={all} selected={category} onPick={pick} />
+        {kinds.length > 1 && (
+          <KindChips
+            kinds={kinds}
+            count={(key) => groups.find((g) => g.kind.key === key)?.places.length ?? 0}
+            selected={kind?.key ?? null}
+            onPick={pick}
+          />
         )}
-        {!category && categories.some((c) => c !== "other") && (
+        {!kind && kinds.some((k) => k.category !== "other") && (
           <p className="px-1 text-[14px] text-secondary">{t.lists.pickToSave}</p>
         )}
       </header>
@@ -198,7 +201,12 @@ export function ListsPage() {
             {countries.length ? t.lists.results(q) : t.lists.noResults}
           </p>
         )}
-        {category && category !== "other" && <KindSummary kind={category} places={all} />}
+        {kind && kind.key !== "other" && (
+          <KindSummary
+            kind={kind}
+            places={groups.find((g) => g.kind.key === kind.key)?.places ?? []}
+          />
+        )}
         {countries.map((country) => (
           // Keyed by the search too: a new search opens every section it found something in.
           <CountrySection
@@ -214,25 +222,24 @@ export function ListsPage() {
   );
 }
 
-/** The kind of place picked, over the places below: how many, from every list, how many
+/** The kind of place picked, over the places below: how many, from every city, how many
  * are in Google Maps, and all of them a tap from one Google Maps list ("Other" is no kind
  * of its own, so it gets none). */
-function KindSummary({ kind, places }: { kind: string; places: SavedPlace[] }) {
+function KindSummary({ kind, places }: { kind: Kind; places: SavedPlace[] }) {
   const { t } = useI18n();
-  const ofKind = places.filter((p) => p.category === kind);
-  const done = ofKind.filter((p) => p.in_google).length;
+  const done = places.filter((p) => p.in_google).length;
   return (
     <section className="space-y-3 rounded-3xl bg-soft p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 className="flex items-center gap-2 text-[25px] font-semibold">
-          <span aria-hidden>{categoryEmoji(kind)}</span>
-          {categoryLabel(t.categoriesPlural, kind)}
+          <span aria-hidden>{kind.emoji}</span>
+          {kind.label}
         </h2>
-        <span className="text-[13px] text-secondary">{t.lists.kindMeta(ofKind.length, done)}</span>
+        <span className="text-[13px] text-secondary">{t.lists.kindMeta(places.length, done)}</span>
       </div>
       <SaveToGoogleButton
-        ids={ofKind.map((p) => p.id)}
-        variant={saveVariant(done, ofKind.length)}
+        ids={places.map((p) => p.id)}
+        variant={saveVariant(done, places.length)}
       />
     </section>
   );
@@ -320,7 +327,8 @@ function CitySection({
   const words = useMyMapWords();
   const done = group.places.filter((p) => p.in_google).length;
   const pending = group.places.filter((p) => !p.in_google);
-  const categories = groupByCategory(group.places);
+  const kindOf = useKindOf();
+  const kinds = groupByKind(group.places, kindOf);
 
   const points: MapPoint[] = group.places.flatMap((p) =>
     p.lat != null && p.lon != null
@@ -374,24 +382,21 @@ function CitySection({
         />
       )}
 
-      {categories.map(({ category, places }) => (
+      {kinds.map(({ kind, places }) => (
         <Fold
-          key={category}
+          key={kind.key}
           defaultOpen={open}
           className="rounded-3xl bg-soft px-3 py-1"
           summary={
             <h4 className="flex items-center gap-2.5 text-[19px] font-semibold">
-              <CategoryBadge category={category} size="sm" />
-              {categoryLabel(t.categoriesPlural, category)}
+              <CategoryBadge category={kind.category} emoji={kind.emoji} size="sm" />
+              {kind.label}
               <span className="font-normal text-secondary">{places.length}</span>
             </h4>
           }
         >
-          {categories.length > 1 && (
-            <KindSave
-              places={places}
-              name={t.lists.saveKind(categoryLabel(t.categoriesPlural, category), group.city)}
-            />
+          {kinds.length > 1 && (
+            <KindSave places={places} name={t.lists.saveKind(kind.label, group.city)} />
           )}
           <ul className="space-y-3 pb-3">
             {places.map((place) => (

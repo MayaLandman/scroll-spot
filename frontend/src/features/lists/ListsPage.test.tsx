@@ -55,7 +55,9 @@ vi.mock("../../components/place/PlaceCard", () => ({
     </article>
   ),
 }));
+const google = vi.hoisted(() => ({ lists: [] as unknown[] }));
 vi.mock("../../api/google", () => ({
+  useGoogle: () => ({ data: { lists: google.lists } }),
   useGoogleEnabled: () => true,
   useListTitles: () => () => null,
 }));
@@ -149,5 +151,51 @@ describe("a saved place's details", () => {
     expect(screen.queryByRole("article")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Manta Ray" }));
     expect(screen.getByRole("article", { name: "Manta Ray" })).toBeTruthy();
+  });
+});
+
+describe("the user's own lists divide places", () => {
+  // Gelato in Rome: one from the user's yogurt list, one saved from a video.
+  const yogurt = "https://maps.app.goo.gl/yogurt";
+  const linked = (id: string, title: string, icon: string, section: "kind" | "own") => ({
+    list: { id, title, url: `https://maps.app.goo.gl/${id}`, icon, count: 1, synced_at: 0 },
+    kind: "gelato",
+    kind_from: "title",
+    section,
+    matched: 1,
+    missing: 0,
+    suggested: [],
+    entries: [],
+  });
+
+  it("by their names: a kind's list names it, and a kind of its own stands apart", async () => {
+    const user = userEvent.setup();
+    places.push(
+      savedPlace({ id: "MYKA", category: "gelato", sources: [yogurt] }),
+      savedPlace({ id: "Giolitti", category: "gelato", sources: ["https://t.co/v"] }),
+    );
+    google.lists = [
+      linked("gelato", "גלידה", "🍦", "kind"),
+      linked("yogurt", "יוגורט", "🍨", "own"),
+    ];
+    render(
+      <MemoryRouter>
+        <I18nProvider lang="en">
+          <ListsPage />
+        </I18nProvider>
+      </MemoryRouter>,
+    );
+    await user.click(screen.getByRole("heading", { name: "Rome" }));
+    expect(screen.getByRole("heading", { level: 4, name: /גלידה\s*1/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 4, name: /יוגורט\s*1/ })).toBeTruthy();
+    expect(screen.queryByText(/Gelato/)).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: /יוגורט/, pressed: false }));
+    expect(screen.getByRole("heading", { level: 2, name: /יוגורט/ })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "save" })[0]!.getAttribute("data-ids")).toBe(
+      "MYKA",
+    );
+    places.splice(-2);
+    google.lists = [];
   });
 });

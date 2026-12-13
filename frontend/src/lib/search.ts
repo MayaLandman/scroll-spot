@@ -3,6 +3,7 @@ import { strings } from "../i18n/strings";
 import { extractLinks } from "./links";
 import { cityName, countryName } from "./localize";
 import { categoryLabel } from "./categories";
+import type { Kind } from "./kinds";
 
 export type Suggestion =
   | { kind: "link"; urls: string[] }
@@ -108,4 +109,14 @@ export function categoryNamed(text: string, categories: string[]): string | null
       ),
     ) ?? null
   );
+}
+
+/** The kind a search names: a list's name ("יוגורט"), or a kind of the app's in either
+ * language ("שווקים", "Cafés"), or null. */
+export function kindNamed(text: string, kinds: Kind[]): Kind | null {
+  const q = norm(text);
+  if (!q) return null;
+  const builtIn = kinds.filter((k) => k.key === k.category).map((k) => k.category);
+  const category = categoryNamed(text, builtIn);
+  return kinds.find((k) => norm(k.label) === q) ?? kinds.find((k) => k.key === category) ?? null;
 }

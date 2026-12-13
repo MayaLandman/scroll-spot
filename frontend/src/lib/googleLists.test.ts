@@ -6,16 +6,28 @@ import type { ListsBy } from "../api/preferences";
 import { savedPlace } from "../test/savedPlace";
 import type { Category } from "./categories";
 import { cityOfList, listsToCreate, shortlistOf } from "./googleLists";
+import { kindsBy } from "./kinds";
+import { strings } from "../i18n/strings";
 
-const place = (id: string, category: Category) => ({ id, category }) as SavedPlace;
-/** A linked list as the server sends it: the kind its title names, if any. */
-const linked = (title: string, saved: string[] = [], kind: Category | null = null) =>
+const place = (id: string, category: Category, sources: string[] = []) =>
+  ({ id, category, sources }) as unknown as SavedPlace;
+/** A linked list as the server sends it: the kind its title names, if any, and what it is
+ * to the division of places (the whole of its kind, unless said otherwise). */
+const linked = (
+  title: string,
+  saved: string[] = [],
+  kind: Category | null = null,
+  section: "kind" | "own" | null = kind ? "kind" : null,
+) =>
   ({
-    list: { title },
+    list: { id: title, title, url: `https://maps.app.goo.gl/${title}`, icon: null },
     entries: saved.map((saved_id) => ({ name: saved_id, saved_id })),
     kind,
     kind_from: kind ? "title" : null,
+    section,
   }) as unknown as LinkedList;
+const create = (places: SavedPlace[], lists: LinkedList[], by: ListsBy) =>
+  listsToCreate(places, lists, by, "en", kindsBy(lists, strings.en.categoriesPlural));
 
 describe("Google lists to create", () => {
   const places = [
@@ -26,8 +38,8 @@ describe("Google lists to create", () => {
   ];
 
   it("offers a list for every kind with no list yet, one place is enough", () => {
-    const of = (lists: LinkedList[]) =>
-      listsToCreate(places, lists, "kind", "en").map((g) => [g.kind, g.places.length]);
+    const of = (lists: LinkedList[], among = places) =>
+      create(among, lists, "kind").map((g) => [g.kind, g.places.length]);
     expect(of([])).toEqual([
       ["restaurant", 4],
       ["bakery", 3],
@@ -40,6 +52,15 @@ describe("Google lists to create", () => {
     // "מאפים" is the bakery list, however its title is spelt: the server says so.
     expect(of([linked("מאפים", [], "bakery")])).toEqual([
       ["restaurant", 4],
+      ["cafe", 2],
+    ]);
+    // A list that is a kind of its own holds the places saved from it: the rest of its
+    // kind are still offered a list.
+    const yogurt = linked("יוגורט", [], "bakery", "own");
+    const fromYogurt = place("y1", "bakery", ["https://maps.app.goo.gl/יוגורט"]);
+    expect(of([yogurt], [...places, fromYogurt])).toEqual([
+      ["restaurant", 4],
+      ["bakery", 3],
       ["cafe", 2],
     ]);
   });
@@ -55,7 +76,7 @@ describe("Google lists to create", () => {
       savedPlace({ id: "x", category: "cafe", city: null }),
     ];
     const offered = (by: ListsBy, lists: LinkedList[] = []) =>
-      listsToCreate(inCities, lists, by, "en").map((g) =>
+      create(inCities, lists, by).map((g) =>
         [g.kind, g.city?.city, g.places.length].filter((x) => x !== null && x !== undefined),
       );
 

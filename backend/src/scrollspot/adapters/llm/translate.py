@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import subprocess
 from collections.abc import Callable, Sequence
-from typing import Any, Protocol
+from typing import Any, NamedTuple, Protocol
 
 from scrollspot.adapters.llm.base import LLMReplyError, parse_json_object
 from scrollspot.domain.categories import CATEGORY_GUIDE, known_category
@@ -28,13 +28,20 @@ class Chooser(Protocol):
     def choose(self, question: str, options: dict[str, str]) -> str: ...
 
 
+class ListKind(NamedTuple):
+    """What a list is for, as the model reads its title."""
+
+    kind: str  # one of the categories, "other" for none
+    own: bool  # a kind of its own: narrower than `kind`, or none of the categories
+
+
 class ListJudge(Protocol):
     def fits(self, title: str, members: list[str], candidates: list[dict[str, str]]) -> list[bool]:
         """Whether each candidate belongs in the list, as its keeper would judge."""
         ...
 
-    def kinds(self, lists: list[dict[str, str]], categories: Sequence[str]) -> list[str]:
-        """The kind of place each list (title, emoji, places) is for, or "other"."""
+    def kinds(self, lists: list[dict[str, str]], categories: Sequence[str]) -> list[ListKind]:
+        """What each list (title, emoji, places) is for."""
         ...
 
 
@@ -93,14 +100,31 @@ def build_fits_prompt(title: str, members: list[str], candidates: list[dict[str,
 def build_kinds_prompt(lists: list[dict[str, str]], categories: Sequence[str]) -> str:
     return (
         "Each item is a Google Maps list someone keeps: its title, the emoji they gave it,"
-        " and some of the places in it. Which one kind of place does its title say the list"
-        " is for? Categories (name: what it is):\n"
+        " and some of the places in it. Read what its title says it is for.\n"
+        '- "kind": the one category it falls under; "other" for none of them, or for no'
+        " kind of place at all.\n"
+        '- "own": true when the title names a narrower kind of place than its category, or'
+        ' one none of them is ("יוגורט": gelato, own; "מסעדות איטלקיות": restaurant, own;'
+        ' "סופרים": shop, own; "כושר": other, own). false when it names its category as'
+        ' a whole ("מאפים" with 🥐: bakery; "חנויות": shop; "Cafés in Rome": cafe), or no'
+        " kind of place (a city, a trip, favourites: other).\n"
+        "Categories (name: what it is):\n"
         + _categories(categories)
-        + '\n\n"מאפים" with 🥐 is for bakeries; "מעדניות" with 🧀 for shops. "other" when'
-        " the title names no one kind of place: a city, a trip, favourites, or a kind none"
-        ' of these is. Reply with only a JSON object {"texts": [...]}, one category name per'
-        " list, in order.\n\n" + json.dumps({"lists": lists}, ensure_ascii=False)
+        + '\n\nReply with only a JSON object {"lists": [{"kind": "...", "own": true}]}, one'
+        " per list, in order.\n\n" + json.dumps({"lists": lists}, ensure_ascii=False)
     )
+
+
+def parse_kinds(text: str, count: int) -> list[ListKind]:
+    read = parse_json_object(text).get("lists")
+    if not isinstance(read, list) or len(read) != count:
+        raise LLMReplyError("the reply does not match the lists sent")
+    return [
+        ListKind(str(r.get("kind", "other")), r.get("own") is True)
+        if isinstance(r, dict)
+        else ListKind("other", False)
+        for r in read
+    ]
 
 
 def build_choose_prompt(question: str, options: dict[str, str]) -> str:
@@ -138,8 +162,8 @@ class _FastModel:
         reply = self._complete(build_fits_prompt(title, members, candidates))
         return [a.casefold().startswith("y") for a in parse_reply(reply, len(candidates))]
 
-    def kinds(self, lists: list[dict[str, str]], categories: Sequence[str]) -> list[str]:
-        return parse_reply(self._complete(build_kinds_prompt(lists, categories)), len(lists))
+    def kinds(self, lists: list[dict[str, str]], categories: Sequence[str]) -> list[ListKind]:
+        return parse_kinds(self._complete(build_kinds_prompt(lists, categories)), len(lists))
 
 
 class ClaudeApiTranslator(_FastModel):

@@ -3270,6 +3270,22 @@
             ],
             "title": "Kind From",
             "description": "What says so: its title (\"מאפים\", by a word or as the model read it), or most of the saved places in it"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "kind",
+                  "own"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section",
+            "description": "How My lists divides places by it, the user's lists being the truest division. \"kind\": it is the user's list of its kind (\"גלידה\"), whose name and emoji the kind's places go by. \"own\": a kind of its own (\"יוגורט\"), the places saved from it apart. None: no kind (a city, a trip)"
           }
         },
         "type": "object",
@@ -3280,7 +3296,8 @@
           "entries",
           "suggested",
           "kind",
-          "kind_from"
+          "kind_from",
+          "section"
         ],
         "title": "LinkedList",
         "description": "A linked list, and how it lines up with the saved places."

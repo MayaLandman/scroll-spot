@@ -1,17 +1,34 @@
 import { categoryEmoji } from "../lib/categories";
 
-/** A category's emoji at a given pixel size; decorative, the category name is always beside it. */
-export function CategoryIcon({ category, size = 16 }: { category: string; size?: number }) {
+/** A category's emoji at a given pixel size, or the emoji the user gave its list;
+ * decorative, the name is always beside it. */
+export function CategoryIcon({
+  category,
+  emoji,
+  size = 16,
+}: {
+  category: string;
+  emoji?: string;
+  size?: number;
+}) {
   return (
     <span aria-hidden className="inline-block leading-none" style={{ fontSize: size }}>
-      {categoryEmoji(category)}
+      {emoji ?? categoryEmoji(category)}
     </span>
   );
 }
 
 /** A category's emoji on the warm tile every category shares, so a list of places reads
  * as one family and the emoji carries the difference. */
-export function CategoryBadge({ category, size = "md" }: { category: string; size?: "sm" | "md" }) {
+export function CategoryBadge({
+  category,
+  emoji,
+  size = "md",
+}: {
+  category: string;
+  emoji?: string;
+  size?: "sm" | "md";
+}) {
   return (
     <span
       aria-hidden
@@ -21,7 +38,7 @@ export function CategoryBadge({ category, size = "md" }: { category: string; siz
           : "grid size-10 shrink-0 place-items-center rounded-xl bg-tile"
       }
     >
-      <CategoryIcon category={category} size={size === "sm" ? 17 : 22} />
+      <CategoryIcon category={category} emoji={emoji} size={size === "sm" ? 17 : 22} />
     </span>
   );
 }

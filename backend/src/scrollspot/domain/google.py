@@ -16,9 +16,9 @@ from typing import Literal
 from pydantic import Field
 
 from scrollspot.domain.base import Schema
-from scrollspot.domain.categories import CategoryName, guess_category
+from scrollspot.domain.categories import CategoryName, guess_category, kind_named
 from scrollspot.domain.geo import metres
-from scrollspot.domain.library import SavedPlace, note_words
+from scrollspot.domain.library import SUMMARY_MARK, SavedPlace, note_words, video_links
 
 # Two pins this close with similar names are the same place. Far enough to absorb an
 # entrance versus a building centroid, close enough not to merge neighbours.
@@ -65,20 +65,39 @@ class GoogleList(Schema):
         description="The kind of place the fast model read the list to be for, from its "
         'title, emoji and places ("מעדניות" 🧀: shops); None for no one kind',
     )
-    kind_of: str | None = Field(
-        default=None, description="The title `kind` was read from: a list renamed is read again"
+    own_kind: bool = Field(
+        default=False,
+        description="Whether the model read its title as a kind of its own: narrower than "
+        "`kind` or none of the app's (frozen yogurt, Italian restaurants, gyms)",
+    )
+    read_title: str | None = Field(
+        default=None,
+        description="The title the model read for `kind` and `own_kind`: a list renamed is "
+        "read again",
     )
 
     @property
-    def titled_kind(self) -> CategoryName | None:
-        """The kind of place the list's title says it is for: by a word in it ("בתי קפה"),
-        or as the fast model read it."""
-        return guess_category(self.title) or (self.kind if self.kind_of == self.title else None)
+    def kind_read(self) -> bool:
+        """Whether the model has read the list's title as it is now."""
+        return self.read_title == self.title
 
     @property
-    def kind_unread(self) -> bool:
-        """Whether the list's title names no kind by a word and the model hasn't read it."""
-        return self.kind_of != self.title and guess_category(self.title) is None
+    def titled_kind(self) -> CategoryName | None:
+        """The kind of place the list's title says it is for, as the model read it, or by
+        a word in it before ("בתי קפה")."""
+        return self.kind if self.kind_read else guess_category(self.title)
+
+    @property
+    def section(self) -> Literal["kind", "own"] | None:
+        """What the list is in the user's division of places: its kind as a whole
+        ("מאפים", "Cafés in Rome"), a kind of its own ("יוגורט", "מסעדות איטלקיות"), or
+        neither (a city, a trip). Unread, a title that is a kind's name is the kind, and
+        one with a kind's word in it more a kind of its own."""
+        if self.kind_read:
+            return "own" if self.own_kind else "kind" if self.kind else None
+        if kind_named(self.title):
+            return "kind"
+        return "own" if guess_category(self.title) else None
 
     def learned(self, fresh: GoogleList) -> GoogleList:
         """The list as read again from Google Maps, with what was learned of it here kept."""
@@ -87,7 +106,8 @@ class GoogleList(Schema):
                 "imported": self.imported,
                 "fits": self.fits,
                 "kind": self.kind,
-                "kind_of": self.kind_of,
+                "own_kind": self.own_kind,
+                "read_title": self.read_title,
             }
         )
 
@@ -142,6 +162,18 @@ def same_place(saved: SavedPlace, google: GooglePlace) -> bool:
     if None in (saved.lat, saved.lon, google.lat, google.lon):
         return True
     return metres((saved.lat, saved.lon), (google.lat, google.lon)) <= SAME_PLACE_METRES  # type: ignore[arg-type]
+
+
+def came_in_with(place: SavedPlace, entry: GooglePlace) -> bool:
+    """Whether a place was saved from this place in a list, from before a list was kept
+    among a place's sources: what it was saved from is the videos the list's note links
+    (saved from a list, a place took its note's video as its source). A video in a line
+    the app's summary added ("📍 Saved from a video: …") was the app's first."""
+    lines = (entry.note or "").splitlines()
+    _, links = video_links(
+        "\n".join(ln for ln in lines if not ln.lstrip().startswith(SUMMARY_MARK))
+    )
+    return bool(place.sources) and all(s in links for s in place.sources)
 
 
 def found_in(saved: SavedPlace, lists: list[GoogleList]) -> GooglePlace | None:
@@ -206,6 +238,13 @@ class LinkedList(Schema):
         default=None,
         description='What says so: its title ("מאפים", by a word or as the model read it), '
         "or most of the saved places in it",
+    )
+    section: Literal["kind", "own"] | None = Field(
+        default=None,
+        description="How My lists divides places by it, the user's lists being the truest "
+        'division. "kind": it is the user\'s list of its kind ("גלידה"), whose name and '
+        'emoji the kind\'s places go by. "own": a kind of its own ("יוגורט"), the places '
+        "saved from it apart. None: no kind (a city, a trip)",
     )
 
 

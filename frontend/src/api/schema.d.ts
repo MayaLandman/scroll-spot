@@ -1190,6 +1190,11 @@ export interface components {
              * @description What says so: its title ("מאפים", by a word or as the model read it), or most of the saved places in it
              */
             kind_from: ("title" | "places") | null;
+            /**
+             * Section
+             * @description How My lists divides places by it, the user's lists being the truest division. "kind": it is the user's list of its kind ("גלידה"), whose name and emoji the kind's places go by. "own": a kind of its own ("יוגורט"), the places saved from it apart. None: no kind (a city, a trip)
+             */
+            section: ("kind" | "own") | null;
         };
         /**
          * ListEntry

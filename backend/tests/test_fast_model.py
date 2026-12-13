@@ -5,12 +5,13 @@ from __future__ import annotations
 import json
 
 from scrollspot.adapters.llm.translate import (
+    ListKind,
     _FastModel,
     build_classify_prompt,
     build_fits_prompt,
     build_kinds_prompt,
 )
-from scrollspot.domain.categories import CATEGORIES, guess_category
+from scrollspot.domain.categories import CATEGORIES, guess_category, kind_named
 
 
 class Scripted(_FastModel):
@@ -51,14 +52,21 @@ def test_supermarkets_are_shops_by_their_names() -> None:
 
 
 def test_the_model_reads_what_a_list_is_for() -> None:
-    model = Scripted({"texts": ["bakery", "other"]})
+    model = Scripted(
+        {"lists": [{"kind": "bakery", "own": False}, {"kind": "gelato", "own": True}, "?"]}
+    )
     lists = [
         {"title": "מאפים", "emoji": "🥐", "places": "Panificio Bonci"},
+        {"title": "יוגורט", "emoji": "🍨", "places": "MYKA Greek Frozen Yogurt"},
         {"title": "Rome", "emoji": "", "places": "Pantheon, Roscioli"},
     ]
-    assert model.kinds(lists, CATEGORIES) == ["bakery", "other"]
+    assert model.kinds(lists, CATEGORIES) == [
+        ListKind("bakery", False),
+        ListKind("gelato", True),
+        ListKind("other", False),
+    ]
     assert model.prompts[0] == build_kinds_prompt(lists, CATEGORIES)
-    assert '"title": "מאפים"' in model.prompts[0] and "- bakery: bread" in model.prompts[0]
+    assert '"title": "יוגורט"' in model.prompts[0] and "- bakery: bread" in model.prompts[0]
 
 
 def test_list_titles_name_their_kind_in_the_plural_too() -> None:
@@ -74,3 +82,9 @@ def test_list_titles_name_their_kind_in_the_plural_too() -> None:
         assert guess_category(title) == kind, title
     for title in ("Barcelona", "Barbershop", "Parkside", "The Hoxton, Rome"):
         assert guess_category(title) is None, title
+    # A kind's name, all of it, against a word of one in it.
+    for title, kind in (("מאפים", "bakery"), ("בתי קפה", "cafe"), ("Pizzerias", "pizzeria")):
+        assert kind_named(title) == kind, title
+    # A sort of a kind names it no more ("יוגורט" of gelato, "סופרים" of shops).
+    for title in ("מסעדות איטלקיות", "Cafés in Rome", "Rome 🛒", "יוגורט", "סופרים", "Pubs"):
+        assert kind_named(title) is None, title

@@ -1,7 +1,8 @@
 import type { LinkedList, SaveToMaps } from "../api/google";
 import type { ListsBy } from "../api/preferences";
 import type { SavedPlace } from "../api/client";
-import { categoriesOf, cityKey, groupByCity, type CityGroup } from "./grouping";
+import { cityKey, groupByCity, type CityGroup } from "./grouping";
+import { groupByKind, type Kind, type KindOf } from "./kinds";
 
 /** Places Google Maps opens as one list to save (its shortlist link takes up to 20). */
 const SHORTLIST = 20;
@@ -31,46 +32,56 @@ export interface ListToCreate {
 
 /** The lists worth starting, as the user organises lists, that none of the linked ones
  * is already (one hotel is enough for one), the biggest first; each could become a
- * Google Maps list, linked back here. By kind: each kind of place, "other" being no
- * kind. By place: each city, covered by a list of that city whose title names no kind
- * (a city's pizza list is no list of the city). By both: each kind in each city. A linked
- * list's kind is the server's: its title's ("מאפים", read by the model where no word
- * names it), or most of its places'. */
+ * Google Maps list, linked back here. By kind: each kind of place with no list of the
+ * user's behind it (`kindOf`: "מאפים" is the bakeries', "יוגורט" holds its own),
+ * "other" being no kind. By place: each city, covered by a list of that city whose title
+ * names no kind (a city's pizza list is no list of the city). By both: each kind in each
+ * city. */
 export function listsToCreate(
   places: SavedPlace[],
   linked: LinkedList[],
   by: ListsBy,
   lang: string,
+  kindOf: KindOf,
 ): ListToCreate[] {
   const shapes = linked.map((l) => ({
     kind: l.kind,
     named: l.kind_from === "title",
     city: cityOfList(l, places),
   }));
-  const kinds = (of: SavedPlace[]) => categoriesOf(of).filter((c) => c !== "other");
-  const ofKind = (of: SavedPlace[], kind: string) => of.filter((p) => p.category === kind);
+  // The app's kinds of some places, those a list of the user's holds as its own aside.
+  const kinds = (of: SavedPlace[]) =>
+    groupByKind(of, kindOf).filter(({ kind }) => kind.category !== "other" && !isOwn(kind));
   const cities = groupByCity(places, "", lang).filter((c) => c.city && cityKey(c.places[0]!));
   const groups: ListToCreate[] =
     by === "kind"
       ? kinds(places)
-          .filter((kind) => !shapes.some((s) => s.kind === kind))
-          .map((kind) => ({ key: kind, kind, city: null, places: ofKind(places, kind) }))
+          .filter(({ kind }) => !kind.list)
+          .map(({ kind, places: of }) => ({
+            key: kind.key,
+            kind: kind.key,
+            city: null,
+            places: of,
+          }))
       : by === "place"
         ? cities
             .filter((city) => !shapes.some((s) => s.city === city.key && !s.named))
             .map((city) => ({ key: city.key, kind: null, city, places: city.places }))
         : cities.flatMap((city) =>
             kinds(city.places)
-              .filter((kind) => !shapes.some((s) => s.kind === kind && s.city === city.key))
-              .map((kind) => ({
-                key: `${city.key}|${kind}`,
-                kind,
+              .filter(({ kind }) => !shapes.some((s) => s.kind === kind.key && s.city === city.key))
+              .map(({ kind, places: of }) => ({
+                key: `${city.key}|${kind.key}`,
+                kind: kind.key,
                 city,
-                places: ofKind(city.places, kind),
+                places: of,
               })),
           );
   return groups.sort((a, b) => b.places.length - a.places.length);
 }
+
+/** A list that is a kind of its own ("יוגורט"), not one of the app's. */
+const isOwn = (kind: Kind) => kind.key !== kind.category;
 
 /** Google's places as one list in Google Maps, as Google Maps' own Save button builds it:
  * on maps.google.com, the ids joined by bare commas. The Google Maps app for iPhone opens

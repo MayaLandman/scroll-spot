@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Iterator, Sequence
-from typing import Protocol
+from typing import Literal, Protocol
 from urllib.parse import quote_plus
 
 import httpx
@@ -25,6 +25,7 @@ from scrollspot.domain.categories import (
     CATEGORIES,
     CategoryName,
     guess_category,
+    kind_named,
     known_category,
     refines,
 )
@@ -38,6 +39,7 @@ from scrollspot.domain.google import (
     ListEntry,
     MapsListLink,
     SaveToMaps,
+    came_in_with,
     follows_list,
     found_in,
     same_place,
@@ -174,34 +176,52 @@ def _kind_of(lst: GoogleList, inside: list[SavedPlace]) -> CategoryName | None:
     return lst.titled_kind or _most_kind(inside)
 
 
-def _holding(lists: list[GoogleList], saved: list[SavedPlace]) -> dict[str, list[GoogleList]]:
-    """By saved place id, the linked lists it is in."""
-    held: dict[str, list[GoogleList]] = {}
+Entry = tuple[GoogleList, GooglePlace]
+Section = Literal["kind", "own"] | None
+
+
+def _holding(lists: list[GoogleList], saved: list[SavedPlace]) -> dict[str, list[Entry]]:
+    """By saved place id, the linked lists it is in, and it in each."""
+    held: dict[str, list[Entry]] = {}
     for lst in lists:
         for place in saved:
-            if any(same_place(place, g) for g in lst.places):
-                held.setdefault(place.id, []).append(lst)
+            entry = next((g for g in lst.places if same_place(place, g)), None)
+            if entry is not None:
+                held.setdefault(place.id, []).append((lst, entry))
     return held
 
 
-def _came_from(place: SavedPlace, lists: list[GoogleList]) -> list[GoogleList]:
-    """The lists a place is in, the one it was saved from first."""
-    return sorted(lists, key=lambda lst: lst.url not in place.sources)
+def _saved_from(sources: list[str], lists: list[GoogleList]) -> list[GoogleList]:
+    """The linked lists among a place's sources: those it was saved from, the first first."""
+    by_url = {lst.url: lst for lst in lists if lst.url}
+    return [by_url[s] for s in sources if s in by_url]
 
 
-def _listed_kinds(place: SavedPlace, lists: list[GoogleList]) -> list[CategoryName]:
-    """The kinds of the lists a place is in whose titles name one, the list it was saved
-    from first."""
-    return list(dict.fromkeys(k for lst in _came_from(place, lists) if (k := lst.titled_kind)))
+def _sections(lists: list[GoogleList]) -> dict[str, Section]:
+    """Each list's part in the user's division of places (`GoogleList.section`), one list
+    the whole of a kind: of two that would be ("גלידה" and "Gelato"), the one named for
+    it, then the bigger, then the first linked; the others are kinds of their own."""
+    sections = {lst.id: lst.section for lst in lists}
+    ranked = sorted(  # stable: the order linked breaks a tie
+        (lst for lst in lists if sections[lst.id] == "kind"),
+        key=lambda lst: (kind_named(lst.title) != lst.titled_kind, -len(lst.places)),
+    )
+    taken: set[CategoryName | None] = set()
+    for lst in ranked:
+        if lst.titled_kind in taken:
+            sections[lst.id] = "own"
+        taken.add(lst.titled_kind)
+    return sections
 
 
 def _settled_kind(kind: CategoryName, name: str, listed: Sequence[CategoryName]) -> CategoryName:
-    """A place's kind as the user files it. In a list of one kind it is that kind, the
-    list's it was saved from first: a hotel kept in "בתי קפה" for its breakfast is a café,
+    """A place's kind as the user files it. Saved from a list of one kind, it is that
+    kind, the first such list's: a hotel saved from "בתי קפה" for its breakfast is a café,
     whatever its name or the video says. It keeps its own where that is one of them or a
     closer kind of one (a sushi place in "Restaurants"), and takes a list's that says more
-    of it (a restaurant in "Pizzerias"). In no such list, its name decides where it says
-    more ("Zuma sushi bar", saved as a restaurant), or where nothing did."""
+    of it (a restaurant in "Pizzerias"). A place saved before it was in a list keeps its
+    kind; its name decides where it says more ("Zuma sushi bar", saved as a restaurant),
+    or where nothing did."""
     if listed:
         closer = next((k for k in listed if refines(k, kind)), None)
         if closer:
@@ -320,9 +340,11 @@ class GoogleService:
         saved = self.places.all(owner)
         lists_by = self._lists_by(owner)
         judged = self.judge is not None
+        lists = self.lists.all(owner)
+        sections = _sections(lists)
         return GoogleState(
             enabled=self.tools is not None,
-            lists=[self._linked(lst, saved, lists_by, judged) for lst in self.lists.all(owner)],
+            lists=[self._linked(lst, saved, lists_by, judged, sections[lst.id]) for lst in lists],
             marked=marked,
             added=added,
             errors=errors or [],
@@ -464,18 +486,27 @@ class GoogleService:
         )
 
     def _fill_gaps(self, owner: str) -> None:
-        """Places get what they lack or have wrong: the kind of the lists they are in
-        (`_settled_kind`), a country (a saved place's nearby, or the point's), Rome for the
-        Vatican; and a video link written in a place's note becomes its video."""
+        """Places get what they lack or have wrong: the lists they were saved from among
+        their sources (for those saved before the list was kept there, `came_in_with`),
+        the kind of those lists (`_settled_kind`), a country (a saved place's nearby, or
+        the point's), Rome for the Vatican; and a video link written in a place's note
+        becomes its video."""
         saved = self.places.all(owner)
-        holding = _holding(self.lists.all(owner), saved)
+        lists = self.lists.all(owner)
+        holding = _holding(lists, saved)
         for place in saved:
             update: dict[str, object] = {}
             why, videos = video_links(place.why)
+            sources = [*videos, *(s for s in place.sources if s not in videos)]
             if videos:
                 update["why"] = why
-                update["sources"] = [*videos, *(s for s in place.sources if s not in videos)]
-            listed = _listed_kinds(place, holding.get(place.id, []))
+            for lst, entry in holding.get(place.id, []):
+                if lst.url and lst.url not in sources and came_in_with(place, entry):
+                    sources.append(lst.url)
+            if sources != place.sources:
+                update["sources"] = sources
+            from_lists = _saved_from(sources, lists)
+            listed = list(dict.fromkeys(k for lst in from_lists if (k := lst.titled_kind)))
             kind = _settled_kind(place.category, place.name, listed)
             if kind != place.category:
                 update["category"] = kind
@@ -498,7 +529,7 @@ class GoogleService:
                 self.places.update(place.id, owner, **update)
         self._classify(owner, holding)
 
-    def _classify(self, owner: str, holding: dict[str, list[GoogleList]]) -> None:
+    def _classify(self, owner: str, holding: dict[str, list[Entry]]) -> None:
         """Places neither a word nor a list gave a kind ("Bao Bao - Ravioleria") are
         categorised by the fast model, from their name, note and list, once per run."""
         if self.classifier is None:
@@ -515,7 +546,7 @@ class GoogleService:
             {
                 "name": p.name,
                 "note": p.why,
-                "list": next((lst.title for lst in _came_from(p, holding.get(p.id, []))), ""),
+                "list": next((lst.title for lst, _ in holding.get(p.id, [])), ""),
             }
             for p in todo
         ]
@@ -537,10 +568,11 @@ class GoogleService:
                 self.lists.save(after, owner)
 
     def _with_kinds(self, lists: list[GoogleList]) -> list[GoogleList]:
-        """The lists, those whose title names no kind by a word ("מאפים" 🥐, "Sweet tooth")
-        read by the fast model from their title, emoji and places, once per title. A list
-        it can't read now is read on a later run."""
-        todo = [lst for lst in lists if lst.kind_unread]
+        """The lists read by the fast model, from their title, emoji and places, once per
+        title: the kind each is for ("מעדניות" 🧀: shops, which no word says alone), and
+        whether it is a kind of its own ("סופרים" of shops). A list it can't read now is
+        read on a later run; its title's words stand for it meanwhile."""
+        todo = [lst for lst in lists if not lst.kind_read]
         if self.judge is None or not todo:
             return lists
         asked = [
@@ -556,18 +588,19 @@ class GoogleService:
         except Exception as e:  # the model is outside: any failure just waits a run
             log.warning("list kinds unavailable", extra={"error": str(e)})
             return lists
-        read = {lst.id: known_category(a) for lst, a in zip(todo, answers, strict=True)}
-        return [
-            lst.model_copy(
+        read = {lst.id: a for lst, a in zip(todo, answers, strict=True)}
+
+        def kind_read(lst: GoogleList) -> GoogleList:
+            kind = known_category(read[lst.id].kind)
+            return lst.model_copy(
                 update={
-                    "kind": None if read[lst.id] == "other" else read[lst.id],
-                    "kind_of": lst.title,
+                    "kind": None if kind == "other" else kind,
+                    "own_kind": read[lst.id].own,
+                    "read_title": lst.title,
                 }
             )
-            if lst.id in read
-            else lst
-            for lst in lists
-        ]
+
+        return [kind_read(lst) if lst.id in read else lst for lst in lists]
 
     def _mark(self, owner: str) -> int:
         lists = self.lists.all(owner)
@@ -618,7 +651,7 @@ class GoogleService:
 
     @staticmethod
     def _linked(
-        lst: GoogleList, saved: list[SavedPlace], lists_by: ListsBy, judged: bool
+        lst: GoogleList, saved: list[SavedPlace], lists_by: ListsBy, judged: bool, section: Section
     ) -> LinkedList:
         inside = [p for p in saved if any(same_place(p, g) for g in lst.places)]
         missing = sum(1 for g in lst.places if not any(same_place(p, g) for p in saved))
@@ -627,6 +660,7 @@ class GoogleService:
             list=GoogleListSummary.of(lst),
             kind=kind,
             kind_from="title" if lst.titled_kind else "places" if kind else None,
+            section=section,
             matched=len(inside),
             missing=missing,
             entries=[

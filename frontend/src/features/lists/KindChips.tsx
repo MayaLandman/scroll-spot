@@ -4,33 +4,33 @@ import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { useI18n } from "../../i18n/context";
-import { categoryEmoji, categoryLabel } from "../../lib/categories";
+import type { Kind } from "../../lib/kinds";
 
 const SHOWN = 5;
 
-/** Filter by category: the biggest few as chips (plural names: "בתי קפה"), the rest in a
- * "more" menu in the alphabet's order, like the filter bars of Airbnb or Google Maps. A
- * category picked from the menu joins the chips while it is on. */
-export function CategoryChips({
-  categories,
-  counts,
+/** Filter by kind: the biggest few as chips (plural names: "בתי קפה", or the user's own
+ * list's: "יוגורט"), the rest in a "more" menu in the alphabet's order, like the filter
+ * bars of Airbnb or Google Maps. A kind picked from the menu joins the chips while it is
+ * on. */
+export function KindChips({
+  kinds,
+  count,
   selected,
   onPick,
 }: {
-  categories: string[];
-  counts: { category: string }[];
+  kinds: Kind[];
+  count: (key: string) => number;
   selected: string | null;
-  onPick: (category: string | null) => void;
+  onPick: (key: string | null) => void;
 }) {
   const { t, lang } = useI18n();
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
-  const count = (c: string) => counts.filter((p) => p.category === c).length;
-  const name = (c: string) => categoryLabel(t.categoriesPlural, c);
-  const top = categories.slice(0, SHOWN);
+  const top = kinds.slice(0, SHOWN);
   const alphabet = new Intl.Collator(lang);
-  const rest = categories.slice(SHOWN).sort((a, b) => alphabet.compare(name(a), name(b)));
-  const chips = selected && !top.includes(selected) ? [...top, selected] : top;
+  const rest = kinds.slice(SHOWN).sort((a, b) => alphabet.compare(a.label, b.label));
+  const picked = kinds.find((k) => k.key === selected);
+  const chips = picked && !top.includes(picked) ? [...top, picked] : top;
 
   useEffect(() => {
     if (!open) return;
@@ -55,16 +55,16 @@ export function CategoryChips({
       >
         {t.lists.all}
       </button>
-      {chips.map((c) => (
+      {chips.map((k) => (
         <button
-          key={c}
+          key={k.key}
           type="button"
-          aria-pressed={selected === c}
-          onClick={() => onPick(selected === c ? null : c)}
-          className={chip(selected === c)}
+          aria-pressed={selected === k.key}
+          onClick={() => onPick(selected === k.key ? null : k.key)}
+          className={chip(selected === k.key)}
         >
-          <span aria-hidden>{categoryEmoji(c)}</span>
-          {name(c)}
+          <span aria-hidden>{k.emoji}</span>
+          {k.label}
         </button>
       ))}
       {rest.length > 0 && (
@@ -80,22 +80,22 @@ export function CategoryChips({
           </button>
           {open && (
             <ul className="absolute start-0 top-full z-20 mt-2 max-h-80 w-60 overflow-y-auto rounded-2xl bg-surface py-1.5 shadow-[var(--shadow-card)] ring-1 ring-hairline">
-              {rest.map((c) => (
-                <li key={c}>
+              {rest.map((k) => (
+                <li key={k.key}>
                   <button
                     type="button"
                     onClick={() => {
-                      onPick(c);
+                      onPick(k.key);
                       setOpen(false);
                     }}
                     className={clsx(
                       "flex w-full items-center gap-2.5 px-4 py-2 text-start text-[15px] hover:bg-soft",
-                      selected === c && "font-semibold",
+                      selected === k.key && "font-semibold",
                     )}
                   >
-                    <span aria-hidden>{categoryEmoji(c)}</span>
-                    <span className="flex-1">{name(c)}</span>
-                    <span className="text-[13px] text-secondary">{count(c)}</span>
+                    <span aria-hidden>{k.emoji}</span>
+                    <span className="flex-1">{k.label}</span>
+                    <span className="text-[13px] text-secondary">{count(k.key)}</span>
                   </button>
                 </li>
               ))}
