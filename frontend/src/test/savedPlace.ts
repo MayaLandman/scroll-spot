@@ -24,7 +24,6 @@ export function savedPlace(over: Partial<SavedPlace> & { id: string }): SavedPla
     localized: {},
     facts: null,
     list_notes: {},
-    own_note: false,
     ...over,
   };
 }

@@ -996,7 +996,7 @@
         "tags": [
           "places"
         ],
-        "summary": "Mark as added to Google Maps, change the category, or the note",
+        "summary": "Mark as added to Google Maps, or change the category",
         "operationId": "patch_place_api_places__place_id__patch",
         "parameters": [
           {
@@ -1726,47 +1726,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/GoogleState"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/google/notes": {
-      "post": {
-        "tags": [
-          "google"
-        ],
-        "summary": "Take a list's note for a place, or keep both notes as they are",
-        "operationId": "settle_note_api_google_notes_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NoteChoice"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SavedPlace"
                 }
               }
             }
@@ -3314,24 +3273,6 @@
               }
             ],
             "title": "Saved Id"
-          },
-          "note_drift": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "google",
-                  "app",
-                  "both",
-                  "apart"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note Drift",
-            "description": "Set when the list's note for the saved place says something else than the app's: which side changed since they last stood together"
           }
         },
         "type": "object",
@@ -3339,8 +3280,7 @@
           "name",
           "address",
           "note",
-          "saved_id",
-          "note_drift"
+          "saved_id"
         ],
         "title": "ListEntry",
         "description": "A place in a linked list, and the saved place it is, if any."
@@ -3847,31 +3787,6 @@
         ],
         "title": "NewTrip"
       },
-      "NoteChoice": {
-        "properties": {
-          "place_id": {
-            "type": "string",
-            "title": "Place Id"
-          },
-          "list_id": {
-            "type": "string",
-            "title": "List Id"
-          },
-          "take": {
-            "type": "boolean",
-            "title": "Take",
-            "description": "Take the list's note as the place's; else keep both"
-          }
-        },
-        "type": "object",
-        "required": [
-          "place_id",
-          "list_id",
-          "take"
-        ],
-        "title": "NoteChoice",
-        "description": "Where a list's note and the app's say different things: which to keep."
-      },
       "OpeningHours": {
         "properties": {
           "periods": {
@@ -4329,19 +4244,6 @@
               }
             ],
             "title": "Category"
-          },
-          "why": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 2000
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Why",
-            "description": "The user's own note for the place"
           }
         },
         "type": "object",
@@ -5140,12 +5042,6 @@
             "type": "object",
             "title": "List Notes",
             "description": "By linked list id: its note and the app's, as they last stood together"
-          },
-          "own_note": {
-            "type": "boolean",
-            "title": "Own Note",
-            "description": "The note was written here by the user: no list's note takes its place unasked",
-            "default": false
           }
         },
         "type": "object",
@@ -5170,8 +5066,7 @@
           "in_google",
           "saved_at",
           "facts",
-          "list_notes",
-          "own_note"
+          "list_notes"
         ],
         "title": "SavedPlace"
       },

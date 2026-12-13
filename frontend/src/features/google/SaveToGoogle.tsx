@@ -14,7 +14,6 @@ import { shortlistOf } from "../../lib/googleLists";
 import { nameOf, whyOf } from "../../lib/localize";
 import { googleMapsUrl, inMapsApp } from "../../lib/mapsLinks";
 import { GuidedAdd } from "../guided/GuidedAdd";
-import { useSummary } from "../notes/summary";
 import { LinkListForm } from "./LinkListForm";
 
 /** Saves places in Google Maps as one list (one per 20 places: Google's limit). Takes the
@@ -183,7 +182,6 @@ function OnlyNew({
  * are now, so an id Google has just given opens the place exactly. */
 function OneByOne({ ids, into, onClose }: { ids: string[]; into?: string; onClose: () => void }) {
   const { t, lang } = useI18n();
-  const summary = useSummary();
   const update = useUpdatePlace();
   const byId = new Map((usePlaces().data ?? []).map((p) => [p.id, p]));
   const places = ids.flatMap((id) => byId.get(id) ?? []);
@@ -198,7 +196,6 @@ function OneByOne({ ids, into, onClose }: { ids: string[]; into?: string; onClos
         place: categoryLabel(t.categories, p.category),
         why: whyOf(p, lang),
         mapsUrl: googleMapsUrl(p),
-        note: summary(p),
       }))}
       onAdded={(item) => update.mutateAsync({ id: item.key, in_google: true })}
     />

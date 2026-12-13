@@ -2,7 +2,6 @@ import { CheckCircle2, ExternalLink } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "../../components/Button";
-import { CopyNote } from "../../components/CopyNote";
 import { Sheet } from "../../components/Sheet";
 import { useI18n } from "../../i18n/context";
 
@@ -12,7 +11,6 @@ export interface GuidedItem {
   place?: string | null;
   why?: string | null;
   mapsUrl: string;
-  note?: string;
 }
 
 /** Walks through places one at a time: open it in Google Maps, save it there, come back,
@@ -92,18 +90,6 @@ function Steps({
         {item.place && <p className="text-secondary">{item.place}</p>}
         {item.why && <p className="mt-3 text-[15px] leading-relaxed">{item.why}</p>}
         <p className="mt-5 text-[15px] text-secondary">{how ?? t.guided.how}</p>
-        {item.note && (
-          <div className="mt-3 rounded-2xl bg-soft px-4 py-3 ring-1 ring-hairline">
-            <p className="text-[13px] font-medium text-secondary">{t.guided.noteTitle}</p>
-            <div className="mt-1 break-words text-[15px]">
-              {item.note.split("\n").map((line) => (
-                <p key={line} dir="auto">
-                  {line}
-                </p>
-              ))}
-            </div>
-          </div>
-        )}
 
         <div className="mt-5 grid gap-2">
           <a
@@ -120,7 +106,6 @@ function Steps({
             <ExternalLink className="size-4.5" aria-hidden />
             {t.guided.open}
           </a>
-          {item.note && <CopyNote note={item.note} prominent />}
           <Button
             size="lg"
             variant={opened ? "primary" : "secondary"}

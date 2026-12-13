@@ -36,21 +36,6 @@ class Library:
     def save(self, new: list[NewPlace], owner: str) -> list[SavedPlace]:
         return self.places.add([self.located(p) for p in new], owner)
 
-    def write_note(self, place_id: str, owner: str, why: str) -> SavedPlace | None:
-        """The user's own note for a place, in place of the one it was saved with."""
-        place = self.places.get(place_id, owner)
-        if place is None:
-            return None
-        noted = place.noted(why.strip(), own=True)
-        return self.places.update(
-            place_id,
-            owner,
-            why=noted.why,
-            language=noted.language,
-            localized=noted.localized,
-            own_note=True,
-        )
-
     def locality(self, lat: float, lon: float, language: str = "en") -> Locality | None:
         if self.gazetteer is None:
             return None

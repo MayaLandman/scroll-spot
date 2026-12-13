@@ -28,15 +28,9 @@ class SavePlaces(Schema):
     places: list[NewPlace]
 
 
-NOTE_MAX = 2000
-
-
 class PlacePatch(Schema):
     in_google: bool | None = None
     category: Category | None = None
-    why: str | None = Field(
-        default=None, max_length=NOTE_MAX, description="The user's own note for the place"
-    )
 
 
 class Health(Schema):

@@ -40,7 +40,6 @@ from scrollspot.domain.google import (
     SaveToMaps,
     follows_list,
     found_in,
-    note_drift,
     same_place,
 )
 from scrollspot.domain.library import (
@@ -123,7 +122,6 @@ def _entry(list_id: str, g: GooglePlace, place: SavedPlace | None) -> ListEntry:
         address=g.address,
         note=g.note,
         saved_id=place.id if place else None,
-        note_drift=note_drift(place, list_id, g.note) if place else None,
     )
 
 
@@ -132,7 +130,7 @@ def _taken(place: SavedPlace, note: str) -> SavedPlace:
     among the place's videos (as on import)."""
     why, videos = video_links(note)
     sources = [*place.sources, *(v for v in videos if v not in place.sources)]
-    return place.noted(why, own=False).model_copy(update={"sources": sources})
+    return place.noted(why).model_copy(update={"sources": sources})
 
 
 def _nearest(saved: list[SavedPlace], g: GooglePlace, km: float = 25) -> SavedPlace | None:
@@ -323,29 +321,10 @@ class GoogleService:
         self._notes(owner)
         return added
 
-    def settle_note(self, owner: str, place_id: str, list_id: str, take: bool) -> SavedPlace:
-        """The user's answer where a list's note and the app's say different things: take
-        the list's note as the place's, or keep both as they are. Either way they stand
-        together from now on, until one of them changes. `KeyError` if the place is not
-        in that list."""
-        place = self.places.get(place_id, owner)
-        lst = next((x for x in self.lists.all(owner) if x.id == list_id), None)
-        entry = (
-            next((g for g in lst.places if same_place(place, g)), None) if place and lst else None
-        )
-        if place is None or entry is None or not entry.note:
-            raise KeyError(place_id)
-        settled = _taken(place, entry.note) if take else place
-        notes = {**place.list_notes, list_id: ListNote(google=entry.note, app=settled.why)}
-        updated = self._write_notes(owner, place, settled, notes)
-        if updated is None:  # removed meanwhile
-            raise KeyError(place_id)
-        return updated
-
     def _notes(self, owner: str) -> None:
         """Bring the linked lists' notes in. A list's note becomes the place's wherever
-        nothing written here would be lost (`follows_list`): a place with none, one that
-        came from the list, one whose note is the list's. Notes that say the same are
+        nothing else would be lost (`follows_list`): a place with none, one that came from
+        the list, one whose note is the list's. Notes that say the same are
         remembered as standing together, so a later change on one side is known as that
         side's."""
         lists = self.lists.all(owner)
@@ -365,11 +344,11 @@ class GoogleService:
     def _write_notes(
         self, owner: str, place: SavedPlace, settled: SavedPlace, notes: dict[str, ListNote]
     ) -> SavedPlace | None:
-        """Write a place's notes as settled: the fields taking a note changes, and where
+        """Write a place's note as brought in: the fields taking a note changes, and where
         it stands with each list."""
         changed = {
             field: getattr(settled, field)
-            for field in ("why", "language", "localized", "sources", "own_note")
+            for field in ("why", "language", "localized", "sources")
             if getattr(settled, field) != getattr(place, field)
         }
         return self.places.update(place.id, owner, list_notes=notes, **changed)

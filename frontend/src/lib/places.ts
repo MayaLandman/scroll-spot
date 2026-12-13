@@ -55,37 +55,6 @@ export function originsOf(
   return origins.length ? origins : [{ kind: "app" }];
 }
 
-/** Starts each line the summary adds to the place's note, so the server still knows a
- * pasted summary as the same note (the server's SUMMARY_MARK). */
-export const SUMMARY_MARK = "📍";
-
-/** How the summary names each origin, in the app's language. */
-export interface OriginWords {
-  video: string;
-  list: (title: string) => string;
-  someList: string;
-  app: string;
-}
-
-/** One origin in words; a video's link follows its words. */
-export function originLine(origin: Origin, words: OriginWords): string {
-  if (origin.kind === "video") return `${words.video}: ${origin.url}`;
-  if (origin.kind === "list") return origin.title ? words.list(origin.title) : words.someList;
-  return words.app;
-}
-
-/** The place's summary, to paste into its note in Google Maps: its note in full, then
- * where it was saved from, each on a line of its own (a link then reads left to right
- * inside Hebrew text). Every place has one: one with no note still has where it came from. */
-export function summaryOf(
-  why: string | null | undefined,
-  origins: Origin[],
-  words: OriginWords,
-): string {
-  const lines = origins.map((origin) => `${SUMMARY_MARK} ${originLine(origin, words)}`);
-  return [why?.trim(), ...lines].filter(Boolean).join("\n");
-}
-
 /** What to send when saving a place found on the map: the place, without what only the
  * search knew (its rating, whether it was open, how many videos recommend it). A place
  * videos recommend keeps its why and its video. */

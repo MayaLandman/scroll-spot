@@ -68,28 +68,21 @@ describe("helpers", () => {
 });
 
 describe("notes and categories", () => {
-  it("writes a summary to paste into Google Maps: the note, then where it was saved from", async () => {
-    const { originsOf, summaryOf } = await import("./places");
-    const words = {
-      video: "Saved from a video",
-      list: (title: string) => `Saved from the list “${title}” in Google Maps`,
-      someList: "Saved from a list in Google Maps",
-      app: "Saved in ScrollSpot",
-    };
+  it("says where each place came from: its videos, its lists by title, or the app", async () => {
+    const { originsOf } = await import("./places");
     const titles: Record<string, string> = { "https://maps.app.goo.gl/List1": "Rome eats" };
-    const from = (sources: string[]) => originsOf(sources, (url) => titles[url] ?? null);
-    expect(summaryOf("Carbonara to share.", from(["https://vt.tiktok.com/ZS1/"]), words)).toBe(
-      "Carbonara to share.\n📍 Saved from a video: https://vt.tiktok.com/ZS1/",
-    );
-    // Every place has one: with no note and no source, it was saved in the app.
-    expect(summaryOf("", from([]), words)).toBe("📍 Saved in ScrollSpot");
-    // A list by its title while it is linked; by its kind once it is not.
-    expect(summaryOf(" Best gelato. ", from(["https://maps.app.goo.gl/List1"]), words)).toBe(
-      "Best gelato.\n📍 Saved from the list “Rome eats” in Google Maps",
-    );
-    expect(summaryOf(null, from(["https://maps.app.goo.gl/Gone"]), words)).toBe(
-      "📍 Saved from a list in Google Maps",
-    );
+    const titleOf = (url: string) => titles[url] ?? null;
+    expect(
+      originsOf(["https://vt.tiktok.com/ZS1/", "https://maps.app.goo.gl/List1"], titleOf),
+    ).toEqual([
+      { kind: "video", url: "https://vt.tiktok.com/ZS1/" },
+      { kind: "list", url: "https://maps.app.goo.gl/List1", title: "Rome eats" },
+    ]);
+    // A list no longer linked, by its kind; no source at all, the app.
+    expect(originsOf(["https://maps.app.goo.gl/Gone"], titleOf)).toEqual([
+      { kind: "list", url: "https://maps.app.goo.gl/Gone", title: null },
+    ]);
+    expect(originsOf([], titleOf)).toEqual([{ kind: "app" }]);
   });
 
   it("tells videos from the Google Maps list a place came from", async () => {

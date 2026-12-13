@@ -82,31 +82,9 @@ export const en: Strings = {
     other: "Other",
   },
   note: {
-    copy: "Copy summary for Google Maps",
-    copied: "Copied, paste it in the note in Google Maps",
     from: "From:",
-    add: "Add a note",
-    edit: "Edit the note",
-    title: (name) => `Note on ${name}`,
-    label: "Your note",
-    placeholder: "What to remember about it? What to order, when to go…",
-    save: "Save the note",
-    failed: "The note wasn't saved. Try again.",
-    drift: {
-      google: (list) => `The note was changed in the list “${list}” in Google Maps`,
-      app: (list) => `The note was changed here; the list “${list}” still has the one before`,
-      both: (list) => `The note was changed both here and in the list “${list}”`,
-      apart: (list) => `The list “${list}” in Google Maps has another note`,
-    },
-    here: "The note here:",
-    none: "No note here",
-    compare: "Compare",
-    inList: (list) => `The note in the list “${list}” in Google Maps:`,
-    take: "Use the note from Google Maps",
-    keep: "Keep each as it is",
-    pasteHint:
-      "To change it in Google Maps too: copy the summary, open the place in the list and paste it in its note.",
   },
+
   origin: {
     video: "Saved from a video",
     list: (title) => `Saved from the list “${title}” in Google Maps`,
@@ -197,10 +175,9 @@ export const en: Strings = {
   guided: {
     title: "Add to Google Maps",
     step: (i, n) => `${i} of ${n}`,
-    how: "Open the place, tap Save in Google Maps and pick a list. You can paste the note too. Then come back here.",
+    how: "Open the place, tap Save in Google Maps and pick a list. Then come back here.",
     howInto: (title) =>
-      `Open the place, tap Save in Google Maps and pick the list "${title}". You can paste the note too. Then come back here.`,
-    noteTitle: "Note for Google Maps",
+      `Open the place, tap Save in Google Maps and pick the list “${title}”. Then come back here.`,
     open: "Open in Google Maps",
     next: "Added, next",
     finish: "Added, finish",
@@ -255,15 +232,11 @@ export const en: Strings = {
         : `${n} places Google doesn't know by id yet, to add one by one:`,
     oneByOne: "Add one by one",
     linkHint:
-      "After saving, link the list: share it from Google Maps to ScrollSpot, or paste its link here. Then we'll suggest more places that fit it, mark what's already in it, and you can copy our note on each place into Google Maps.",
+      "After saving, link the list: share it from Google Maps to ScrollSpot, or paste its link here. Then we'll suggest more places that fit it, and mark what's already in it.",
     richPlaces:
       "Each place is saved in Google Maps with all of Google's details: photos, opening hours, rating and directions.",
     panelRich:
-      "Places saved from here reach Google Maps with all of Google's details: photos, opening hours, rating and directions. Our note on each place can be copied in its linked list and pasted there.",
-    noNotes: (n) =>
-      n === 1
-        ? "1 place in the list has no note in Google Maps yet. Copy ours and paste it there."
-        : `${n} places in the list have no note in Google Maps yet. Copy ours and paste it there.`,
+      "Places saved from here reach Google Maps with all of Google's details: photos, opening hours, rating and directions.",
     listsBy: {
       title: "My Google Maps lists are organised by",
       kind: "Kind of place",
@@ -315,10 +288,6 @@ export const en: Strings = {
     emptyList:
       "Google shows no places in this list. In Google Maps, open the list, tap Share and let anyone with the link view it.",
     inThisList: "In the list",
-    differTitle: (n) =>
-      n === 1
-        ? "One place whose note differs from here"
-        : `${n} places whose notes differ from here`,
     notSavedYet: "Not in My lists yet",
     saveMissing: (n) =>
       n === 1 ? "Save the place to My lists" : `Save the ${n} places to My lists`,

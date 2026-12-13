@@ -313,7 +313,7 @@ export interface paths {
         delete: operations["delete_place_api_places__place_id__delete"];
         options?: never;
         head?: never;
-        /** Mark as added to Google Maps, change the category, or the note */
+        /** Mark as added to Google Maps, or change the category */
         patch: operations["patch_place_api_places__place_id__patch"];
         trace?: never;
     };
@@ -536,23 +536,6 @@ export interface paths {
         post?: never;
         /** Unlink a list (nothing in Google Maps changes) */
         delete: operations["unlink_api_google_lists__list_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/google/notes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Take a list's note for a place, or keep both notes as they are */
-        post: operations["settle_note_api_google_notes_post"];
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1211,11 +1194,6 @@ export interface components {
             note: string | null;
             /** Saved Id */
             saved_id: string | null;
-            /**
-             * Note Drift
-             * @description Set when the list's note for the saved place says something else than the app's: which side changed since they last stood together
-             */
-            note_drift: ("google" | "app" | "both" | "apart") | null;
         };
         /**
          * ListNote
@@ -1385,21 +1363,6 @@ export interface components {
             title?: string | null;
             destination: components["schemas"]["Destination-Input"];
         };
-        /**
-         * NoteChoice
-         * @description Where a list's note and the app's say different things: which to keep.
-         */
-        NoteChoice: {
-            /** Place Id */
-            place_id: string;
-            /** List Id */
-            list_id: string;
-            /**
-             * Take
-             * @description Take the list's note as the place's; else keep both
-             */
-            take: boolean;
-        };
         /** OpeningHours */
         OpeningHours: {
             /** Periods */
@@ -1548,11 +1511,6 @@ export interface components {
             in_google?: boolean | null;
             /** Category */
             category?: ("restaurant" | "pizzeria" | "sushi" | "street_food" | "cafe" | "bakery" | "dessert" | "gelato" | "bar" | "market" | "shop" | "hotel" | "attraction" | "museum" | "viewpoint" | "park" | "beach" | "other") | null;
-            /**
-             * Why
-             * @description The user's own note for the place
-             */
-            why?: string | null;
         };
         /**
          * Platform
@@ -1845,12 +1803,6 @@ export interface components {
             list_notes: {
                 [key: string]: components["schemas"]["ListNote"];
             };
-            /**
-             * Own Note
-             * @description The note was written here by the user: no list's note takes its place unasked
-             * @default false
-             */
-            own_note: boolean;
         };
         /** SignedIn */
         SignedIn: {
@@ -3155,39 +3107,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GoogleState"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    settle_note_api_google_notes_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NoteChoice"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SavedPlace"];
                 };
             };
             /** @description Validation Error */

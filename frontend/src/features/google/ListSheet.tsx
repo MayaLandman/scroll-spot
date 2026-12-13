@@ -6,7 +6,6 @@ import { useImportGoogleList, useUnlinkGoogleList, type LinkedList } from "../..
 import { usePlaces } from "../../api/hooks";
 import { Button } from "../../components/Button";
 import { CategoryBadge } from "../../components/CategoryIcon";
-import { CopyNote } from "../../components/CopyNote";
 import { SaveToGoogleButton } from "./SaveToGoogle";
 import { Fold } from "../../components/Fold";
 import { PlaceCard } from "../../components/place/PlaceCard";
@@ -18,41 +17,25 @@ import { nameOf, whyOf } from "../../lib/localize";
 import { googleMapsUrl } from "../../lib/mapsLinks";
 import { savedCard } from "../../lib/cards";
 import { flag } from "../../lib/places";
-import { NoteDifference } from "../notes/NoteSheet";
-import { useSummary } from "../notes/summary";
 
 /** One linked list, to manage: its places by country and city (which are in My lists,
  * saving the rest), the saved places in the same cities that would fit it, each a tap
  * away from Google Maps' own Save (the only way into a Google list), opening it, and
  * unlinking it. */
 export function ListSheet({ item, onClose }: { item: LinkedList | null; onClose: () => void }) {
-  const { t, lang } = useI18n();
-  const summary = useSummary();
+  const { t } = useI18n();
   const places = usePlaces().data ?? [];
   const importList = useImportGoogleList();
   const unlink = useUnlinkGoogleList();
   if (!item) return null;
   const { list, entries, missing, suggested } = item;
   const byId = new Map(places.map((p) => [p.id, p]));
-  // Places whose note here and in the list say different things come first, each with
-  // both notes and what to do; the rest of the list follows.
-  const differ = entries.flatMap((e) => {
-    const place = e.saved_id ? byId.get(e.saved_id) : undefined;
-    if (!place || !e.note || !e.note_drift) return [];
-    const { id: listId, title, url } = list;
-    return [{ place, drift: { listId, title, url, note: e.note, drift: e.note_drift } }];
-  });
-  const differing = new Set(differ.map(({ place }) => place.id));
-  const inList = entries.flatMap(
-    (e) => (e.saved_id && !differing.has(e.saved_id) && byId.get(e.saved_id)) || [],
-  );
+  const inList = entries.flatMap((e) => (e.saved_id && byId.get(e.saved_id)) || []);
   const notSaved = entries.filter((e) => !e.saved_id);
   const notes = new Map(
     entries.flatMap((e) => (e.saved_id && e.note ? [[e.saved_id, e.note]] : [])),
   );
   const fitting = places.filter((p) => suggested.includes(p.id));
-  // Google takes no note from a link: ours is copied and pasted there by hand.
-  const noNote = inList.filter((p) => !notes.has(p.id)).length;
 
   return (
     <Sheet
@@ -122,23 +105,6 @@ export function ListSheet({ item, onClose }: { item: LinkedList | null; onClose:
           </section>
         )}
 
-        {differ.length > 0 && (
-          <section className="space-y-3">
-            <h3 className="text-[17px] font-semibold">{t.google.differTitle(differ.length)}</h3>
-            <ul className="space-y-4">
-              {differ.map(({ place, drift }) => (
-                <li key={place.id} className="space-y-2">
-                  <p className="flex items-center gap-2 px-1 font-semibold">
-                    <CategoryBadge category={place.category} size="sm" />
-                    <bdi>{nameOf(place, lang)}</bdi>
-                  </p>
-                  <NoteDifference place={place} drift={drift} ours />
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
         {/* What to act on comes first; the list itself, which is in Google Maps to see
             anyway, stays folded until asked for. */}
         {entries.length > 0 && (
@@ -149,7 +115,6 @@ export function ListSheet({ item, onClose }: { item: LinkedList | null; onClose:
               </h3>
             }
           >
-            {noNote > 0 && <p className="text-[14px] text-secondary">{t.google.noNotes(noNote)}</p>}
             <ByPlace
               places={inList}
               row={(p) => (
@@ -157,7 +122,6 @@ export function ListSheet({ item, onClose }: { item: LinkedList | null; onClose:
                   place={p}
                   note={notes.get(p.id)}
                   mark={<Check className="size-3" strokeWidth={3} aria-hidden />}
-                  action={notes.has(p.id) ? undefined : <CopyNote note={summary(p)} />}
                 />
               )}
             />
@@ -259,19 +223,11 @@ function PlaceLine({
   action?: ReactNode;
 }) {
   const { t, lang } = useI18n();
-  const summary = useSummary();
   const [open, setOpen] = useState(false);
   const why = note ?? whyOf(place, lang);
   if (open) {
-    return (
-      <PlaceCard
-        inline
-        place={savedCard(place, lang)}
-        onClose={() => setOpen(false)}
-        // The card has its own Google Maps link, where the place is saved to a list.
-        action={<CopyNote note={summary(place)} />}
-      />
-    );
+    // The card has its own Google Maps link, where the place is saved to a list.
+    return <PlaceCard inline place={savedCard(place, lang)} onClose={() => setOpen(false)} />;
   }
   return (
     <div className="flex items-start gap-3 rounded-2xl px-1 py-1.5">

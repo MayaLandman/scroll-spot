@@ -128,42 +128,16 @@ class SaveToMaps(Schema):
     unresolved: list[str] = Field(description="Saved places Google could not find")
 
 
-NoteDrift = Literal["google", "app", "both", "apart"]
-"""How a list's note for a place and the app's note came to say different things: the
-list's was changed since they stood together, the app's was, both were, or they never
-stood together (the app's came from a video, the list's was written in Google Maps)."""
-
-
-def note_drift(place: SavedPlace, list_id: str, note: str | None) -> NoteDrift | None:
-    """Whether a Google list's note for a saved place says something else than the app's
-    note, and which side changed since they last stood together. A list with no note
-    for it says nothing else; nor do notes the user chose to keep apart, until one of
-    them changes again."""
-    if not note_words(note) or place.says(note):
-        return None
-    base = place.list_notes.get(list_id)
-    if base is None:
-        return "apart" if note_words(place.why) else "google"
-    google = note_words(note) != note_words(base.google)
-    app = note_words(place.why) != note_words(base.app)
-    if google and app:
-        return "both"
-    return "google" if google else "app" if app else None
-
-
 def follows_list(place: SavedPlace, list_id: str, list_url: str | None, note: str | None) -> bool:
-    """Whether a list's note becomes the place's note on its own, as nothing written here
-    would be lost: the place has none, or its note is the list's (the place came from the
-    list, its note never written here, or the two said the same and only the list's changed
-    since). Notes kept apart by the user, and the user's own, are asked about instead."""
+    """Whether a list's note becomes the place's note, as nothing else would be lost: the
+    place has none, or its note is the list's (the place came from the list, or the two
+    said the same and only the list's changed since). A note from a video stays."""
     if not note_words(note) or place.says(note):
         return False
     base = place.list_notes.get(list_id)
     if base is not None:
         alike = note_words(base.app) == note_words(base.google)
         return alike and note_words(place.why) == note_words(base.app)
-    if place.own_note:
-        return False
     return not note_words(place.why) or (list_url is not None and list_url in place.sources)
 
 
@@ -174,11 +148,6 @@ class ListEntry(Schema):
     address: str | None = None
     note: str | None = None
     saved_id: str | None = None
-    note_drift: NoteDrift | None = Field(
-        default=None,
-        description="Set when the list's note for the saved place says something else "
-        "than the app's: which side changed since they last stood together",
-    )
 
 
 class LinkedList(Schema):

@@ -602,166 +602,44 @@ def test_only_place_ids_are_kept_as_googles_id() -> None:
     assert lst.places[0].place_id is None
 
 
-def test_notes_follow_the_list_unless_something_here_would_be_lost(setup) -> None:
-    """A list's note becomes the place's wherever nothing written here would be lost: a
-    place with none, one that came from the list, one whose note is the list's. Where both
-    sides have their own, the side that changed is named, until the user takes the list's
-    note or keeps both."""
+def test_a_places_note_follows_its_list_unless_it_came_from_a_video(setup) -> None:
+    """A list's note becomes the place's wherever nothing else is lost: a place with no
+    note, one that came from the list (an older import included), one whose note is the
+    list's. A note a video gave stays."""
     client, google, ids = setup
-    url = "https://maps.app.goo.gl/notes"
-    roscioli = GooglePlace(name="Roscioli", place_id="G-Roscioli")
-    giolitti = GooglePlace(name="Giolitti", lat=41.9009, lon=12.4766, note="Try the pistachio")
-    google.reader.lists[url] = GoogleList(
-        id="N1", title="Rome", url=url, source="link", places=[roscioli, giolitti]
-    )
-    client.patch(f"/api/places/{ids['Roscioli']}", json={"why": "Carbonara"})
-
-    def place(name: str) -> dict:
-        return next(p for p in client.get("/api/places").json() if p["id"] == ids[name])
-
-    def drift(name: str) -> str | None:
-        state = client.post("/api/google/sync?force=true").json()
-        entries = state["lists"][0]["entries"]
-        return next(e["note_drift"] for e in entries if e["saved_id"] == ids[name])
-
-    client.post("/api/google/lists", json={"url": url})
-    # The app had no note for Giolitti: the list's comes in, and they stand together.
-    assert place("Giolitti")["why"] == "Try the pistachio"
-    # Roscioli's list entry has no note: nothing to say there.
-    assert drift("Roscioli") is None
-
-    # Changed in Google Maps alone: the place's note is the list's, so it follows.
-    giolitti.note = "Try the pistachio and the rice"
-    assert drift("Giolitti") is None
-    assert place("Giolitti")["why"] == "Try the pistachio and the rice"
-    # The summary pasted back in Google Maps is the same note as the app's.
-    giolitti.note = "Try the pistachio and the rice\n📍 Saved from a video: https://t.co/1"
-    assert drift("Giolitti") is None
-    assert place("Giolitti")["why"] == "Try the pistachio and the rice"
-
-    # Changed here: the app's side is named, the list keeps the one before.
-    client.patch(f"/api/places/{ids['Giolitti']}", json={"why": "Pistachio, not the rice"})
-    assert drift("Giolitti") == "app"
-    # Changed on both sides since they stood together: both are named.
-    giolitti.note = "Closed on Mondays"
-    assert drift("Giolitti") == "both"
-    assert place("Giolitti")["why"] == "Pistachio, not the rice"  # the user's own stays
-
-    # Kept as they are: nothing to say until one of them changes again, and then the
-    # user's note is still not replaced unasked.
-    keep = {"place_id": ids["Giolitti"], "list_id": "N1", "take": False}
-    assert client.post("/api/google/notes", json=keep).json()["why"] == "Pistachio, not the rice"
-    assert drift("Giolitti") is None
-    giolitti.note = "Closed on Mondays and Tuesdays"
-    assert drift("Giolitti") == "google"
-    # The list's note taken: it is the place's note, written in its own language, and
-    # from then on the place follows the list again.
-    taken = client.post("/api/google/notes", json={**keep, "take": True}).json()
-    assert (taken["why"], taken["language"], taken["own_note"]) == (
-        "Closed on Mondays and Tuesdays",
-        None,
-        False,
-    )
-    giolitti.note = "Closed on Mondays"
-    assert drift("Giolitti") is None and place("Giolitti")["why"] == "Closed on Mondays"
-
-    # A note the user wrote here and a list's own note never stood together: asked.
-    google.reader.lists[url].places.append(
-        GooglePlace(name="Manta Ray", lat=32.07, lon=34.7635, note="Sunset table")
-    )
-    client.patch(f"/api/places/{ids['Manta Ray']}", json={"why": "Fish by the sea"})
-    assert drift("Manta Ray") == "apart"
-
-    assert client.post("/api/google/notes", json={**keep, "list_id": "nope"}).status_code == 404
-    no_note = {**keep, "place_id": ids["Roscioli"]}
-    assert client.post("/api/google/notes", json=no_note).status_code == 404
-
-
-def test_a_place_from_a_list_takes_the_lists_note(setup) -> None:
-    """A place that came from a list has the list's note, also one it got before notes
-    were compared (an older import), unless the user wrote one here."""
-    client, google, _ = setup
     url = "https://maps.app.goo.gl/shops"
     zara = GooglePlace(name="Zara", lat=41.9031, lon=12.4801, place_id="G-Zara")
-    google.reader.lists[url] = GoogleList(id="S1", title="Shops", url=url, places=[zara])
+    giolitti = GooglePlace(name="Giolitti", lat=41.9009, lon=12.4766, note="Try the pistachio")
+    manta = GooglePlace(name="Manta Ray", lat=32.07, lon=34.7635, note="Sunset table")
+    google.reader.lists[url] = GoogleList(
+        id="S1", title="Shops", url=url, places=[zara, giolitti, manta]
+    )
+    google.places.update(
+        ids["Manta Ray"], "local", why="Fish by the sea", sources=["https://t.co/v"]
+    )
     client.post("/api/google/lists", json={"url": url})
     zara_id = next(p["id"] for p in client.get("/api/places").json() if p["name"] == "Zara")
 
-    def why() -> str:
+    def why(pid: str) -> str:
         client.post("/api/google/sync?force=true")
-        return next(p["why"] for p in client.get("/api/places").json() if p["id"] == zara_id)
+        return next(p["why"] for p in client.get("/api/places").json() if p["id"] == pid)
 
+    # No note here: the list's comes in.
+    assert why(ids["Giolitti"]) == "Try the pistachio"
+    # Changed in Google Maps: the place's note is the list's, so it follows.
+    giolitti.note = "Try the pistachio and the rice"
+    assert why(ids["Giolitti"]) == "Try the pistachio and the rice"
+    # A summary pasted in Google Maps before is the same note.
+    giolitti.note = "Try the pistachio and the rice\n📍 Saved from a video: https://t.co/1"
+    assert why(ids["Giolitti"]) == "Try the pistachio and the rice"
     # Imported with no note; the note written in Google Maps later comes in.
     zara.note = "The prettiest branch"
-    assert why() == "The prettiest branch"
+    assert why(zara_id) == "The prettiest branch"
     # Saved before notes were compared, with a note the list has since changed.
     google.places.update(zara_id, "local", why="An older note", list_notes={})
-    assert why() == "The prettiest branch"
-    # The user's own note is not replaced unasked.
-    client.patch(f"/api/places/{zara_id}", json={"why": "Mine"})
-    google.places.update(zara_id, "local", list_notes={})
-    zara.note = "Something else"
-    assert why() == "Mine"
-
-
-def test_a_note_written_here_drops_its_old_translations(setup) -> None:
-    client, google, ids = setup
-    pid = ids["Roscioli"]
-    google.places.update(pid, "local", why="Carbonara", language="en")
-    from scrollspot.domain.library import Localized
-
-    google.places.update(pid, "local", localized={"he": Localized(why="קרבונרה", city="רומא")})
-    noted = client.patch(f"/api/places/{pid}", json={"why": "  פסטה מעולה  "}).json()
-    assert (noted["why"], noted["language"]) == ("פסטה מעולה", None)
-    assert noted["localized"]["he"] == {"name": None, "why": None, "city": "רומא", "address": None}
-    assert client.patch("/api/places/nope", json={"why": "x"}).status_code == 404
-    assert client.patch(f"/api/places/{pid}", json={"why": "x" * 2001}).status_code == 422
-
-
-@pytest.mark.parametrize(
-    ("lists_by", "restaurants", "rome"),
-    [
-        # By kind: the restaurants list takes every restaurant, in Tel Aviv too; a list
-        # of places of every kind is no list of the kind the user makes.
-        ("kind", ["Manta Ray"], []),
-        # By place: each list takes what is near its places (of its kind, if it has one).
-        ("place", [], ["Giolitti"]),
-        # By both: its kind, near its places.
-        ("both", [], []),
-    ],
-)
-def test_places_fit_a_list_by_how_the_user_organises_lists(
-    setup, lists_by: str, restaurants: list[str], rome: list[str]
-) -> None:
-    client, google, ids = setup
-    names = {v: k for k, v in ids.items()}
-    for url, title, places in (
-        (
-            "https://maps.app.goo.gl/eat",
-            "Restaurants",
-            [GooglePlace(name="Roscioli", place_id="R")],
-        ),
-        (
-            "https://maps.app.goo.gl/rome",
-            "Rome 🍝",
-            [
-                GooglePlace(name="Roscioli", place_id="R"),
-                GooglePlace(name="Pantheon", lat=41.8986, lon=12.4769, place_id="P"),
-                GooglePlace(name="Trevi", lat=41.9009, lon=12.4833, place_id="T"),
-            ],
-        ),
-    ):
-        google.reader.lists[url] = GoogleList(id=title, title=title, url=url, places=places)
-        client.post("/api/google/lists", json={"url": url})
-    # Google's id makes Roscioli one place in both lists; two restaurants, far apart.
-    google.places.update(ids["Roscioli"], "local", google_place_id="R", category="restaurant")
-    google.places.update(ids["Manta Ray"], "local", category="restaurant")
-    client.put("/api/preferences", json={"lists_by": lists_by})
-    lists = {lst["list"]["title"]: lst for lst in client.get("/api/google").json()["lists"]}
-    # Roscioli is in both lists already; Pantheon and Trevi, saved when the lists were
-    # linked, are in the Rome list.
-    assert [names.get(i) for i in lists["Restaurants"]["suggested"]] == restaurants
-    assert [names.get(i) for i in lists["Rome 🍝"]["suggested"]] == rome
+    assert why(zara_id) == "The prettiest branch"
+    # A video's note stays.
+    assert why(ids["Manta Ray"]) == "Fish by the sea"
 
 
 def test_a_place_from_a_list_takes_its_kind_from_its_name_or_list_never_its_note(setup) -> None:

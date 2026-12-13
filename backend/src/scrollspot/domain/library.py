@@ -300,10 +300,6 @@ class SavedPlace(PlaceFields):
         default_factory=dict,
         description="By linked list id: its note and the app's, as they last stood together",
     )
-    own_note: bool = Field(
-        default=False,
-        description="The note was written here by the user: no list's note takes its place unasked",
-    )
 
     @classmethod
     def from_new(cls, new: NewPlace, id: str | None = None) -> SavedPlace:
@@ -319,15 +315,13 @@ class SavedPlace(PlaceFields):
         whys = [self.why, *(loc.why for loc in self.localized.values())]
         return any(words == note_words(why) for why in whys if why)
 
-    def noted(self, why: str, own: bool) -> SavedPlace:
-        """The place with a new note, the user's own or a list's: written in the language
-        its letters say, and its translations of the old one gone (they are made again)."""
+    def noted(self, why: str) -> SavedPlace:
+        """The place with a list's note as its own: written in the language its letters
+        say, and its translations of the old one gone (they are made again)."""
         localized = {
             lang: loc.model_copy(update={"why": None}) for lang, loc in self.localized.items()
         }
-        return self.model_copy(
-            update={"why": why, "language": None, "localized": localized, "own_note": own}
-        )
+        return self.model_copy(update={"why": why, "language": None, "localized": localized})
 
     def same_spot(self, new: NewPlace) -> bool:
         """Whether a place saved again by name is this one, not another branch: unless

@@ -29,12 +29,10 @@ vi.mock("../../api/hooks", () => ({
   useMe: () => ({ data: { guest: false } }),
   useDeletePlace: () => ({ mutate: remove, isPending: false }),
   useUpdatePlace: () => ({ mutateAsync: vi.fn() }),
-  useWriteNote: () => ({ mutate: vi.fn() }),
 }));
 vi.mock("../../api/google", () => ({
   useGoogleEnabled: () => true,
-  useLinkedNotes: () => ({ titleOf: () => null, driftsOf: () => [] }),
-  useSettleNote: () => ({ mutate: vi.fn() }),
+  useListTitles: () => () => null,
 }));
 vi.mock("../google/GoogleLists", () => ({ GoogleLists: () => null }));
 vi.mock("../google/MyMapButton", () => ({ MyMapButton: () => null }));

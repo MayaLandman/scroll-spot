@@ -17,7 +17,6 @@ import { useDeletePlace, useMe, usePlaces, useUpdatePlace } from "../../api/hook
 import { Button, LinkButton } from "../../components/Button";
 import { CategoryBadge } from "../../components/CategoryIcon";
 import { Fold } from "../../components/Fold";
-import { CopyNote } from "../../components/CopyNote";
 import { MapView } from "../../components/MapView";
 import { PlaceCard } from "../../components/place/PlaceCard";
 import { savedCard, type MapPoint } from "../../lib/cards";
@@ -43,7 +42,6 @@ import { CategoryChips } from "./CategoryChips";
 import { MyMapButton } from "../google/MyMapButton";
 import { SaveToGoogleButton } from "../google/SaveToGoogle";
 import { PlaceSummary } from "../notes/PlaceSummary";
-import { useSummary } from "../notes/summary";
 import { useMyMapWords } from "../google/useMyMapWords";
 import { GuidedAdd } from "../guided/GuidedAdd";
 import { AddPlaceSheet } from "./AddPlace";
@@ -313,7 +311,6 @@ function CitySection({
   const [guided, setGuided] = useState(false);
   const google = useGoogleEnabled();
   const words = useMyMapWords();
-  const summary = useSummary();
   const done = group.places.filter((p) => p.in_google).length;
   const pending = group.places.filter((p) => !p.in_google);
   const categories = groupByCategory(group.places);
@@ -366,17 +363,7 @@ function CitySection({
       {showMap && (
         <MapView
           points={points}
-          renderCard={(point, close) => {
-            // A pin's card shows the place's note, with its summary a tap from copying.
-            const saved = group.places.find((p) => p.id === point.id);
-            return (
-              <PlaceCard
-                place={point}
-                onClose={close}
-                action={saved && <CopyNote note={summary(saved)} />}
-              />
-            );
-          }}
+          renderCard={(point, close) => <PlaceCard place={point} onClose={close} />}
         />
       )}
 
@@ -416,7 +403,6 @@ function CitySection({
           place: categoryLabel(t.categories, p.category),
           why: whyOf(p, lang),
           mapsUrl: p.maps_url,
-          note: summary(p),
         }))}
         onAdded={(item) => update.mutateAsync({ id: item.key, in_google: true })}
       />
@@ -426,7 +412,6 @@ function CitySection({
 
 function SavedRow({ place, lit }: { place: SavedPlace; lit: boolean }) {
   const { t, lang } = useI18n();
-  const summary = useSummary();
   const update = useUpdatePlace();
   const remove = useDeletePlace();
   // Removing a place can't be undone (its why, its videos): the first tap asks, the
@@ -456,7 +441,6 @@ function SavedRow({ place, lit }: { place: SavedPlace; lit: boolean }) {
           >
             {t.result.openInMaps}
           </LinkButton>
-          <CopyNote note={summary(place)} />
           <button
             type="button"
             aria-pressed={place.in_google}
