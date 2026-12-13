@@ -4,19 +4,19 @@ import {
   ChevronLeft,
   ChevronRight,
   Globe,
-  LoaderCircle,
   MapPin,
   Navigation,
   Phone,
   X,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
-import { usePlaceDetails } from "../../api/places";
+import { usePlaceAbout, usePlaceDetails } from "../../api/places";
 import { useI18n } from "../../i18n/context";
 import type { CardPlace } from "../../lib/cards";
 import { categoryEmoji, categoryLabel } from "../../lib/categories";
 import { clock } from "../../lib/links";
+import { Skeleton } from "../Skeleton";
 import { WatchButton } from "../VideoPlayer";
 import { Hours } from "./Hours";
 import { Mentions } from "./Mentions";
@@ -33,8 +33,11 @@ const link =
 
 /** A place at a glance, like its card in Google Maps: photo, rating, open now and the
  * week's hours, address, phone and website, a table to book, and, for a place from a
- * video, what the video said and the video itself. The map's details load when the card
- * opens; what is already known shows at once. */
+ * video, what the video said and the video itself. As Google Maps does, the card stands
+ * whole from the first frame: what is known shows at once (a saved place keeps its rating
+ * and hours), what is on its way holds its place in the size it will have, and the photo
+ * fades in over the kind's emoji. The map's details come first; what the place is, from
+ * Wikipedia, after them. */
 export function PlaceCard({
   place,
   onClose,
@@ -54,6 +57,13 @@ export function PlaceCard({
   const { t, lang, dir } = useI18n();
   const details = usePlaceDetails(place.details, lang);
   const d = details.data;
+  const about = usePlaceAbout(d, lang);
+  const loading = details.isLoading;
+  const summary = d?.summary ?? about.data?.summary;
+  const summaryUrl = d?.summary ? d.summary_url : about.data?.summary_url;
+  const photo = d?.photo ?? about.data?.photo;
+  const hours = d?.hours ?? place.hours;
+  const rating = d?.rating ?? place.rating;
   const address = d?.address ?? place.address ?? place.city;
   const Back = dir === "rtl" ? ChevronRight : ChevronLeft;
   const Forward = dir === "rtl" ? ChevronLeft : ChevronRight;
@@ -61,6 +71,7 @@ export function PlaceCard({
   return (
     <article
       aria-label={place.name}
+      aria-busy={loading}
       className={clsx(
         "rounded-3xl bg-surface p-4 text-[15px] ring-1 ring-hairline",
         inline
@@ -69,18 +80,7 @@ export function PlaceCard({
       )}
     >
       <header className="flex gap-3">
-        {d?.photo ? (
-          <img
-            src={d.photo.url}
-            alt=""
-            className="size-20 shrink-0 rounded-2xl object-cover"
-            loading="lazy"
-          />
-        ) : (
-          <span className="grid size-20 shrink-0 place-items-center rounded-2xl bg-soft text-[34px]">
-            {categoryEmoji(place.category)}
-          </span>
-        )}
+        <Thumb photo={photo?.url} emoji={categoryEmoji(place.category)} />
         <div className="min-w-0 flex-1">
           <div className="flex items-start gap-2">
             <h3 className="min-w-0 flex-1 text-[20px] font-semibold leading-tight">
@@ -97,13 +97,17 @@ export function PlaceCard({
           </div>
           <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[14px] text-secondary">
             <span>{d?.kind ?? categoryLabel(t.categories, place.category)}</span>
-            {(d?.rating ?? place.rating) ? <span aria-hidden>·</span> : null}
-            <Rating
-              rating={d?.rating ?? place.rating}
-              count={d?.rating_count ?? place.ratingCount}
-              price={d?.price_level}
-              range={d?.price_range}
-            />
+            {rating ? <span aria-hidden>·</span> : null}
+            {rating || !loading ? (
+              <Rating
+                rating={rating}
+                count={d?.rating_count ?? place.ratingCount}
+                price={d?.price_level ?? place.priceLevel}
+                range={d?.price_range}
+              />
+            ) : (
+              <Skeleton className="h-3.5 w-28" />
+            )}
           </p>
           {place.saved && (
             <p className="mt-1.5 inline-flex rounded-full bg-accent-soft px-2.5 py-0.5 text-[12px] font-semibold text-accent">
@@ -113,15 +117,15 @@ export function PlaceCard({
         </div>
       </header>
 
-      {d?.summary && (
+      {summary ? (
         // What it is, as Wanderlog leads with: Google's summary, or Wikipedia's.
         <p className="mt-3 leading-relaxed">
-          <bdi>{d.summary}</bdi>
-          {d.summary_url && (
+          <bdi>{summary}</bdi>
+          {summaryUrl && (
             <>
               {" "}
               <a
-                href={d.summary_url}
+                href={summaryUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="text-[13px] font-semibold text-accent hover:underline"
@@ -131,6 +135,13 @@ export function PlaceCard({
             </>
           )}
         </p>
+      ) : (
+        about.isLoading && (
+          <div className="mt-3 space-y-2 py-1">
+            <Skeleton className="h-3.5 w-full" />
+            <Skeleton className="h-3.5 w-2/3" />
+          </div>
+        )
       )}
 
       {(place.why || place.quote || place.video) && (
@@ -158,13 +169,10 @@ export function PlaceCard({
       )}
 
       <div className="mt-3 space-y-2.5">
-        {details.isLoading && (
-          <p className="flex items-center gap-2 text-[14px] text-tertiary">
-            <LoaderCircle className="size-4 animate-spin" aria-hidden />
-            {t.place.loading}
-          </p>
-        )}
-        {d?.hours && <Hours hours={d.hours} />}
+        <p role="status" className="sr-only">
+          {loading ? t.place.loading : ""}
+        </p>
+        {hours ? <Hours hours={hours} /> : loading && <Row widths="w-52" />}
         {address && (
           <p className="flex gap-3">
             <MapPin className="mt-0.5 size-4 shrink-0 text-tertiary" aria-hidden />
@@ -192,6 +200,7 @@ export function PlaceCard({
             </span>
           </a>
         )}
+        {loading && <Row widths="w-36" />}
         {d && <Mentions mentions={d.mentions} shown={place.video?.url} />}
       </div>
 
@@ -268,5 +277,38 @@ export function PlaceCard({
         </footer>
       )}
     </article>
+  );
+}
+
+/** A row of the card still on its way: its icon's place and a line of its length. */
+function Row({ widths }: { widths: string }) {
+  return (
+    <span className="flex items-center gap-3 py-0.5">
+      <Skeleton className="size-4 shrink-0" />
+      <Skeleton className={clsx("h-3.5", widths)} />
+    </span>
+  );
+}
+
+/** The place's photo, fading in over its kind's emoji once it has loaded: never an empty
+ * frame, never a photo drawn line by line. */
+function Thumb({ photo, emoji }: { photo: string | undefined; emoji: string }) {
+  const [shown, setShown] = useState<string | null>(null);
+  return (
+    <span className="relative grid size-20 shrink-0 place-items-center overflow-hidden rounded-2xl bg-soft text-[34px]">
+      <span aria-hidden>{emoji}</span>
+      {photo && (
+        <img
+          src={photo}
+          alt=""
+          decoding="async"
+          onLoad={() => setShown(photo)}
+          className={clsx(
+            "absolute inset-0 size-full object-cover transition-opacity duration-300",
+            shown === photo ? "opacity-100" : "opacity-0",
+          )}
+        />
+      )}
+    </span>
   );
 }

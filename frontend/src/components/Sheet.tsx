@@ -54,7 +54,7 @@ export function Sheet({
         className="sheet relative flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-3xl bg-surface px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-2xl outline-none sm:rounded-3xl"
       >
         <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-hairline sm:hidden" aria-hidden />
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-3 flex items-center justify-between">
           <h2 className="font-display text-[20px] font-semibold">{title}</h2>
           <button
             type="button"
@@ -65,8 +65,9 @@ export function Sheet({
             <X className="size-4" strokeWidth={2.4} />
           </button>
         </div>
-        {/* The title stays; a long body scrolls under it. */}
-        <div className="-mx-6 min-h-0 flex-1 overflow-y-auto overscroll-contain px-6">
+        {/* The title stays; a long body scrolls under it. Its padding keeps the outline of
+            what sits at its edges (a ring, a focus ring) from being cut by the scrolling. */}
+        <div className="-mx-6 min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-1">
           {children}
         </div>
       </div>

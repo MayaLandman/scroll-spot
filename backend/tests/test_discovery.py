@@ -573,20 +573,32 @@ def test_places_are_described_from_wikipedia_in_the_readers_language(make_app) -
     discovery.encyclopedia = Wikipedia("test", httpx.Client(transport=httpx.MockTransport(wiki)))
     client = TestClient(app)
 
+    # The map's details come at once, without asking Wikipedia: that takes longer.
     card = client.get("/api/places/details", params={"ref": "osm:node/1", "lang": "he"}).json()
+    assert card["summary"] is None and asked == []
+
+    def about(name: str, wikipedia: str | None = None) -> dict | None:
+        params = {"name": name, "lat": 41.9, "lon": 12.48, "lang": "he"}
+        return client.get(
+            "/api/places/about",
+            params={**params, **({"wikipedia": wikipedia} if wikipedia else {})},
+        ).json()
+
     # The article at its pin named like it, in Hebrew, two sentences, with its picture.
-    assert card["summary"] == "מזרקת טרווי היא מזרקה ברומא. היא הגדולה בעיר."
-    assert card["summary_url"] == "https://he.wikipedia.org/wiki/x"
-    assert card["photo"]["url"].endswith("trevi.jpg") and card["photo"]["credit"] == "Wikipedia"
+    trevi = about("Trevi Fountain")
+    assert trevi["summary"] == "מזרקת טרווי היא מזרקה ברומא. היא הגדולה בעיר."
+    assert trevi["summary_url"] == "https://he.wikipedia.org/wiki/x"
+    assert trevi["photo"]["url"].endswith("trevi.jpg") and trevi["photo"]["credit"] == "Wikipedia"
     # Asked once per place and language.
     count = len(asked)
-    client.get("/api/places/details", params={"ref": "osm:node/1", "lang": "he"})
+    about("Trevi Fountain")
     assert len(asked) == count
 
     # The article the map links to, with no Hebrew one: translated, never in Italian.
-    reggia = client.get("/api/places/details", params={"ref": "osm:node/2", "lang": "he"}).json()
-    assert reggia["summary"] == "(he) La Reggia di Caserta è una residenza reale."
+    assert (
+        about("Reggia", "it:Reggia")["summary"]
+        == "(he) La Reggia di Caserta è una residenza reale."
+    )
     discovery.translator = None
     discovery.encyclopedia._known.clear()
-    reggia = client.get("/api/places/details", params={"ref": "osm:node/2", "lang": "he"}).json()
-    assert reggia["summary"] is None
+    assert about("Reggia", "it:Reggia") is None

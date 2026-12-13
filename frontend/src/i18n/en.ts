@@ -222,13 +222,8 @@ export const en: Strings = {
     noneFound: "Google Maps couldn't find these places",
     noApp: "No Google Maps app?",
     inBrowser: "Open in the browser",
-    phone: {
-      title: "Saving from your phone?",
-      body: "Scan the code with your phone's camera, and the places open in the Google Maps app.",
-      code: "A code to scan that opens the places in Google Maps",
-      copy: "Copy the link",
-      copied: "Link copied",
-    },
+    copyLink: "Copy the link, to open on your phone",
+    linkCopied: "Link copied",
     someInGoogleTitle: "Some are in Google Maps already",
     someInGoogle: (inGoogle, all) =>
       inGoogle === 1

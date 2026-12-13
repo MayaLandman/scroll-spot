@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Query
 
 from scrollspot.api.deps import DiscoveryDep, LibraryDep, Owner, Places, Trips
 from scrollspot.api.schemas import PlacePatch, SavePlaces
-from scrollspot.domain.discovery import FoundPlace, Kind, PlaceDetails
+from scrollspot.domain.discovery import FoundPlace, Kind, PlaceAbout, PlaceDetails
 from scrollspot.domain.library import SavedPlace
 from scrollspot.domain.trips import Destination
 
@@ -93,6 +93,18 @@ def place_details(
     if details is None:
         raise HTTPException(404, "no details for this place")
     return details
+
+
+@router.get("/about", summary="What a place the map doesn't describe is, from Wikipedia (or null)")
+def place_about(
+    name: Annotated[str, Query(min_length=1, max_length=200)],
+    lat: Annotated[float, Query(ge=-90, le=90)],
+    lon: Annotated[float, Query(ge=-180, le=180)],
+    discovery: DiscoveryDep,
+    lang: Language = "en",
+    wikipedia: Annotated[str | None, Query(max_length=300)] = None,
+) -> PlaceAbout | None:
+    return discovery.about(name, lat, lon, lang, wikipedia)
 
 
 @router.get("/{place_id}/details", summary="A saved place's photo, rating, hours and phone")

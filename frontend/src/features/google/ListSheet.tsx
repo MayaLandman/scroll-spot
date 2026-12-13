@@ -64,7 +64,7 @@ export function ListSheet({ item, onClose }: { item: LinkedList | null; onClose:
       closeLabel={t.guided.close}
     >
       <div className="space-y-5">
-        <div className="-mt-2 flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2">
           {list.url && (
             <a
               href={list.url}
@@ -90,6 +90,38 @@ export function ListSheet({ item, onClose }: { item: LinkedList | null; onClose:
           <p className="rounded-2xl bg-warning-soft px-4 py-3 text-[14px]">{t.google.emptyList}</p>
         )}
 
+        {fitting.length > 0 && (
+          <section className="space-y-2">
+            <h3 className="text-[17px] font-semibold">{t.google.fitsTitle}</h3>
+            <p className="text-[14px] text-secondary">{t.google.fitsBody(list.title)}</p>
+            <SaveToGoogleButton
+              variant="secondary"
+              ids={fitting.map((p) => p.id)}
+              into={list.title}
+              label={t.google.addAllTo(fitting.length)}
+            />
+            <ByPlace
+              places={fitting}
+              row={(p) => (
+                <PlaceLine
+                  place={p}
+                  action={
+                    <a
+                      href={googleMapsUrl(p)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-accent-soft px-3 text-[13px] font-semibold text-accent"
+                    >
+                      <ExternalLink className="size-3.5" aria-hidden />
+                      {t.google.addToGoogleList}
+                    </a>
+                  }
+                />
+              )}
+            />
+          </section>
+        )}
+
         {differ.length > 0 && (
           <section className="space-y-3">
             <h3 className="text-[17px] font-semibold">{t.google.differTitle(differ.length)}</h3>
@@ -107,11 +139,16 @@ export function ListSheet({ item, onClose }: { item: LinkedList | null; onClose:
           </section>
         )}
 
+        {/* What to act on comes first; the list itself, which is in Google Maps to see
+            anyway, stays folded until asked for. */}
         {entries.length > 0 && (
-          <section className="space-y-2">
-            <h3 className="text-[17px] font-semibold">
-              {t.google.inThisList} · {t.google.places(list.count)}
-            </h3>
+          <Fold
+            summary={
+              <h3 className="text-[17px] font-semibold">
+                {t.google.inThisList} · {t.google.places(list.count)}
+              </h3>
+            }
+          >
             {noNote > 0 && <p className="text-[14px] text-secondary">{t.google.noNotes(noNote)}</p>}
             <ByPlace
               places={inList}
@@ -149,39 +186,7 @@ export function ListSheet({ item, onClose }: { item: LinkedList | null; onClose:
                 )}
               </Fold>
             )}
-          </section>
-        )}
-
-        {fitting.length > 0 && (
-          <section className="space-y-2">
-            <h3 className="text-[17px] font-semibold">{t.google.fitsTitle}</h3>
-            <p className="text-[14px] text-secondary">{t.google.fitsBody(list.title)}</p>
-            <SaveToGoogleButton
-              variant="secondary"
-              ids={fitting.map((p) => p.id)}
-              into={list.title}
-              label={t.google.addAllTo(fitting.length)}
-            />
-            <ByPlace
-              places={fitting}
-              row={(p) => (
-                <PlaceLine
-                  place={p}
-                  action={
-                    <a
-                      href={googleMapsUrl(p)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-accent-soft px-3 text-[13px] font-semibold text-accent"
-                    >
-                      <ExternalLink className="size-3.5" aria-hidden />
-                      {t.google.addToGoogleList}
-                    </a>
-                  }
-                />
-              )}
-            />
-          </section>
+          </Fold>
         )}
       </div>
     </Sheet>

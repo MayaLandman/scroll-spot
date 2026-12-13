@@ -84,7 +84,7 @@ describe("saving to Google Maps without a key", () => {
     agent.mockRestore();
   });
 
-  it("on a computer, offers a code to save the places from the phone", async () => {
+  it("on a computer, offers the link to copy and open on the phone", async () => {
     const user = userEvent.setup();
     vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(pointer: fine)" }));
     render(
@@ -93,9 +93,16 @@ describe("saving to Google Maps without a key", () => {
       </I18nProvider>,
     );
     await user.click(screen.getByRole("button", { name: "Save as a Google Maps list" }));
-    expect(screen.getByText("Saving from your phone?")).toBeTruthy();
-    expect(await screen.findByAltText(/A code to scan/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Copy the link" })).toBeTruthy();
+    const copy = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: copy },
+      configurable: true,
+    });
+    await user.click(screen.getByRole("button", { name: "Copy the link, to open on your phone" }));
+    // The link itself, which the phone's app opens; not the page Google turns it into.
+    expect(copy).toHaveBeenCalledWith(
+      "https://maps.google.com/maps/@?api=1&map_action=shortlist&place_ids=G1",
+    );
     expect(screen.queryByRole("link", { name: "Open in the browser" })).toBeNull();
     vi.unstubAllGlobals();
   });

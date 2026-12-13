@@ -16,7 +16,14 @@ from scrollspot.adapters.llm.translate import Translator
 from scrollspot.adapters.maps.maps_tools import MapsTools, NameQuery
 from scrollspot.adapters.maps.matching import place_url
 from scrollspot.domain.catalog import CATALOG_REF
-from scrollspot.domain.discovery import FoundPlace, Kind, Photo, PlaceDetails, google_ref
+from scrollspot.domain.discovery import (
+    FoundPlace,
+    Kind,
+    Photo,
+    PlaceAbout,
+    PlaceDetails,
+    google_ref,
+)
 from scrollspot.domain.geo import metres
 from scrollspot.domain.google import similar_names
 from scrollspot.domain.library import SavedPlace, has_hebrew
@@ -127,9 +134,8 @@ class Discovery:
         return self._complete(self.geocoder.details(ref, language), language)
 
     def _complete(self, details: PlaceDetails | None, language: str) -> PlaceDetails | None:
-        """A card's details with what the map doesn't say: what the place is, and the
-        videos that recommend it."""
-        details = self._described(details, language)
+        """A card's details with the videos that recommend it. What the place is, when
+        the map doesn't say, is asked apart (`about`): it takes longer."""
         if details is None or self.catalog is None:
             return details
         entry = self.catalog.find(details.name, details.lat, details.lon, details.google_place_id)
@@ -137,28 +143,34 @@ class Discovery:
             return details
         return details.model_copy(update={"mentions": list(reversed(entry.mentions))[:10]})
 
-    def _described(self, details: PlaceDetails | None, language: str) -> PlaceDetails | None:
-        """What the place is, in a sentence or two, as Wanderlog shows it: the map's own
-        summary when it has one, else Wikipedia's (translated when Wikipedia has no article
-        in the reader's language), with its picture when the map has none."""
-        if details is None or details.summary or self.encyclopedia is None:
-            return details
+    def about(
+        self, name: str, lat: float, lon: float, language: str, wikipedia: str | None = None
+    ) -> PlaceAbout | None:
+        """What a place the map doesn't describe is, from Wikipedia: the article at its
+        pin named like it (or the one the map links to), in the reader's language, or
+        translated when Wikipedia has none in it; never in another language."""
+        if self.encyclopedia is None:
+            return None
         try:
-            article = self.encyclopedia.about(
-                details.name, details.lat, details.lon, language, details.wikipedia
-            )
+            article = self.encyclopedia.about(name, lat, lon, language, wikipedia)
         except httpx.HTTPError as e:
             log.warning("wikipedia unavailable", extra={"error": str(e)})
-            return details
+            return None
         if article is None:
-            return details
-        text: str | None = article.text
-        if article.language != language:
-            text = self._translated(article.text, language)
-        update: dict[str, object] = {"summary": text, "summary_url": article.url}
-        if details.photo is None and article.image:
-            update["photo"] = Photo(url=article.image, credit="Wikipedia", credit_url=article.url)
-        return details.model_copy(update=update)
+            return None
+        text = (
+            article.text
+            if article.language == language
+            else self._translated(article.text, language)
+        )
+        if not text:
+            return None
+        photo = (
+            Photo(url=article.image, credit="Wikipedia", credit_url=article.url)
+            if article.image
+            else None
+        )
+        return PlaceAbout(summary=text, summary_url=article.url, photo=photo)
 
     def _translated(self, text: str, language: str) -> str | None:
         """A summary in the reader's language, or none: never one in another language."""

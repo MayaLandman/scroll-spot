@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { api, unwrap, type Kind } from "./client";
+import { api, unwrap, type Kind, type PlaceDetails } from "./client";
 
 export interface Point {
   lat: number;
@@ -74,12 +74,14 @@ export function useRecommended(near: Point | null, lang: "he" | "en") {
 }
 
 /** A place's photo, rating, hours and phone, fetched when its card opens. Google's terms
- * allow showing these but not storing them, so they live only in the query cache. */
+ * allow showing these but not storing them (nor fetching them ahead), so they live only
+ * in memory: a card opened again in the session shows them at once. */
 export function usePlaceDetails(key: DetailsKey | null, lang: "he" | "en") {
   return useQuery({
     queryKey: ["place-details", key, lang],
     enabled: key !== null,
     staleTime: 15 * MINUTES,
+    gcTime: 60 * MINUTES,
     retry: false,
     queryFn: async () =>
       key && "ref" in key
@@ -91,6 +93,33 @@ export function usePlaceDetails(key: DetailsKey | null, lang: "he" | "en") {
               params: { path: { place_id: key!.savedId }, query: { lang } },
             }),
           ),
+  });
+}
+
+/** What a place the map doesn't describe is, from Wikipedia: asked once its details came
+ * without a summary, as it takes longer (a translation, at times), so the card shows the
+ * rest first. */
+export function usePlaceAbout(details: PlaceDetails | undefined, lang: "he" | "en") {
+  return useQuery({
+    queryKey: ["place-about", details?.name, details?.lat, details?.lon, details?.wikipedia, lang],
+    enabled: details !== undefined && !details.summary,
+    staleTime: Infinity,
+    gcTime: 60 * MINUTES,
+    retry: false,
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/api/places/about", {
+          params: {
+            query: {
+              name: details!.name,
+              lat: details!.lat,
+              lon: details!.lon,
+              lang,
+              wikipedia: details!.wikipedia ?? undefined,
+            },
+          },
+        }),
+      ),
   });
 }
 

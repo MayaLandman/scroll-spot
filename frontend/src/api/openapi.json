@@ -826,6 +826,113 @@
         }
       }
     },
+    "/api/places/about": {
+      "get": {
+        "tags": [
+          "places"
+        ],
+        "summary": "What a place the map doesn't describe is, from Wikipedia (or null)",
+        "operationId": "place_about_api_places_about_get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "title": "Name"
+            }
+          },
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 90,
+              "minimum": -90,
+              "title": "Lat"
+            }
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 180,
+              "minimum": -180,
+              "title": "Lon"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "he",
+                "en"
+              ],
+              "type": "string",
+              "description": "The app's language",
+              "default": "en",
+              "title": "Lang"
+            },
+            "description": "The app's language"
+          },
+          {
+            "name": "wikipedia",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 300
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Wikipedia"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PlaceAbout"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Place About Api Places About Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/places/{place_id}/details": {
       "get": {
         "tags": [
@@ -3891,6 +3998,36 @@
           "credit_url"
         ],
         "title": "Photo"
+      },
+      "PlaceAbout": {
+        "properties": {
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "summary_url": {
+            "type": "string",
+            "title": "Summary Url"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Photo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "summary",
+          "summary_url",
+          "photo"
+        ],
+        "title": "PlaceAbout",
+        "description": "What a place is, in a sentence or two, as Wanderlog shows it: its Wikipedia\narticle, in the reader's language (translated where Wikipedia has none), with its\npicture. Asked apart from the map's details, as it takes longer: the card shows those\nat once and this when it comes."
       },
       "PlaceDetails": {
         "properties": {

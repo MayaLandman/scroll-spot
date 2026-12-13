@@ -1,4 +1,4 @@
-import type { FoundPlace, ResolvedPlace, SavedPlace } from "../api/client";
+import type { FoundPlace, OpeningHours, ResolvedPlace, SavedPlace } from "../api/client";
 import type { DetailsKey } from "../api/places";
 import { addressOf, cityName, nameOf, whyOf } from "./localize";
 import { directionsUrl, googleMapsUrl } from "./mapsLinks";
@@ -18,9 +18,12 @@ export interface CardPlace {
   video: { url: string; at: number | null } | null;
   mapsUrl: string;
   directions: string;
-  /** Known from a search already, shown while the details load. */
+  /** Known already (from a search, or kept on a saved place), shown at once while the
+   * details load. */
   rating?: number | null;
   ratingCount?: number | null;
+  priceLevel?: number | null;
+  hours?: OpeningHours | null;
   openNow?: boolean | null;
   /** In the user's lists. */
   saved?: boolean;
@@ -58,6 +61,10 @@ export function savedCard(place: SavedPlace, lang: string): CardPlace {
       city: place.city,
       placeId: place.google_place_id,
     }),
+    rating: place.facts?.rating,
+    ratingCount: place.facts?.rating_count,
+    priceLevel: place.facts?.price_level,
+    hours: place.facts?.hours,
     saved: true,
   };
 }

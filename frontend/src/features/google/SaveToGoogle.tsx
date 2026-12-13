@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useSaveToMaps, useGoogleEnabled, type SaveToMaps } from "../../api/google";
 import { usePlaces, useUpdatePlace } from "../../api/hooks";
 import { Button, LinkButton } from "../../components/Button";
+import { CopyButton } from "../../components/CopyButton";
 import { Sheet } from "../../components/Sheet";
 import { useI18n } from "../../i18n/context";
 import { categoryLabel } from "../../lib/categories";
@@ -15,7 +16,6 @@ import { googleMapsUrl, inMapsApp } from "../../lib/mapsLinks";
 import { GuidedAdd } from "../guided/GuidedAdd";
 import { useSummary } from "../notes/summary";
 import { LinkListForm } from "./LinkListForm";
-import { PhoneHandoff } from "./PhoneHandoff";
 
 /** Saves places in Google Maps as one list (one per 20 places: Google's limit). Takes the
  * saved places' ids, or a way to get them (saving a video's places first). When some are
@@ -227,8 +227,8 @@ function ListReady({
   // Parts open in turn: the next one to open is the one to press.
   const [opened, setOpened] = useState(0);
   const next = Math.min(opened, links.length - 1);
-  // On an iPhone, straight into the Google Maps app; on a computer, also a code to save
-  // the list from the phone.
+  // On an iPhone, straight into the Google Maps app; on a computer, also the link to copy
+  // and open on the phone.
   const [ios] = useState(isIOS);
   const [computer] = useState(isComputer);
   const missing = (result?.unresolved ?? []).map((id) => names.get(id)).filter(Boolean);
@@ -283,13 +283,12 @@ function ListReady({
           </p>
         )}
         {computer && links.length > 0 && (
-          <PhoneHandoff
-            url={links[next]!.url}
-            part={
-              links.length > 1
-                ? t.google.part(next + 1, links.length, links[next]!.count)
-                : undefined
-            }
+          // To send to the phone: the link itself, which the app there opens. The address
+          // the browser here shows once the list is open is Google's page, which it refuses.
+          <CopyButton
+            text={links[next]!.url}
+            label={t.google.copyLink}
+            done={t.google.linkCopied}
           />
         )}
         {missing.length > 0 && (

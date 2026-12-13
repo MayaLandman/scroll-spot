@@ -265,6 +265,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/places/about": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a place the map doesn't describe is, from Wikipedia (or null) */
+        get: operations["place_about_api_places_about_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/places/{place_id}/details": {
         parameters: {
             query?: never;
@@ -1435,6 +1452,20 @@ export interface components {
             /** Credit Url */
             credit_url: string | null;
         };
+        /**
+         * PlaceAbout
+         * @description What a place is, in a sentence or two, as Wanderlog shows it: its Wikipedia
+         *     article, in the reader's language (translated where Wikipedia has none), with its
+         *     picture. Asked apart from the map's details, as it takes longer: the card shows those
+         *     at once and this when it comes.
+         */
+        PlaceAbout: {
+            /** Summary */
+            summary: string;
+            /** Summary Url */
+            summary_url: string;
+            photo: components["schemas"]["Photo"] | null;
+        };
         /** PlaceDetails */
         PlaceDetails: {
             /** Ref */
@@ -2493,6 +2524,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlaceDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    place_about_api_places_about_get: {
+        parameters: {
+            query: {
+                name: string;
+                lat: number;
+                lon: number;
+                /** @description The app's language */
+                lang?: "he" | "en";
+                wikipedia?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceAbout"] | null;
                 };
             };
             /** @description Validation Error */

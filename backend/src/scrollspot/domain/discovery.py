@@ -70,6 +70,17 @@ class PriceRange(Schema):
     high: int | None = None
 
 
+class PlaceAbout(Schema):
+    """What a place is, in a sentence or two, as Wanderlog shows it: its Wikipedia
+    article, in the reader's language (translated where Wikipedia has none), with its
+    picture. Asked apart from the map's details, as it takes longer: the card shows those
+    at once and this when it comes."""
+
+    summary: str
+    summary_url: str
+    photo: Photo | None = None
+
+
 class PlaceDetails(Schema):
     ref: str
     source: Source
