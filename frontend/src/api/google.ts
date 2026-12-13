@@ -23,19 +23,45 @@ export function useGoogle() {
   return useQuery({ queryKey: google, queryFn: getGoogle });
 }
 
-/** Each linked list's title by its link: a place imported from a list keeps the link as
- * its source, and is shown as saved from the list by its name. */
-function listTitles(state: GoogleState): (url: string) => string | null {
-  const titles = new Map(
-    state.lists.flatMap(({ list }) => (list.url ? [[list.url, list.title]] : [])),
-  );
-  return (url) => titles.get(url) ?? null;
+/** Each linked list by its link: a place imported from a list keeps the link as its
+ * source, and is shown as saved from the list by its name. */
+function listsByUrl(state: GoogleState): (url: string) => LinkedList["list"] | null {
+  const lists = new Map(state.lists.flatMap(({ list }) => (list.url ? [[list.url, list]] : [])));
+  return (url) => lists.get(url) ?? null;
 }
 
-const NO_TITLES = () => null;
+const NO_LIST = () => null;
 
-export function useListTitles(): (url: string) => string | null {
-  return useQuery({ queryKey: google, queryFn: getGoogle, select: listTitles }).data ?? NO_TITLES;
+export function useListByUrl(): (url: string) => LinkedList["list"] | null {
+  return useQuery({ queryKey: google, queryFn: getGoogle, select: listsByUrl }).data ?? NO_LIST;
+}
+
+/** The linked lists a saved place is in, and those of them with no note for it in Google
+ * Maps. */
+export interface InLists {
+  lists: LinkedList["list"][];
+  unnoted: LinkedList["list"][];
+}
+
+function inLists(state: GoogleState): (id: string) => InLists | null {
+  const by = new Map<string, InLists>();
+  for (const { list, entries } of state.lists) {
+    for (const entry of entries) {
+      if (!entry.saved_id) continue;
+      const at = by.get(entry.saved_id) ?? { lists: [], unnoted: [] };
+      if (!at.lists.includes(list)) at.lists.push(list);
+      if (!entry.note?.trim() && !at.unnoted.includes(list)) at.unnoted.push(list);
+      by.set(entry.saved_id, at);
+    }
+  }
+  return (id) => by.get(id) ?? null;
+}
+
+const IN_NONE = () => null;
+
+/** Where each saved place is in the linked lists, and where it has no note there. */
+export function useInLists(): (id: string) => InLists | null {
+  return useQuery({ queryKey: google, queryFn: getGoogle, select: inLists }).data ?? IN_NONE;
 }
 
 /** Every change to the linked lists answers with the new state; places may have been
@@ -81,6 +107,17 @@ export function useLiveGoogleSync(linked: boolean) {
   }, [linked, mutate]);
   return { last: data, syncing: isPending, refresh: () => mutate(true) };
 }
+
+/** A saved place is not for a list: it is never offered for it again. */
+export const useDeclineForList = () =>
+  useGoogleChange(async ({ list, place }: { list: string; place: string }) =>
+    unwrap(
+      await api.POST("/api/google/lists/{list_id}/decline", {
+        params: { path: { list_id: list } },
+        body: { place_id: place },
+      }),
+    ),
+  );
 
 export const useUnlinkGoogleList = () =>
   useGoogleChange(async (id: string) =>

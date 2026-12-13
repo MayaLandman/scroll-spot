@@ -20,14 +20,14 @@ const linked = (
   section: "kind" | "own" | null = kind ? "kind" : null,
 ) =>
   ({
-    list: { id: title, title, url: `https://maps.app.goo.gl/${title}`, icon: null },
+    list: { id: title, title, url: `https://maps.app.goo.gl/${title}`, icon: null, titles: {} },
     entries: saved.map((saved_id) => ({ name: saved_id, saved_id })),
     kind,
     kind_from: kind ? "title" : null,
     section,
   }) as unknown as LinkedList;
 const create = (places: SavedPlace[], lists: LinkedList[], by: ListsBy) =>
-  listsToCreate(places, lists, by, "en", kindsBy(lists, strings.en.categoriesPlural));
+  listsToCreate(places, lists, by, "en", kindsBy(lists, strings.en.categoriesPlural, "en"));
 
 describe("Google lists to create", () => {
   const places = [

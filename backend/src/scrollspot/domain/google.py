@@ -18,7 +18,22 @@ from pydantic import Field
 from scrollspot.domain.base import Schema
 from scrollspot.domain.categories import CategoryName, guess_category, kind_named
 from scrollspot.domain.geo import metres
-from scrollspot.domain.library import SUMMARY_MARK, SavedPlace, note_words, video_links
+from scrollspot.domain.library import (
+    SUMMARY_MARK,
+    SavedPlace,
+    has_hebrew,
+    note_words,
+    video_links,
+)
+
+LANGUAGES = ("he", "en")
+
+
+def language_of(title: str) -> str:
+    """The language of the app's a list's title is in: Hebrew, or else English (a title
+    in Italian is read as one in English: neither is the reader's Hebrew)."""
+    return "he" if has_hebrew(title) else "en"
+
 
 # Two pins this close with similar names are the same place. Far enough to absorb an
 # entrance versus a building centroid, close enough not to merge neighbours.
@@ -70,6 +85,15 @@ class GoogleList(Schema):
         description="Whether the model read its title as a kind of its own: narrower than "
         "`kind` or none of the app's (frozen yogurt, Italian restaurants, gyms)",
     )
+    declined: list[str] = Field(
+        default_factory=list,
+        description="Saved places the user said are not for this list: never offered again",
+    )
+    titles: dict[str, str] = Field(
+        default_factory=dict,
+        description='Its title in each language the app speaks ("מסעדות איטלקיות": '
+        '"Italian restaurants"), translated once; its own among them',
+    )
     read_title: str | None = Field(
         default=None,
         description="The title the model read for `kind` and `own_kind`: a list renamed is "
@@ -108,6 +132,8 @@ class GoogleList(Schema):
                 "kind": self.kind,
                 "own_kind": self.own_kind,
                 "read_title": self.read_title,
+                "titles": self.titles,
+                "declined": self.declined,
             }
         )
 
@@ -120,6 +146,10 @@ class GoogleListSummary(Schema):
     count: int
     synced_at: float
     icon: str | None = None
+    titles: dict[str, str] = Field(
+        default_factory=dict,
+        description="Its title in each language the app speaks, where it has been put in it",
+    )
 
     @classmethod
     def of(cls, lst: GoogleList) -> GoogleListSummary:
@@ -131,6 +161,7 @@ class GoogleListSummary(Schema):
             count=len(lst.places),
             synced_at=lst.synced_at,
             icon=lst.icon,
+            titles=lst.titles if lst.titles.get(language_of(lst.title)) == lst.title else {},
         )
 
 

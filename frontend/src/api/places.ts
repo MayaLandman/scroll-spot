@@ -76,10 +76,12 @@ export function useRecommended(near: Point | null, lang: "he" | "en") {
 /** A place's photo, rating, hours and phone, fetched when its card opens. Google's terms
  * allow showing these but not storing them (nor fetching them ahead), so they live only
  * in memory: a card opened again in the session shows them at once. */
-export function usePlaceDetails(key: DetailsKey | null, lang: "he" | "en") {
+/** A place's details from the map. Not `wanted`, they are asked for nowhere, but what
+ * was asked this session shows. */
+export function usePlaceDetails(key: DetailsKey | null, lang: "he" | "en", wanted = true) {
   return useQuery({
     queryKey: ["place-details", key, lang],
-    enabled: key !== null,
+    enabled: key !== null && wanted,
     staleTime: 15 * MINUTES,
     gcTime: 60 * MINUTES,
     retry: false,

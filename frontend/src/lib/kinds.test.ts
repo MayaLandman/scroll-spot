@@ -7,7 +7,13 @@ import { groupByKind, kindsBy } from "./kinds";
 
 const list = (id: string, title: string, icon: string, section: "kind" | "own") =>
   ({
-    list: { id, title, url: `https://maps.app.goo.gl/${id}`, icon },
+    list: {
+      id,
+      title,
+      url: `https://maps.app.goo.gl/${id}`,
+      icon,
+      titles: { he: title, en: { יוגורט: "Frozen yogurt" }[title] ?? title },
+    },
     kind: "gelato",
     kind_from: "title",
     section,
@@ -17,6 +23,7 @@ describe("kinds of place as the user's lists divide them", () => {
   const kindOf = kindsBy(
     [list("G", "גלידה", "🍦", "kind"), list("Y", "יוגורט", "🍨", "own")],
     strings.he.categoriesPlural,
+    "he",
   );
   const places = [
     savedPlace({ id: "cafe" }),
@@ -40,5 +47,26 @@ describe("kinds of place as the user's lists divide them", () => {
       ["גלידה", ["Giolitti", "Otaleg"]],
       ["יוגורט", ["MYKA"]],
     ]);
+  });
+});
+
+describe("kinds of place in English, from lists named in Hebrew", () => {
+  const kindOf = kindsBy(
+    [list("G", "גלידה", "🍦", "kind"), list("Y", "יוגורט", "🍨", "own")],
+    strings.en.categoriesPlural,
+    "en",
+  );
+
+  it("go by the kind's name, or the list's title put in English", () => {
+    const yogurt = savedPlace({
+      id: "MYKA",
+      category: "gelato",
+      sources: ["https://maps.app.goo.gl/Y"],
+    });
+    expect(kindOf(yogurt)).toMatchObject({ label: "Frozen yogurt", emoji: "🍨" });
+    expect(kindOf(savedPlace({ id: "Giolitti", category: "gelato" }))).toMatchObject({
+      label: strings.en.categoriesPlural.gelato,
+      emoji: "🍦",
+    });
   });
 });

@@ -1,23 +1,27 @@
 import type { SavedPlace } from "../../api/client";
-import { useListTitles } from "../../api/google";
+import { useListByUrl } from "../../api/google";
 import { useI18n } from "../../i18n/context";
+import { listTitle } from "../../lib/listTitle";
 import { whyOf } from "../../lib/localize";
 import { originsOf } from "../../lib/places";
 import { Origins } from "./Origins";
 
-/** A saved place's summary in its row: why it was saved, the words of the video that
- * name it, and where it was saved from. */
+/** A saved place's summary on its card: why it was saved, the words of the video that
+ * name it, and where it was saved from. Lines of text, to select and copy with the mouse
+ * as they read. */
 export function PlaceSummary({ place }: { place: SavedPlace }) {
   const { lang } = useI18n();
-  const titleOf = useListTitles();
+  const listOf = useListByUrl();
+  // A list's title in the reader's language, as My lists names it.
+  const titleOf = (url: string) => {
+    const list = listOf(url);
+    return list ? listTitle(list, lang) : null;
+  };
   const why = whyOf(place, lang);
   return (
     <>
       {why && (
-        <p
-          dir="auto"
-          className="mt-1 whitespace-pre-line text-[15px] leading-relaxed text-secondary"
-        >
+        <p dir="auto" className="whitespace-pre-line leading-relaxed">
           {why}
         </p>
       )}

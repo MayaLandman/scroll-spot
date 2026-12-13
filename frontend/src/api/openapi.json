@@ -1701,6 +1701,58 @@
         }
       }
     },
+    "/api/google/lists/{list_id}/decline": {
+      "post": {
+        "tags": [
+          "google"
+        ],
+        "summary": "A saved place is not for this list: never offer it",
+        "operationId": "decline_api_google_lists__list_id__decline_post",
+        "parameters": [
+          {
+            "name": "list_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "List Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeclineRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/google/lists/{list_id}": {
       "delete": {
         "tags": [
@@ -1962,6 +2014,20 @@
         },
         "type": "object",
         "title": "Dates"
+      },
+      "DeclineRequest": {
+        "properties": {
+          "place_id": {
+            "type": "string",
+            "title": "Place Id",
+            "description": "The saved place that is not for this list"
+          }
+        },
+        "type": "object",
+        "required": [
+          "place_id"
+        ],
+        "title": "DeclineRequest"
       },
       "Destination-Input": {
         "properties": {
@@ -2272,6 +2338,50 @@
             ],
             "description": "The week's openings; not whether it is open now"
           },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "phone_display": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone Display"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          },
+          "reservable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reservable"
+          },
           "checked_at": {
             "type": "number",
             "title": "Checked At"
@@ -2284,10 +2394,14 @@
           "rating_count",
           "price_level",
           "hours",
+          "phone",
+          "phone_display",
+          "website",
+          "reservable",
           "checked_at"
         ],
         "title": "Facts",
-        "description": "What the map says of a saved place, kept so a plan shows it beside each stop without\nasking again, as Wanderlog shows Google's: the rating, the price, the week's hours."
+        "description": "What the map says of a saved place, kept so a plan shows it beside each stop and\nMy lists its card without asking again, as Wanderlog shows Google's: the rating, the\nprice, the week's hours, the phone and website, whether a table can be booked."
       },
       "FoundPlace": {
         "properties": {
@@ -2723,6 +2837,14 @@
               }
             ],
             "title": "Icon"
+          },
+          "titles": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Titles",
+            "description": "Its title in each language the app speaks, where it has been put in it"
           }
         },
         "type": "object",
@@ -2733,7 +2855,8 @@
           "source",
           "count",
           "synced_at",
-          "icon"
+          "icon",
+          "titles"
         ],
         "title": "GoogleListSummary"
       },

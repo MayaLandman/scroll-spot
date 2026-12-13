@@ -524,6 +524,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/google/lists/{list_id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A saved place is not for this list: never offer it */
+        post: operations["decline_api_google_lists__list_id__decline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/google/lists/{list_id}": {
         parameters: {
             query?: never;
@@ -637,6 +654,14 @@ export interface components {
             /** End Date */
             end_date?: string | null;
         };
+        /** DeclineRequest */
+        DeclineRequest: {
+            /**
+             * Place Id
+             * @description The saved place that is not for this list
+             */
+            place_id: string;
+        };
         /**
          * Destination
          * @description Where the trip goes. City and country code come from a saved place when the
@@ -733,8 +758,9 @@ export interface components {
         };
         /**
          * Facts
-         * @description What the map says of a saved place, kept so a plan shows it beside each stop without
-         *     asking again, as Wanderlog shows Google's: the rating, the price, the week's hours.
+         * @description What the map says of a saved place, kept so a plan shows it beside each stop and
+         *     My lists its card without asking again, as Wanderlog shows Google's: the rating, the
+         *     price, the week's hours, the phone and website, whether a table can be booked.
          */
         Facts: {
             /**
@@ -750,6 +776,14 @@ export interface components {
             price_level: number | null;
             /** @description The week's openings; not whether it is open now */
             hours: components["schemas"]["OpeningHours"] | null;
+            /** Phone */
+            phone: string | null;
+            /** Phone Display */
+            phone_display: string | null;
+            /** Website */
+            website: string | null;
+            /** Reservable */
+            reservable: boolean | null;
             /** Checked At */
             checked_at: number;
         };
@@ -897,6 +931,13 @@ export interface components {
             synced_at: number;
             /** Icon */
             icon: string | null;
+            /**
+             * Titles
+             * @description Its title in each language the app speaks, where it has been put in it
+             */
+            titles: {
+                [key: string]: string;
+            };
         };
         /** GoogleSignIn */
         GoogleSignIn: {
@@ -3083,6 +3124,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decline_api_google_lists__list_id__decline_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeclineRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

@@ -86,7 +86,7 @@ export const en: Strings = {
   },
 
   origin: {
-    video: "Saved from a video",
+    video: "Saved from the video",
     list: (title) => `Saved from the list “${title}” in Google Maps`,
     someList: "Saved from a list in Google Maps",
     app: "Saved in ScrollSpot",
@@ -189,6 +189,13 @@ export const en: Strings = {
     close: "Close",
   },
   google: {
+    noteMark: "The note in Google Maps",
+    filedIn: "In the Google Maps lists:",
+    notForList: "Not for this list",
+    noNote: (lists) =>
+      lists.length === 1
+        ? `No note on this place in the list “${lists[0]}” in Google Maps`
+        : `No note on this place in the lists ${lists.map((l) => `“${l}”`).join(", ")} in Google Maps`,
     save: "Save as a Google Maps list",
     saving: "Making the list…",
     readyTitle: "Your list is ready in Google Maps",

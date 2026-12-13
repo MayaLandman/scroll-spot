@@ -5,6 +5,16 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- **Every saved place shows its whole card in My lists, always**, as Google Maps shows a place: rating, price, the hours (today's and the week's), address, phone, website, booking a table, why it was saved and where from, Google Maps and directions, and its tools (in Google Maps, remove). Nothing to open. A card asks Google for its details only once it is seen, and only when what was kept of them is three days old: shown always, cards would otherwise ask for every place, when Google's terms allow no fetching ahead and the key's quota is small. The phone, website and booking are now kept with the rating and hours for that.
+- **A quiet dot by a place's name where its Google Maps list has no note for it**: a tap, or the mouse over it, says "No note on this place in the list “Cafés” in Google Maps". A toggletip, as the accessibility guides advise over a tooltip (a touch screen has no hover): its own small button, open on a tap or under the mouse, closed by Escape or a tap elsewhere, kept inside the screen, and said by a screen reader as it opens.
+- **Each place says which of the user's lists it is in**, by their emoji and titles, under its name.
+- **"Not for this list"** on each place a list's sheet offers it: never offered for it again (`POST /api/google/lists/{id}/decline`). And a place already in one of the user's lists is offered for no other: one kept in "מסעדות איטלקיות" is not mixed into "מסעדות".
+- **A place Google knows by no name goes into a Google Maps list by its address** (a Hanukkah fair at a café's address), where it said "not found in Google Maps".
+- **List titles in the reader's language**: each list's title is put in the other language once by the fast model ("מסעדות איטלקיות": "Italian restaurants"), so My lists in English names its kinds, lists and origins in English (a kind's list goes by the kind's own name).
+- **A place's summary copies as it reads**: why it was saved, then "Saved from the video: vt.tiktok.com/…" and "Saved from the list “…” in Google Maps", lines of words with the link only on the link, and no "Watch the video" button among them. A list's sheet shows it under each place it offers, outside the button that opens the place, to copy into the note in Google Maps.
+
+### Changed
+- **The sync status sits with the linked lists**, beside how many are linked and linking one more, not by the panel's title.
 - **My lists is divided by the user's own Google Maps lists, the truest division there is.** A list that is a kind as a whole ("גלידה", "מאפים") gives the kind its name and emoji, in the sections, the chips and the search ("גלידה" 🍦, not "Gelato shops"). A list that is a kind of its own within one ("יוגורט", "מסעדות איטלקיות", "סופרים") is a section of its own, right after its kind, holding the places saved from it. A place saved before it was in a list keeps where it was. Lists worth starting leave out the places a list of the user's already holds. The server says what each list is to the division (`section`).
 - **The fast model judges which saved places belong in each list**, as its keeper would: the places a list's kind and area offer it are put to the model with the list's name and places, and only those it says belong are offered (a supermarket list takes no Christmas market). Each verdict is kept with the list and asked once; a place not judged yet isn't offered; changing how lists are organised judges the new ones at once.
 - **The fast model knows what each kind of place is** ("a supermarket is a shop, not a market; a Christmas fair is a market").
@@ -26,6 +36,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - **One search field** (with its button inside: the app's green once there is something to look for, a quiet grey before) for adding a place and for a trip's map.
 
 ### Removed
+- **The at-a-glance line under a saved place's name** (rating, open now, today's hours, opening the card): the whole card is there.
 - **Notes as a feature of their own**: writing or changing a place's note in the app, the marks and the comparison where a linked list's note differs, "Copy summary for Google Maps" (in rows, cards, the guided adding and a video's results) and the hints to paste notes in Google Maps. They weighed the app down. A place still shows why it was saved (a list's note comes in with it, and follows the list) and where it was saved from.
 
 ### Fixed

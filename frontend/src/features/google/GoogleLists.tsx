@@ -51,24 +51,7 @@ export function GoogleLists() {
 
   return (
     <section className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1">
-        <h2 className="text-[24px] font-semibold">{t.google.panelTitle}</h2>
-        {lists.length > 0 && (
-          <button
-            type="button"
-            onClick={refresh}
-            disabled={syncing}
-            className="inline-flex items-center gap-2 rounded-full bg-surface px-3 py-1.5 text-[13px] font-semibold text-secondary ring-1 ring-hairline hover:text-ink"
-          >
-            <span className="relative flex size-2">
-              <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-50 motion-reduce:hidden" />
-              <span className="relative inline-flex size-2 rounded-full bg-success" />
-            </span>
-            {t.google.live} · {t.google.synced(ago(newest, lang))}
-            <RefreshCw className={clsx("size-3.5", syncing && "animate-spin")} aria-hidden />
-          </button>
-        )}
-      </div>
+      <h2 className="px-1 text-[24px] font-semibold">{t.google.panelTitle}</h2>
       <p className="px-1 text-[15px] text-secondary">{t.google.panelBody}</p>
       <ListsByPicker onChange={refresh} />
       <p className="flex gap-2 rounded-2xl bg-soft px-4 py-3 text-[14px] text-secondary">
@@ -82,10 +65,26 @@ export function GoogleLists() {
         <p className="px-1 text-[14px] text-pin">{t.google.errors(last.errors.join(", "))}</p>
       )}
       {lists.length > 0 ? (
-        // Linking one more is the lists' own action, above them where it always is: not a
-        // tile after the few shown, with the rest folded below it.
+        // The linked lists' own row, above them where it always is: how many, their sync
+        // (how fresh, and asking again), and linking one more (not a tile after the few
+        // shown, with the rest folded below it).
         <div className="flex flex-wrap items-center justify-between gap-2 px-1 pt-1">
-          <span className="text-[14px] text-secondary">{t.google.linkedCount(lists.length)}</span>
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <span className="text-[14px] text-secondary">{t.google.linkedCount(lists.length)}</span>
+            <button
+              type="button"
+              onClick={refresh}
+              disabled={syncing}
+              className="inline-flex items-center gap-2 rounded-full bg-surface px-3 py-1.5 text-[13px] font-semibold text-secondary ring-1 ring-hairline hover:text-ink"
+            >
+              <span className="relative flex size-2">
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-50 motion-reduce:hidden" />
+                <span className="relative inline-flex size-2 rounded-full bg-success" />
+              </span>
+              {t.google.live} · {t.google.synced(ago(newest, lang))}
+              <RefreshCw className={clsx("size-3.5", syncing && "animate-spin")} aria-hidden />
+            </button>
+          </span>
           <Button
             variant="secondary"
             icon={<Plus className="size-4" aria-hidden />}

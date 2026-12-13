@@ -154,6 +154,7 @@ def build_container(
             finder=finder,
             preferences=preferences,
             judge=translator,
+            translator=translator,
         ),
         library=library,
         geocoder=geocoder,

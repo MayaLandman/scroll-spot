@@ -1,11 +1,17 @@
-import { Check, ExternalLink, Unlink } from "lucide-react";
+import { Check, ExternalLink, Unlink, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import type { SavedPlace } from "../../api/client";
-import { useImportGoogleList, useUnlinkGoogleList, type LinkedList } from "../../api/google";
+import {
+  useDeclineForList,
+  useImportGoogleList,
+  useUnlinkGoogleList,
+  type LinkedList,
+} from "../../api/google";
 import { usePlaces } from "../../api/hooks";
 import { Button } from "../../components/Button";
 import { CategoryBadge } from "../../components/CategoryIcon";
+import { PlaceSummary } from "../notes/PlaceSummary";
 import { SaveToGoogleButton } from "./SaveToGoogle";
 import { Fold } from "../../components/Fold";
 import { PlaceCard } from "../../components/place/PlaceCard";
@@ -27,6 +33,7 @@ export function ListSheet({ item, onClose }: { item: LinkedList | null; onClose:
   const places = usePlaces().data ?? [];
   const importList = useImportGoogleList();
   const unlink = useUnlinkGoogleList();
+  const decline = useDeclineForList();
   if (!item) return null;
   const { list, entries, missing, suggested } = item;
   const byId = new Map(places.map((p) => [p.id, p]));
@@ -88,16 +95,29 @@ export function ListSheet({ item, onClose }: { item: LinkedList | null; onClose:
               row={(p) => (
                 <PlaceLine
                   place={p}
+                  summary
                   action={
-                    <a
-                      href={googleMapsUrl(p)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-accent-soft px-3 text-[13px] font-semibold text-accent"
-                    >
-                      <ExternalLink className="size-3.5" aria-hidden />
-                      {t.google.addToGoogleList}
-                    </a>
+                    <span className="flex shrink-0 flex-col items-end gap-1">
+                      <a
+                        href={googleMapsUrl(p)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex h-8 items-center gap-1 rounded-full bg-accent-soft px-3 text-[13px] font-semibold text-accent"
+                      >
+                        <ExternalLink className="size-3.5" aria-hidden />
+                        {t.google.addToGoogleList}
+                      </a>
+                      {/* Saying no is a choice too: never offered for this list again. */}
+                      <button
+                        type="button"
+                        disabled={decline.isPending}
+                        onClick={() => decline.mutate({ list: list.id, place: p.id })}
+                        className="inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[12px] font-semibold text-tertiary hover:bg-soft hover:text-ink"
+                      >
+                        <X className="size-3.5" aria-hidden />
+                        {t.google.notForList}
+                      </button>
+                    </span>
                   }
                 />
               )}
@@ -209,18 +229,21 @@ function ByPlace({ places, row }: { places: SavedPlace[]; row: (place: SavedPlac
   );
 }
 
-/** A place in the sheet: tapped, it opens in place as its card (what it is, hours,
- * rating, its videos, Google Maps), with its note to copy into the Google list. */
+/** A place in the sheet: its name, tapped, opens it in place as its card (what it is,
+ * hours, rating, its videos, Google Maps). With `summary`, why it was saved and where
+ * from, under it as lines of text to select and copy into the note in Google Maps. */
 function PlaceLine({
   place,
   note,
   mark,
   action,
+  summary = false,
 }: {
   place: SavedPlace;
   note?: string;
   mark?: ReactNode;
   action?: ReactNode;
+  summary?: boolean;
 }) {
   const { t, lang } = useI18n();
   const [open, setOpen] = useState(false);
@@ -238,25 +261,32 @@ function PlaceLine({
       ) : (
         <CategoryBadge category={place.category} size="sm" />
       )}
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-expanded={false}
-        className="min-w-0 flex-1 rounded-xl text-start hover:bg-soft"
-      >
-        <span className="block font-semibold">
-          <bdi>{nameOf(place, lang)}</bdi>
-        </span>
-        <span className="block text-[13px] text-secondary">
-          {categoryLabel(t.categories, place.category)}
-          {why ? (
-            <>
-              {" · "}
-              <bdi>{why}</bdi>
-            </>
-          ) : null}
-        </span>
-      </button>
+      <div className="min-w-0 flex-1">
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-expanded={false}
+          className="block w-full rounded-xl text-start hover:bg-soft"
+        >
+          <span className="block font-semibold">
+            <bdi>{nameOf(place, lang)}</bdi>
+          </span>
+          <span className="block text-[13px] text-secondary">
+            {categoryLabel(t.categories, place.category)}
+            {why && !summary ? (
+              <>
+                {" · "}
+                <bdi>{why}</bdi>
+              </>
+            ) : null}
+          </span>
+        </button>
+        {summary && (
+          <div className="mt-1 text-[14px]">
+            <PlaceSummary place={place} />
+          </div>
+        )}
+      </div>
       {action}
     </div>
   );

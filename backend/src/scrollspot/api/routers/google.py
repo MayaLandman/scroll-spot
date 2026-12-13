@@ -60,6 +60,19 @@ def import_missing(list_id: str, google: Google, owner: Owner) -> GoogleState:
     return google.state(owner)
 
 
+class DeclineRequest(Schema):
+    place_id: str = Field(description="The saved place that is not for this list")
+
+
+@router.post(
+    "/lists/{list_id}/decline", summary="A saved place is not for this list: never offer it"
+)
+def decline(list_id: str, body: DeclineRequest, google: Google, owner: Owner) -> GoogleState:
+    if not google.decline(owner, list_id, body.place_id):
+        raise HTTPException(404, "list not linked")
+    return google.state(owner)
+
+
 @router.delete("/lists/{list_id}", summary="Unlink a list (nothing in Google Maps changes)")
 def unlink(list_id: str, google: Google, owner: Owner) -> GoogleState:
     if not google.unlink(owner, list_id):

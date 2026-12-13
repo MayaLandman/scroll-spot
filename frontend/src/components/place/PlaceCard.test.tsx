@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PlaceDetails } from "../../api/client";
@@ -9,9 +9,14 @@ import { savedPlace } from "../../test/savedPlace";
 const api = vi.hoisted(() => ({
   details: { isLoading: true, data: undefined } as { isLoading: boolean; data?: PlaceDetails },
   about: { isLoading: false, data: undefined } as { isLoading: boolean; data?: unknown },
+  // Whether each render asked the map for the details.
+  asked: [] as boolean[],
 }));
 vi.mock("../../api/places", () => ({
-  usePlaceDetails: () => api.details,
+  usePlaceDetails: (_key: unknown, _lang: string, wanted = true) => {
+    api.asked.push(wanted);
+    return wanted ? api.details : { isLoading: false };
+  },
   usePlaceAbout: () => api.about,
 }));
 
@@ -28,6 +33,10 @@ const santi = savedPlace({
     rating_count: 613,
     price_level: null,
     hours: null,
+    phone: null,
+    phone_display: null,
+    website: null,
+    reservable: null,
     checked_at: 1,
   },
 });
@@ -42,6 +51,7 @@ const show = () =>
 beforeEach(() => {
   api.details = { isLoading: true };
   api.about = { isLoading: false };
+  api.asked = [];
 });
 
 describe("a place's card", () => {
@@ -88,5 +98,72 @@ describe("a place's card", () => {
     );
     expect(screen.getByText("A Tel Aviv bistro.")).toBeTruthy();
     expect(container.querySelectorAll(".animate-pulse")).toHaveLength(0);
+  });
+});
+
+describe("a saved place's card in My lists, always shown", () => {
+  /** The browser telling when the card comes into view. */
+  function watchView() {
+    const watchers: ((entries: { isIntersecting: boolean }[]) => void)[] = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(seen: (entries: { isIntersecting: boolean }[]) => void) {
+          watchers.push(seen);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    return () => act(() => watchers.forEach((seen) => seen([{ isIntersecting: true }])));
+  }
+  const listed = (checkedAt: number) =>
+    render(
+      <I18nProvider lang="en">
+        <PlaceCard
+          listed
+          place={savedCard(
+            savedPlace({
+              ...santi,
+              facts: {
+                ...santi.facts!,
+                phone: "+972534878881",
+                phone_display: "053-487-8881",
+                website: "https://www.santi.co.il/menu",
+                reservable: true,
+                checked_at: checkedAt,
+              },
+            }),
+            "en",
+          )}
+          tools={<button type="button">remove</button>}
+        />
+      </I18nProvider>,
+    );
+
+  it("shows what was kept, and asks for nothing while that is fresh, seen or not", () => {
+    const seen = watchView();
+    listed(Date.now() / 1000);
+    seen();
+    expect(api.asked.every((wanted) => !wanted)).toBe(true);
+    // Whole from what was kept: the phone, the website, booking a table, the source.
+    expect(screen.getByText("053-487-8881")).toBeTruthy();
+    expect(screen.getByText("santi.co.il")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Book a table/ })).toBeTruthy();
+    expect(screen.getByText("Details from Google Maps")).toBeTruthy();
+    // Its own tools; nothing to close, and no "saved" tag on a place in My lists.
+    expect(screen.getByRole("button", { name: "remove" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+    expect(screen.queryByText("In your lists")).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it("asks once seen, and not before, when what was kept is days old", () => {
+    const seen = watchView();
+    listed(1);
+    expect(api.asked.at(-1)).toBe(false);
+    seen();
+    expect(api.asked.at(-1)).toBe(true);
+    vi.unstubAllGlobals();
   });
 });

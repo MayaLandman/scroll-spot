@@ -128,4 +128,8 @@ class PlaceDetails(Schema):
             rating_count=self.rating_count,
             price_level=self.price_level,
             hours=hours,
+            phone=self.phone,
+            phone_display=self.phone_display,
+            website=self.website,
+            reservable=self.reservable,
         )

@@ -274,8 +274,9 @@ FACTS_DAYS = 30
 
 
 class Facts(Schema):
-    """What the map says of a saved place, kept so a plan shows it beside each stop without
-    asking again, as Wanderlog shows Google's: the rating, the price, the week's hours."""
+    """What the map says of a saved place, kept so a plan shows it beside each stop and
+    My lists its card without asking again, as Wanderlog shows Google's: the rating, the
+    price, the week's hours, the phone and website, whether a table can be booked."""
 
     source: Literal["google", "osm"]
     rating: float | None = None
@@ -284,6 +285,10 @@ class Facts(Schema):
     hours: OpeningHours | None = Field(
         default=None, description="The week's openings; not whether it is open now"
     )
+    phone: str | None = None
+    phone_display: str | None = None
+    website: str | None = None
+    reservable: bool | None = None
     checked_at: float = Field(default_factory=time.time)
 
     def stale(self, now: float | None = None) -> bool:

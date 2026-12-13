@@ -186,7 +186,7 @@ class FakeTools:
         names = [q.text.split(",")[0] for q in queries]
         known = [
             None
-            if n.startswith(("Nowhere", "Chain"))
+            if n.startswith(("Nowhere", "Chain", "Fair"))
             else "G-Twin"
             if n.startswith("Twin")
             else f"G-{n}"
@@ -336,6 +336,28 @@ def test_places_google_is_unsure_of_are_found_near_their_pins(setup) -> None:
     google.finder.find = refuse
     again = client.post("/api/google/save", json=body).json()
     assert again["unresolved"] == [by_name["Chain Pizza"], by_name["Chain Gone"]]
+
+
+def test_a_place_google_knows_by_no_name_goes_in_by_its_address(setup) -> None:
+    """A Hanukkah fair at a café's address is no place Google knows by name: its address
+    is, and the place goes into the list as it. One with no address but its city stays
+    unfound."""
+    client, google, ids = setup
+    fair = {
+        "name": "Fair at Little Sister",
+        "city": "Tel Aviv",
+        "country_code": "IL",
+        "address": "Dizengoff 100",
+        "maps_url": "m",
+    }
+    client.post("/api/places", json={"places": [fair]})
+    pid = next(p["id"] for p in client.get("/api/places").json() if p["name"].startswith("Fair"))
+    saved = client.post("/api/google/save", json={"place_ids": [pid, ids["Nowhere Bar"]]}).json()
+    assert google.tools.calls[-1][0] == ["Dizengoff 100, Tel Aviv"]
+    assert saved["links"][0]["place_ids"] == [pid]
+    assert saved["unresolved"] == [ids["Nowhere Bar"]]
+    after = next(p for p in client.get("/api/places").json() if p["id"] == pid)
+    assert after["google_place_id"] == "G-Dizengoff 100"
 
 
 def test_a_place_found_away_from_a_wrong_pin_takes_googles(setup) -> None:
@@ -980,3 +1002,61 @@ def test_the_vatican_is_counted_in_rome(setup) -> None:
     google.places.update(ids["Giolitti"], "local", country_code="VA", country="Vatican City")
     client.post("/api/google/sync?force=true")
     assert where("Giolitti") == ("IT", "Italy", "Rome", "רומא")
+
+
+def test_a_lists_title_is_put_in_each_language_once(setup) -> None:
+    """My lists reads in one language: a list's title is put in the other by the model
+    ("מסעדות איטלקיות": "Italian restaurants"), once per title, and again once renamed."""
+    client, google, _ = setup
+    asked: list[tuple[list[str], str]] = []
+
+    class Translator:
+        def translate(self, texts, language, names=False):
+            asked.append((texts, language))
+            return [{"מסעדות איטלקיות": "Italian restaurants"}.get(t, f"({t})") for t in texts]
+
+    google.translator = Translator()
+    url = "https://maps.app.goo.gl/italian"
+    google.reader.lists[url] = GoogleList(id="I", title="מסעדות איטלקיות", url=url)
+    state = client.post("/api/google/lists", json={"url": url}).json()
+    assert state["lists"][0]["list"]["titles"] == {
+        "he": "מסעדות איטלקיות",
+        "en": "Italian restaurants",
+    }
+    assert asked == [(["מסעדות איטלקיות"], "en")]
+    client.post("/api/google/sync?force=true")
+    assert len(asked) == 1
+    google.reader.lists[url].title = "Trattorie"
+    state = client.post("/api/google/sync?force=true").json()
+    assert asked[-1] == (["Trattorie"], "he")
+    assert state["lists"][0]["list"]["titles"] == {"en": "Trattorie", "he": "(Trattorie)"}
+
+
+def test_a_place_filed_in_a_list_or_declined_is_not_offered_to_another(setup) -> None:
+    """Once in one of the user's lists, a place is not offered for another ("מסעדות
+    איטלקיות" keeps its own, not mixed into "מסעדות"); and one the user says is not for a
+    list is never offered for it again."""
+    client, google, ids = setup
+    food, italian = "https://maps.app.goo.gl/food", "https://maps.app.goo.gl/italian"
+    for name in ("Roscioli", "Giolitti"):
+        google.places.update(ids[name], "local", category="restaurant")
+    google.reader.lists[food] = GoogleList(
+        id="F", title="מסעדות", url=food, places=[GooglePlace(name="Da Enzo", lat=41.88, lon=12.47)]
+    )
+    google.reader.lists[italian] = GoogleList(
+        id="I",
+        title="מסעדות איטלקיות",
+        url=italian,
+        places=[GooglePlace(name="Roscioli", lat=41.894, lon=12.473)],
+    )
+    for url in (food, italian):
+        state = client.post("/api/google/lists", json={"url": url}).json()
+
+    def offered(state: dict) -> list[str]:
+        return next(x for x in state["lists"] if x["list"]["id"] == "F")["suggested"]
+
+    assert offered(state) == [ids["Giolitti"]]  # Roscioli is filed in the Italian list
+    state = client.post("/api/google/lists/F/decline", json={"place_id": ids["Giolitti"]}).json()
+    assert offered(state) == []
+    assert offered(client.post("/api/google/sync?force=true").json()) == []
+    assert client.post("/api/google/lists/X/decline", json={"place_id": "p"}).status_code == 404

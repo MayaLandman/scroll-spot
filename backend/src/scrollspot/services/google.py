@@ -16,7 +16,7 @@ from urllib.parse import quote_plus
 
 import httpx
 
-from scrollspot.adapters.llm.translate import Classifier, ListJudge
+from scrollspot.adapters.llm.translate import Classifier, ListJudge, Translator
 from scrollspot.adapters.maps.google_places import NEAR_METRES
 from scrollspot.adapters.maps.maps_tools import MapsTools, NameQuery
 from scrollspot.adapters.maps.matching import SHORTLIST, shortlist_url
@@ -31,6 +31,7 @@ from scrollspot.domain.categories import (
 )
 from scrollspot.domain.geo import metres
 from scrollspot.domain.google import (
+    LANGUAGES,
     GoogleList,
     GoogleListSummary,
     GooglePlace,
@@ -42,6 +43,7 @@ from scrollspot.domain.google import (
     came_in_with,
     follows_list,
     found_in,
+    language_of,
     same_place,
 )
 from scrollspot.domain.library import (
@@ -79,6 +81,20 @@ def _query(place: SavedPlace) -> str:
     """What Google is asked: the name, then where it is, without saying anything twice."""
     parts = [place.name]
     for where in (place.address or place.city, place.country):
+        if where and where.casefold() not in ", ".join(parts).casefold():
+            parts.append(where)
+    return ", ".join(parts)
+
+
+def _address_query(place: SavedPlace) -> str | None:
+    """A place's address for Google to find where its name is unknown (a fair, a pop-up,
+    a stall at a street number), with its city and country where it doesn't say them;
+    None for a place with no address but its city."""
+    address = (place.address or "").strip()
+    if not address or address.casefold() == (place.city or "").casefold():
+        return None
+    parts = [address]
+    for where in (place.city, place.country):
         if where and where.casefold() not in ", ".join(parts).casefold():
             parts.append(where)
     return ", ".join(parts)
@@ -234,13 +250,19 @@ def _settled_kind(kind: CategoryName, name: str, listed: Sequence[CategoryName])
 
 
 def _fitting(
-    lst: GoogleList, inside: list[SavedPlace], saved: list[SavedPlace], lists_by: ListsBy
+    lst: GoogleList,
+    inside: list[SavedPlace],
+    saved: list[SavedPlace],
+    lists_by: ListsBy,
+    filed: set[str],
 ) -> list[SavedPlace]:
     """Saved places that belong in a list but aren't in it, by how the user organises
     lists. By kind, a list of one kind takes that kind's places wherever they are. By
     place, a list takes the places near its own (of its kind, if it is a list of one). By
     both, the places of its kind near its own. A list of no one kind takes nothing by kind
-    or both: it is no list of the kind the user makes."""
+    or both: it is no list of the kind the user makes. Never a place already in one of
+    the user's lists (`filed`: one filed in "מסעדות איטלקיות" is not for "מסעדות"), nor
+    one the user said is not for this list."""
     kind = _kind_of(lst, inside)
     pins = [(g.lat, g.lon) for g in lst.places if g.lat is not None and g.lon is not None]
     if (lists_by != "place" and kind is None) or (lists_by != "kind" and not pins):
@@ -255,7 +277,13 @@ def _fitting(
     def fits(p: SavedPlace) -> bool:
         return (kind is None or p.category == kind) and (lists_by == "kind" or near(p))
 
-    return [p for p in saved if p.id not in ids and fits(p)]
+    out = ids | filed | set(lst.declined)
+    return [p for p in saved if p.id not in out and fits(p)]
+
+
+def _filed(lists: list[GoogleList], saved: list[SavedPlace]) -> set[str]:
+    """The saved places in any of the linked lists."""
+    return {p.id for p in saved if found_in(p, lists)}
 
 
 class GoogleService:
@@ -270,8 +298,10 @@ class GoogleService:
         finder: PlaceFinder | None = None,
         preferences: PreferenceRepository | None = None,
         judge: ListJudge | None = None,
+        translator: Translator | None = None,
     ) -> None:
         self.places = places
+        self.translator = translator
         self.preferences = preferences
         self.judge = judge
         self.lists = lists
@@ -313,7 +343,33 @@ class GoogleService:
                 if guess and guess == place.google_place_id:
                     # Kept from an earlier save, when Google's guesses were taken for places.
                     self.places.update(place.id, owner, google_place_id=None)
+        for place_id, google_id in self._by_address(owner, saved, unresolved).items():
+            found[place_id] = google_id
+            unresolved.remove(place_id)
         return SaveToMaps(links=_shortlists(found), unresolved=unresolved)
+
+    def _by_address(
+        self, owner: str, saved: dict[str, SavedPlace], unfound: list[str]
+    ) -> dict[str, str]:
+        """Google's ids for the addresses of places it knows by no name (a Hanukkah fair at
+        a café's address): the place goes into the list as its address, Google sure of it,
+        and Google's id is kept for marking it once it is in a list."""
+        if self.tools is None:
+            return {}
+        asked = [saved[i] for i in unfound if _address_query(saved[i])]
+        found: dict[str, str] = {}
+        for region, batch in _by_country(asked):
+            queries = [NameQuery(_address_query(p) or "") for p in batch]
+            try:
+                answer = self.tools.resolve(queries, region=region)
+            except httpx.HTTPError as e:  # its daily limit, say: the rest stay unfound
+                log.warning("finding places by their address stopped: %s", e)
+                break
+            for place, google_id in zip(batch, answer.place_ids, strict=True):
+                if google_id:
+                    found[place.id] = google_id
+                    self.places.update(place.id, owner, google_place_id=google_id)
+        return found
 
     def _find(self, place: SavedPlace, owner: str) -> str | None:
         """Google's id for a place by its name, pin and town. Found away from its pin (a
@@ -342,9 +398,12 @@ class GoogleService:
         judged = self.judge is not None
         lists = self.lists.all(owner)
         sections = _sections(lists)
+        filed = _filed(lists, saved)
         return GoogleState(
             enabled=self.tools is not None,
-            lists=[self._linked(lst, saved, lists_by, judged, sections[lst.id]) for lst in lists],
+            lists=[
+                self._linked(lst, saved, lists_by, judged, sections[lst.id], filed) for lst in lists
+            ],
             marked=marked,
             added=added,
             errors=errors or [],
@@ -354,7 +413,7 @@ class GoogleService:
         """Link a list by its share link, and save its places to My lists. The list is
         kept once its places are in, so it never shows half there ("0 in My lists") while
         a long one comes in. `ListUnavailable` if it can't be read."""
-        lst = self._with_kinds([self.reader.read(url)])[0]
+        lst = self._with_titles(self._with_kinds([self.reader.read(url)]))[0]
         added = self._import(owner, lst)
         if not lst.places:  # nothing came in, so nothing kept it yet
             self.lists.save(lst, owner)
@@ -388,6 +447,16 @@ class GoogleService:
         self._notes(owner)
         self._judge(owner)
         return self.state(owner, marked=self._mark(owner), errors=errors, added=added)
+
+    def decline(self, owner: str, list_id: str, place_id: str) -> bool:
+        """The user says a saved place is not for a list: it is never offered for it again.
+        False for a list not linked."""
+        lst = next((x for x in self.lists.all(owner) if x.id == list_id), None)
+        if lst is None:
+            return False
+        if place_id not in lst.declined:
+            self.lists.save(lst.model_copy(update={"declined": [*lst.declined, place_id]}), owner)
+        return True
 
     def unlink(self, owner: str, list_id: str) -> bool:
         return self.lists.delete(list_id, owner)
@@ -561,9 +630,9 @@ class GoogleService:
                 self.places.update(place.id, owner, category=category)
 
     def _read_kinds(self, owner: str) -> None:
-        """Read what each linked list is for where its title names it by no word."""
+        """Read what each linked list is for, and put its title in each language."""
         lists = self.lists.all(owner)
-        for before, after in zip(lists, self._with_kinds(lists), strict=True):
+        for before, after in zip(lists, self._with_titles(self._with_kinds(lists)), strict=True):
             if after is not before:
                 self.lists.save(after, owner)
 
@@ -602,6 +671,30 @@ class GoogleService:
 
         return [kind_read(lst) if lst.id in read else lst for lst in lists]
 
+    def _with_titles(self, lists: list[GoogleList]) -> list[GoogleList]:
+        """The lists with their titles in each language the app speaks, put in it by the
+        fast model once per title ("מסעדות איטלקיות": "Italian restaurants"), so My lists
+        reads in one language. A title it can't put now is put on a later run."""
+        if self.translator is None:
+            return lists
+        todo = [lst for lst in lists if lst.titles.get(language_of(lst.title)) != lst.title]
+        titles = {lst.id: {language_of(lst.title): lst.title} for lst in todo}
+        for language in LANGUAGES:
+            asked = [lst for lst in todo if language not in titles[lst.id]]
+            if not asked:
+                continue
+            try:
+                put = self.translator.translate([lst.title for lst in asked], language)
+            except Exception as e:  # the model is outside: any failure just waits a run
+                log.warning("list titles untranslated", extra={"error": str(e)})
+                return lists
+            for lst, title in zip(asked, put, strict=True):
+                titles[lst.id][language] = title
+        return [
+            lst.model_copy(update={"titles": titles[lst.id]}) if lst.id in titles else lst
+            for lst in lists
+        ]
+
     def _mark(self, owner: str) -> int:
         lists = self.lists.all(owner)
         marked = 0
@@ -631,9 +724,12 @@ class GoogleService:
             return
         saved = self.places.all(owner)
         lists_by = self._lists_by(owner)
-        for lst in self.lists.all(owner):
+        lists = self.lists.all(owner)
+        filed = _filed(lists, saved)
+        for lst in lists:
             inside = [p for p in saved if any(same_place(p, g) for g in lst.places)]
-            todo = [p for p in _fitting(lst, inside, saved, lists_by) if p.id not in lst.fits]
+            fitting = _fitting(lst, inside, saved, lists_by, filed)
+            todo = [p for p in fitting if p.id not in lst.fits]
             todo = todo[:JUDGE_BATCH]
             if not todo:
                 continue
@@ -651,7 +747,12 @@ class GoogleService:
 
     @staticmethod
     def _linked(
-        lst: GoogleList, saved: list[SavedPlace], lists_by: ListsBy, judged: bool, section: Section
+        lst: GoogleList,
+        saved: list[SavedPlace],
+        lists_by: ListsBy,
+        judged: bool,
+        section: Section,
+        filed: set[str],
     ) -> LinkedList:
         inside = [p for p in saved if any(same_place(p, g) for g in lst.places)]
         missing = sum(1 for g in lst.places if not any(same_place(p, g) for p in saved))
@@ -671,7 +772,7 @@ class GoogleService:
             # one, what the kind and the area offer.
             suggested=[
                 p.id
-                for p in _fitting(lst, inside, saved, lists_by)
+                for p in _fitting(lst, inside, saved, lists_by, filed)
                 if lst.fits.get(p.id, not judged)
             ][:SUGGEST_MAX],
         )

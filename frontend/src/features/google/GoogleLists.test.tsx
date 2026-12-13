@@ -97,7 +97,15 @@ describe("how lists are organised", () => {
 describe("linked lists", () => {
   // Seven linked lists; the fourth and sixth have something to do.
   const linked = (n: number, todo = false) => ({
-    list: { id: `L${n}`, title: `List ${n}`, url: null, icon: null, count: 3, synced_at: 0 },
+    list: {
+      id: `L${n}`,
+      title: `List ${n}`,
+      url: null,
+      icon: null,
+      count: 3,
+      synced_at: 0,
+      titles: {},
+    },
     matched: 3,
     missing: todo ? 1 : 0,
     suggested: [],

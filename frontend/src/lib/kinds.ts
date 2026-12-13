@@ -2,6 +2,8 @@ import type { LinkedList } from "../api/google";
 import type { SavedPlace } from "../api/client";
 import { categoryEmoji, categoryLabel, type Category } from "./categories";
 import { categoriesOf } from "./grouping";
+import { listTitle } from "./listTitle";
+import { inLanguage } from "./localize";
 
 /** A kind of place as My lists divides places, the user's Google Maps lists being the
  * truest division. One of the app's kinds, by the name and emoji of the user's list of it
@@ -23,8 +25,14 @@ export type KindOf = (place: SavedPlace) => Kind;
 /** Each place's kind, given the user's linked lists (`section` says what each is to the
  * division). A place saved from a list that is a kind of its own is that list's; any
  * other place is its own kind's, which the user's list of that kind names. A place saved
- * before it was in a list keeps its kind: only the lists it was saved from count. */
-export function kindsBy(linked: LinkedList[], names: Record<Category, string>): KindOf {
+ * before it was in a list keeps its kind: only the lists it was saved from count. Named
+ * in the reader's language: a list's title as it is, or put in it ("מסעדות איטלקיות":
+ * "Italian restaurants"); a kind's list in another language goes by the kind's name. */
+export function kindsBy(
+  linked: LinkedList[],
+  names: Record<Category, string>,
+  lang: string,
+): KindOf {
   const own = new Map(
     linked.flatMap((l) => (l.section === "own" && l.list.url ? [[l.list.url, l]] : [])),
   );
@@ -38,7 +46,7 @@ export function kindsBy(linked: LinkedList[], names: Record<Category, string>): 
       return {
         key: `list:${from.list.id}`,
         category,
-        label: from.list.title,
+        label: listTitle(from.list, lang),
         emoji: from.list.icon ?? categoryEmoji(category),
         list: from.list.id,
       };
@@ -47,7 +55,10 @@ export function kindsBy(linked: LinkedList[], names: Record<Category, string>): 
     return {
       key: place.category,
       category: place.category,
-      label: named?.list.title ?? categoryLabel(names, place.category),
+      label:
+        named && inLanguage(named.list.title, lang)
+          ? named.list.title
+          : categoryLabel(names, place.category),
       emoji: named?.list.icon ?? categoryEmoji(place.category),
       list: named?.list.id ?? null,
     };

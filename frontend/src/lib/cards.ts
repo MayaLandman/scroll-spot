@@ -25,6 +25,13 @@ export interface CardPlace {
   priceLevel?: number | null;
   hours?: OpeningHours | null;
   openNow?: boolean | null;
+  phone?: string | null;
+  phoneDisplay?: string | null;
+  website?: string | null;
+  reservable?: boolean | null;
+  /** When what is kept of it was the map's (seconds), and which map; none kept, null. */
+  checkedAt?: number | null;
+  keptFrom?: "google" | "osm" | null;
   /** In the user's lists. */
   saved?: boolean;
 }
@@ -65,6 +72,12 @@ export function savedCard(place: SavedPlace, lang: string): CardPlace {
     ratingCount: place.facts?.rating_count,
     priceLevel: place.facts?.price_level,
     hours: place.facts?.hours,
+    phone: place.facts?.phone,
+    phoneDisplay: place.facts?.phone_display,
+    website: place.facts?.website,
+    reservable: place.facts?.reservable,
+    checkedAt: place.facts?.checked_at ?? null,
+    keptFrom: place.facts?.source ?? null,
     saved: true,
   };
 }

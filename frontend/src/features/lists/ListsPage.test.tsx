@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
+import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { SavedPlace } from "../../api/client";
@@ -29,29 +30,20 @@ vi.mock("../../api/hooks", () => ({
   useMe: () => ({ data: { guest: false } }),
   useDeletePlace: () => ({ mutate: remove, isPending: false }),
   useUpdatePlace: () => ({ mutateAsync: vi.fn() }),
-  useRefreshPlaces: () => vi.fn(),
 }));
-// Google's details for a place as it comes into view: Manta Ray's rating and hours.
-vi.mock("../../api/places", () => ({
-  usePlaceDetails: (key: { savedId: string } | null) => ({
-    isLoading: false,
-    data:
-      key && key.savedId === "Manta Ray"
-        ? {
-            rating: 4.4,
-            rating_count: 812,
-            price_level: 2,
-            hours: { always_open: true, periods: [], week: null, open_now: true },
-          }
-        : undefined,
-  }),
-}));
+// The card as My lists shows it: its mark, its summary and its tools in it.
 vi.mock("../../components/place/PlaceCard", () => ({
-  PlaceCard: ({ place, onClose }: { place: { name: string }; onClose: () => void }) => (
-    <article aria-label={place.name}>
-      <button type="button" onClick={onClose}>
-        close
-      </button>
+  PlaceCard: (props: {
+    place: { name: string };
+    listed?: boolean;
+    status?: ReactNode;
+    note?: ReactNode;
+    tools?: ReactNode;
+  }) => (
+    <article aria-label={props.place.name} data-listed={props.listed}>
+      {props.status}
+      {props.note}
+      {props.tools}
     </article>
   ),
 }));
@@ -59,7 +51,8 @@ const google = vi.hoisted(() => ({ lists: [] as unknown[] }));
 vi.mock("../../api/google", () => ({
   useGoogle: () => ({ data: { lists: google.lists } }),
   useGoogleEnabled: () => true,
-  useListTitles: () => () => null,
+  useListByUrl: () => () => null,
+  useInLists: () => () => null,
 }));
 vi.mock("../google/GoogleLists", () => ({ GoogleLists: () => null }));
 vi.mock("../google/MyMapButton", () => ({ MyMapButton: () => null }));
@@ -132,8 +125,8 @@ describe("removing a saved place", () => {
   });
 });
 
-describe("a saved place's details", () => {
-  it("show at a glance under its name, and its name opens them all in its place", async () => {
+describe("a saved place", () => {
+  it("shows its whole card, always: nothing to open", async () => {
     const user = userEvent.setup();
     render(
       <MemoryRouter>
@@ -142,15 +135,13 @@ describe("a saved place's details", () => {
         </I18nProvider>
       </MemoryRouter>,
     );
-    // No button to ask for them: they are there.
-    expect(screen.queryByRole("button", { name: /Hours and details/ })).toBeNull();
-    const glance = screen.getByRole("button", { name: /4\.4.*Open now.*Open 24 hours/ });
-    await user.click(glance);
-    const card = screen.getByRole("article", { name: "Manta Ray" });
-    await user.click(within(card).getByRole("button", { name: "close" }));
-    expect(screen.queryByRole("article")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Manta Ray" }));
-    expect(screen.getByRole("article", { name: "Manta Ray" })).toBeTruthy();
+    await user.click(screen.getByRole("heading", { name: "Rome" }));
+    const card = screen.getByRole("article", { name: "Roscioli" });
+    expect(card.getAttribute("data-listed")).toBe("true");
+    // Its summary to copy, and whether it is in Google Maps, on the card.
+    expect(within(card).getByText("Saved in ScrollSpot")).toBeTruthy();
+    expect(within(card).getByRole("button", { name: "Mark as added to Google Maps" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "close" })).toBeNull();
   });
 });
 
@@ -158,7 +149,15 @@ describe("the user's own lists divide places", () => {
   // Gelato in Rome: one from the user's yogurt list, one saved from a video.
   const yogurt = "https://maps.app.goo.gl/yogurt";
   const linked = (id: string, title: string, icon: string, section: "kind" | "own") => ({
-    list: { id, title, url: `https://maps.app.goo.gl/${id}`, icon, count: 1, synced_at: 0 },
+    list: {
+      id,
+      title,
+      url: `https://maps.app.goo.gl/${id}`,
+      icon,
+      count: 1,
+      synced_at: 0,
+      titles: {},
+    },
     kind: "gelato",
     kind_from: "title",
     section,
@@ -175,8 +174,8 @@ describe("the user's own lists divide places", () => {
       savedPlace({ id: "Giolitti", category: "gelato", sources: ["https://t.co/v"] }),
     );
     google.lists = [
-      linked("gelato", "גלידה", "🍦", "kind"),
-      linked("yogurt", "יוגורט", "🍨", "own"),
+      linked("gelato", "Ice cream", "🍦", "kind"),
+      linked("yogurt", "Frozen yogurt", "🍨", "own"),
     ];
     render(
       <MemoryRouter>
@@ -186,12 +185,12 @@ describe("the user's own lists divide places", () => {
       </MemoryRouter>,
     );
     await user.click(screen.getByRole("heading", { name: "Rome" }));
-    expect(screen.getByRole("heading", { level: 4, name: /גלידה\s*1/ })).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 4, name: /יוגורט\s*1/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 4, name: /Ice cream\s*1/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 4, name: /Frozen yogurt\s*1/ })).toBeTruthy();
     expect(screen.queryByText(/Gelato/)).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: /יוגורט/, pressed: false }));
-    expect(screen.getByRole("heading", { level: 2, name: /יוגורט/ })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /Frozen yogurt/, pressed: false }));
+    expect(screen.getByRole("heading", { level: 2, name: /Frozen yogurt/ })).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "save" })[0]!.getAttribute("data-ids")).toBe(
       "MYKA",
     );

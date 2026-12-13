@@ -1,38 +1,21 @@
 import { clsx } from "clsx";
-import {
-  Check,
-  ExternalLink,
-  Map as MapIcon,
-  MapPinned,
-  Plus,
-  Search,
-  Trash2,
-  X,
-} from "lucide-react";
+import { Check, Map as MapIcon, MapPinned, Plus, Search, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import type { SavedPlace } from "../../api/client";
-import {
-  useDeletePlace,
-  useMe,
-  usePlaces,
-  useRefreshPlaces,
-  useUpdatePlace,
-} from "../../api/hooks";
-import { Button, LinkButton } from "../../components/Button";
+import { useDeletePlace, useMe, usePlaces, useUpdatePlace } from "../../api/hooks";
+import { Button } from "../../components/Button";
 import { CategoryBadge } from "../../components/CategoryIcon";
 import { Fold } from "../../components/Fold";
 import { MapView } from "../../components/MapView";
 import { PlaceCard } from "../../components/place/PlaceCard";
 import { savedCard, type MapPoint } from "../../lib/cards";
 import { placesMap } from "../../lib/myMaps";
-import { PlaceRow } from "../../components/PlaceRow";
 import { useI18n } from "../../i18n/context";
 import { groupByCity, groupByCountry, type CityGroup, type CountryGroup } from "../../lib/grouping";
 import { groupByKind, type Kind } from "../../lib/kinds";
 import { nameOf, whyOf } from "../../lib/localize";
-import { googleMapsUrl } from "../../lib/mapsLinks";
 import { flag } from "../../lib/places";
 import { kindNamed, placeMatches } from "../../lib/search";
 import { useGoogleEnabled } from "../../api/google";
@@ -45,7 +28,8 @@ import { PlaceSummary } from "../notes/PlaceSummary";
 import { useMyMapWords } from "../google/useMyMapWords";
 import { GuidedAdd } from "../guided/GuidedAdd";
 import { AddPlaceSheet } from "./AddPlace";
-import { FactsLine } from "./FactsLine";
+import { InListsLine } from "../google/InListsLine";
+import { NoteMark } from "../google/NoteMark";
 import { categoryLabel } from "../../lib/categories";
 import { useKindOf } from "./useKindOf";
 
@@ -422,9 +406,11 @@ function CitySection({
   );
 }
 
+/** A saved place in My lists: its whole card, always, as Google Maps shows a place (its
+ * details come as it is seen), with why it was saved and where from, a quiet mark where
+ * its Google Maps list has no note for it, whether it is in Google Maps, and removing it. */
 function SavedRow({ place, lit }: { place: SavedPlace; lit: boolean }) {
   const { t, lang } = useI18n();
-  const refresh = useRefreshPlaces();
   const update = useUpdatePlace();
   const remove = useDeletePlace();
   // Removing a place can't be undone (its why, its videos): the first tap asks, the
@@ -435,81 +421,51 @@ function SavedRow({ place, lit }: { place: SavedPlace; lit: boolean }) {
     const off = setTimeout(() => setConfirming(false), 4000);
     return () => clearTimeout(off);
   }, [confirming]);
-  // Its details (hours, phone, photo) open in its place, as a Google Maps list opens one.
-  const [open, setOpen] = useState(false);
-  if (open) {
-    return (
-      <li id={`place-${place.id}`} className="scroll-mt-24">
-        <PlaceCard
-          inline
-          place={savedCard(place, lang)}
-          onClose={() => {
-            setOpen(false);
-            // What its details showed is kept with it now: the row shows it at a glance.
-            refresh();
-          }}
-        />
-      </li>
-    );
-  }
   return (
-    <PlaceRow
-      lit={lit}
-      onOpen={() => setOpen(true)}
-      facts={
-        <FactsLine
-          place={place}
-          details={savedCard(place, lang).details}
-          onOpen={() => setOpen(true)}
-        />
-      }
-      data={{
-        id: place.id,
-        name: nameOf(place, lang),
-        category: place.category,
-        done: place.in_google,
-        hideCategory: true,
-      }}
-      summary={<PlaceSummary place={place} />}
-      actions={
-        <>
-          <LinkButton
-            href={googleMapsUrl(place)}
-            icon={<ExternalLink className="size-4" aria-hidden />}
-          >
-            {t.result.openInMaps}
-          </LinkButton>
-          <button
-            type="button"
-            aria-pressed={place.in_google}
-            aria-label={t.lists.markDone}
-            title={t.lists.markDone}
-            onClick={() => update.mutate({ id: place.id, in_google: !place.in_google })}
-            className={clsx(
-              "grid size-9 place-items-center rounded-full transition-colors",
-              place.in_google ? "bg-success text-surface" : "bg-fill text-secondary",
-            )}
-          >
-            <Check className="size-4" strokeWidth={3} aria-hidden />
-          </button>
-          <button
-            type="button"
-            aria-label={confirming ? t.lists.removeConfirm : t.lists.remove}
-            title={confirming ? t.lists.removeConfirm : t.lists.remove}
-            disabled={remove.isPending}
-            onClick={() => (confirming ? remove.mutate(place.id) : setConfirming(true))}
-            className={clsx(
-              "inline-flex h-9 items-center gap-1.5 rounded-full text-[14px] font-semibold transition-colors",
-              confirming
-                ? "bg-pin px-3 text-surface"
-                : "w-9 justify-center text-tertiary hover:text-pin",
-            )}
-          >
-            <Trash2 className="size-4" aria-hidden />
-            {confirming && t.lists.removeConfirm}
-          </button>
-        </>
-      }
-    />
+    <li
+      id={`place-${place.id}`}
+      className={clsx("scroll-mt-24 rounded-3xl transition-shadow", lit && "ring-2 ring-accent")}
+    >
+      <PlaceCard
+        listed
+        place={savedCard(place, lang)}
+        status={<NoteMark placeId={place.id} />}
+        filed={<InListsLine placeId={place.id} />}
+        note={<PlaceSummary place={place} />}
+        tools={
+          <>
+            <button
+              type="button"
+              aria-pressed={place.in_google}
+              aria-label={t.lists.markDone}
+              title={t.lists.markDone}
+              onClick={() => update.mutate({ id: place.id, in_google: !place.in_google })}
+              className={clsx(
+                "grid size-9 place-items-center rounded-full transition-colors",
+                place.in_google ? "bg-success text-surface" : "bg-fill text-secondary",
+              )}
+            >
+              <Check className="size-4" strokeWidth={3} aria-hidden />
+            </button>
+            <button
+              type="button"
+              aria-label={confirming ? t.lists.removeConfirm : t.lists.remove}
+              title={confirming ? t.lists.removeConfirm : t.lists.remove}
+              disabled={remove.isPending}
+              onClick={() => (confirming ? remove.mutate(place.id) : setConfirming(true))}
+              className={clsx(
+                "inline-flex h-9 items-center gap-1.5 rounded-full text-[14px] font-semibold transition-colors",
+                confirming
+                  ? "bg-pin px-3 text-surface"
+                  : "w-9 justify-center text-tertiary hover:text-pin",
+              )}
+            >
+              <Trash2 className="size-4" aria-hidden />
+              {confirming && t.lists.removeConfirm}
+            </button>
+          </>
+        }
+      />
+    </li>
   );
 }

@@ -92,7 +92,7 @@ export const he = {
   },
 
   origin: {
-    video: "נשמר מתוך סרטון",
+    video: "נשמר מתוך הסרטון",
     list: (title: string) => `נשמר מתוך הרשימה ״${title}״ בגוגל מפות`,
     someList: "נשמר מתוך רשימה בגוגל מפות",
     app: "נשמר ב-ScrollSpot",
@@ -191,6 +191,13 @@ export const he = {
   },
   share: { working: "פותח את הסרטון ששיתפתם", none: "השיתוף לא כלל קישור לסרטון." },
   google: {
+    noteMark: "ההערה בגוגל מפות",
+    filedIn: "ברשימות בגוגל מפות:",
+    notForList: "לא לרשימה הזו",
+    noNote: (lists: string[]) =>
+      lists.length === 1
+        ? `אין למקום הערה ברשימה ״${lists[0]}״ בגוגל מפות`
+        : `אין למקום הערה ברשימות ${lists.map((l) => `״${l}״`).join(", ")} בגוגל מפות`,
     save: "שמירה כרשימה בגוגל מפות",
     saving: "מכין את הרשימה…",
     readyTitle: "הרשימה מוכנה בגוגל מפות",
