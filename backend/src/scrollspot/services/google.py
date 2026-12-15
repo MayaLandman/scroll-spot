@@ -9,6 +9,7 @@ one is marked as added, on every sync, with no box to tick.
 from __future__ import annotations
 
 import logging
+import re
 import time
 from collections.abc import Iterator, Sequence
 from typing import Literal, Protocol
@@ -88,15 +89,16 @@ def _query(place: SavedPlace) -> str:
 
 def _address_query(place: SavedPlace) -> str | None:
     """A place's address for Google to find where its name is unknown (a fair, a pop-up,
-    a stall at a street number), with its city and country where it doesn't say them;
-    None for a place with no address but its city."""
-    address = (place.address or "").strip()
-    if not address or address.casefold() == (place.city or "").casefold():
+    a stall at a street number), as an address reads: without the notes in brackets and
+    the parts said twice ("זרחין 13 (ליד Augie's), רעננה, זרחין 13" is "זרחין 13,
+    רעננה"), and with its city and country where it is only a street. None for a place
+    with no address but its city."""
+    address = re.sub(r"\s*\([^)]*\)", "", place.address or "")
+    parts = list(dict.fromkeys(part.strip() for part in address.split(",") if part.strip()))
+    if not parts or [p.casefold() for p in parts] == [(place.city or "").casefold()]:
         return None
-    parts = [address]
-    for where in (place.city, place.country):
-        if where and where.casefold() not in ", ".join(parts).casefold():
-            parts.append(where)
+    if len(parts) == 1:
+        parts += [where for where in (place.city, place.country) if where]
     return ", ".join(parts)
 
 

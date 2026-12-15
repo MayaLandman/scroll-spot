@@ -6,6 +6,7 @@ import { useSaveToMaps, useGoogleEnabled, type SaveToMaps } from "../../api/goog
 import { usePlaces, useUpdatePlace } from "../../api/hooks";
 import { Button, LinkButton } from "../../components/Button";
 import { CopyButton } from "../../components/CopyButton";
+import { InfoTip } from "../../components/InfoTip";
 import { Sheet } from "../../components/Sheet";
 import { useI18n } from "../../i18n/context";
 import { categoryLabel } from "../../lib/categories";
@@ -235,6 +236,9 @@ function ListReady({
       open={result !== null}
       onClose={onClose}
       title={links.length ? t.google.readyTitle : t.google.noneFound}
+      aside={
+        links.length > 0 && <InfoTip about={t.google.readyTitle}>{t.google.richPlaces}</InfoTip>
+      }
       closeLabel={t.guided.close}
     >
       <div className="space-y-5">
@@ -245,7 +249,6 @@ function ListReady({
             <li>{into ? t.google.steps.pickInto(into) : t.google.steps.pick}</li>
           </ol>
         )}
-        {links.length > 0 && <p className="text-[14px] text-secondary">{t.google.richPlaces}</p>}
         {links.length > 1 && (
           <p className="text-[15px] text-secondary">{into ? t.google.partsInto : t.google.parts}</p>
         )}

@@ -153,6 +153,7 @@ export const he = {
     inGoogle: (done: number, total: number) => `${done} מתוך ${total} בגוגל מפות`,
     saveKind: (kind: string, city: string) => `${kind} ${inPlace(city)}: שמירה כרשימה בגוגל מפות`,
     addCity: "הוספה לגוגל מפות",
+    kindsTitle: "סוגי המקומות",
     pickToSave: "אפשר לבחור קטגוריה ולשמור את כל המקומות שלה, מכל הרשימות, כרשימה אחת בגוגל מפות.",
     kindMeta: (total: number, done: number) =>
       `${total === 1 ? "מקום אחד" : `${total} מקומות`} מכל הרשימות · ${done} מתוך ${total} בגוגל מפות`,
@@ -190,6 +191,9 @@ export const he = {
     close: "סגירה",
   },
   share: { working: "פותח את הסרטון ששיתפתם", none: "השיתוף לא כלל קישור לסרטון." },
+  info: {
+    about: (what: string) => `הסבר: ${what}`,
+  },
   google: {
     noteMark: "ההערה בגוגל מפות",
     filedIn: "ברשימות בגוגל מפות:",

@@ -1,11 +1,12 @@
 import { clsx } from "clsx";
-import { ChevronDown, ChevronUp, Info, Plus, RefreshCw } from "lucide-react";
+import { ChevronDown, ChevronUp, Plus, RefreshCw } from "lucide-react";
 import { useState } from "react";
 
 import { useGoogle, useLiveGoogleSync, type LinkedList } from "../../api/google";
 import { usePlaces } from "../../api/hooks";
 import { usePreferences, useSetPreferences, type ListsBy } from "../../api/preferences";
 import { Button } from "../../components/Button";
+import { InfoTip } from "../../components/InfoTip";
 import { useI18n } from "../../i18n/context";
 import { categoryEmoji, categoryLabel } from "../../lib/categories";
 import { listsToCreate, type ListToCreate } from "../../lib/googleLists";
@@ -51,13 +52,14 @@ export function GoogleLists() {
 
   return (
     <section className="space-y-3">
-      <h2 className="px-1 text-[24px] font-semibold">{t.google.panelTitle}</h2>
-      <p className="px-1 text-[15px] text-secondary">{t.google.panelBody}</p>
+      <div className="flex items-center gap-1 px-1">
+        <h2 className="text-[24px] font-semibold">{t.google.panelTitle}</h2>
+        <InfoTip about={t.google.panelTitle}>
+          <span className="block">{t.google.panelBody}</span>
+          <span className="mt-2 block">{t.google.panelRich}</span>
+        </InfoTip>
+      </div>
       <ListsByPicker onChange={refresh} />
-      <p className="flex gap-2 rounded-2xl bg-soft px-4 py-3 text-[14px] text-secondary">
-        <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
-        {t.google.panelRich}
-      </p>
       {last && last.added > 0 && (
         <p className="px-1 text-[14px] font-semibold text-success">{t.google.added(last.added)}</p>
       )}
@@ -132,7 +134,7 @@ export function GoogleLists() {
           {all ? t.google.fewerLists : t.google.allLists(lists.length)}
         </Button>
       )}
-      <ListsToCreate lists={lists} onLink={() => setLinking(true)} />
+      <ListsToCreate lists={lists} />
       <ListSheet item={current} onClose={() => setOpen(null)} />
     </section>
   );
@@ -150,7 +152,10 @@ function ListsByPicker({ onChange }: { onChange: () => void }) {
   const set = useSetPreferences();
   return (
     <fieldset className="space-y-2 px-1">
-      <legend className="mb-2 text-[15px] font-semibold">{t.google.listsBy.title}</legend>
+      <legend className="mb-2 flex items-center gap-1 text-[15px] font-semibold">
+        {t.google.listsBy.title}
+        <InfoTip about={t.google.listsBy.title}>{t.google.listsBy.hint[current]}</InfoTip>
+      </legend>
       <div className="grid grid-cols-3 gap-1 rounded-full bg-soft p-1">
         {LISTS_BY.map((by) => (
           <label key={by} className="cursor-pointer">
@@ -169,7 +174,6 @@ function ListsByPicker({ onChange }: { onChange: () => void }) {
           </label>
         ))}
       </div>
-      <p className="text-[13px] text-secondary">{t.google.listsBy.hint[current]}</p>
     </fieldset>
   );
 }
@@ -177,7 +181,7 @@ function ListsByPicker({ onChange }: { onChange: () => void }) {
 /** Lists worth starting in Google Maps, as the user organises lists ("8 bakeries",
  * "Rome", "Restaurants in Rome"), each a tap from becoming one: Google Maps opens them as
  * a list to save, and its link comes back here. The biggest few first; the rest on asking. */
-function ListsToCreate({ lists, onLink }: { lists: LinkedList[]; onLink: () => void }) {
+function ListsToCreate({ lists }: { lists: LinkedList[] }) {
   const { t, lang } = useI18n();
   const places = usePlaces().data ?? [];
   const by = usePreferences().data?.lists_by ?? "kind";
@@ -195,7 +199,10 @@ function ListsToCreate({ lists, onLink }: { lists: LinkedList[]; onLink: () => v
   const hidden = groups.length - SUGGESTIONS_SHOWN;
   return (
     <div className="space-y-2 pt-2">
-      <h3 className="px-1 text-[17px] font-semibold">{t.google.toCreateTitle}</h3>
+      <h3 className="flex items-center gap-1 px-1 text-[17px] font-semibold">
+        {t.google.toCreateTitle}
+        <InfoTip about={t.google.toCreateTitle}>{t.google.createHint}</InfoTip>
+      </h3>
       <ul className="space-y-2">
         {shown.map((group) => (
           <li key={group.key} className="space-y-2 rounded-3xl bg-soft p-4">
@@ -231,12 +238,6 @@ function ListsToCreate({ lists, onLink }: { lists: LinkedList[]; onLink: () => v
           </Button>
         </div>
       )}
-      <p className="px-1 text-[13px] text-secondary">
-        {t.google.createHint}{" "}
-        <button type="button" onClick={onLink} className="font-semibold text-accent">
-          {t.google.addList}
-        </button>
-      </p>
     </div>
   );
 }

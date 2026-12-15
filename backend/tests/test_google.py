@@ -350,14 +350,26 @@ def test_a_place_google_knows_by_no_name_goes_in_by_its_address(setup) -> None:
         "address": "Dizengoff 100",
         "maps_url": "m",
     }
-    client.post("/api/places", json={"places": [fair]})
-    pid = next(p["id"] for p in client.get("/api/places").json() if p["name"].startswith("Fair"))
+    # As the video's words gave it: a note in brackets, and parts said twice.
+    messy = {
+        **fair,
+        "name": "Fair at Little Sister's",
+        "city": "Raanana",
+        "address": "זרחין 13 (ליד Augie's ומסעדת Augustine), אזור התעשייה, רעננה, זרחין 13,"
+        " רעננה, ישראל",
+    }
+    client.post("/api/places", json={"places": [fair, messy]})
+    pid = next(p["id"] for p in client.get("/api/places").json() if p["name"] == fair["name"])
     saved = client.post("/api/google/save", json={"place_ids": [pid, ids["Nowhere Bar"]]}).json()
     assert google.tools.calls[-1][0] == ["Dizengoff 100, Tel Aviv"]
     assert saved["links"][0]["place_ids"] == [pid]
     assert saved["unresolved"] == [ids["Nowhere Bar"]]
     after = next(p for p in client.get("/api/places").json() if p["id"] == pid)
     assert after["google_place_id"] == "G-Dizengoff 100"
+
+    other = next(p["id"] for p in client.get("/api/places").json() if p["name"] == messy["name"])
+    client.post("/api/google/save", json={"place_ids": [other]})
+    assert google.tools.calls[-1][0] == ["זרחין 13, אזור התעשייה, רעננה, ישראל"]
 
 
 def test_a_place_found_away_from_a_wrong_pin_takes_googles(setup) -> None:

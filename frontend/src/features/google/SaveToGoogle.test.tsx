@@ -56,7 +56,13 @@ describe("saving to Google Maps without a key", () => {
     // How to save them in Google Maps, step by step.
     expect(screen.getByText("Select them all and tap Save.")).toBeTruthy();
     expect(screen.getByText(/make a new one and give it a name/)).toBeTruthy();
-    expect(screen.getByText(/photos, opening hours, rating and directions/)).toBeTruthy();
+    // What Google Maps gives each place, behind the (i) by the title; the steps stay.
+    await user.click(
+      screen.getByRole("button", { name: "About: Your list is ready in Google Maps" }),
+    );
+    expect(screen.getByRole("status").textContent).toMatch(
+      /photos, opening hours, rating and directions/,
+    );
     expect(screen.getByText(/1 place Google doesn't know by id yet/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Add one by one" }));
     expect(screen.getByText("Unknown")).toBeTruthy();

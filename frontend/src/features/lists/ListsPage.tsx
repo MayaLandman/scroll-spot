@@ -6,6 +6,7 @@ import { Link, useSearchParams } from "react-router";
 import type { SavedPlace } from "../../api/client";
 import { useDeletePlace, useMe, usePlaces, useUpdatePlace } from "../../api/hooks";
 import { Button } from "../../components/Button";
+import { InfoTip } from "../../components/InfoTip";
 import { CategoryBadge } from "../../components/CategoryIcon";
 import { Fold } from "../../components/Fold";
 import { MapView } from "../../components/MapView";
@@ -159,15 +160,17 @@ export function ListsPage() {
           )}
         </label>
         {kinds.length > 1 && (
-          <KindChips
-            kinds={kinds}
-            count={(key) => groups.find((g) => g.kind.key === key)?.places.length ?? 0}
-            selected={kind?.key ?? null}
-            onPick={pick}
-          />
-        )}
-        {!kind && kinds.some((k) => k.category !== "other") && (
-          <p className="px-1 text-[14px] text-secondary">{t.lists.pickToSave}</p>
+          <div className="flex items-start gap-1">
+            <KindChips
+              kinds={kinds}
+              count={(key) => groups.find((g) => g.kind.key === key)?.places.length ?? 0}
+              selected={kind?.key ?? null}
+              onPick={pick}
+            />
+            <span className="pt-2">
+              <InfoTip about={t.lists.kindsTitle}>{t.lists.pickToSave}</InfoTip>
+            </span>
+          </div>
         )}
       </header>
       {addPlace}

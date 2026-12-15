@@ -2,6 +2,7 @@ import { ExternalLink, Layers } from "lucide-react";
 import { useState } from "react";
 
 import { Button, LinkButton } from "../../components/Button";
+import { InfoTip } from "../../components/InfoTip";
 import { Sheet } from "../../components/Sheet";
 import { useI18n } from "../../i18n/context";
 import { myMap, type MyMapPin } from "../../lib/myMaps";
@@ -40,6 +41,7 @@ export function MyMapButton({ title, pins }: { title: string; pins: MyMapPin[] }
         open={open}
         onClose={() => setOpen(false)}
         title={t.myMaps.title}
+        aside={<InfoTip about={t.myMaps.title}>{t.myMaps.hint}</InfoTip>}
         closeLabel={t.guided.close}
       >
         <div className="space-y-4 pb-2">
@@ -48,7 +50,6 @@ export function MyMapButton({ title, pins }: { title: string; pins: MyMapPin[] }
               <li key={step}>{step}</li>
             ))}
           </ol>
-          <p className="text-[14px] text-secondary">{t.myMaps.hint}</p>
           <LinkButton href={MY_MAPS} icon={<ExternalLink className="size-4" aria-hidden />}>
             {t.myMaps.open}
           </LinkButton>

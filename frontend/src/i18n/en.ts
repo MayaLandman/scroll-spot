@@ -152,6 +152,7 @@ export const en: Strings = {
     inGoogle: (done, total) => `${done} of ${total} in Google Maps`,
     saveKind: (kind, city) => `${kind} in ${city}: save as a Google Maps list`,
     addCity: "Add to Google Maps",
+    kindsTitle: "Kinds of place",
     pickToSave: "Pick a kind to save all its places, from every list, as one Google Maps list.",
     kindMeta: (total, done) =>
       `${total === 1 ? "1 place" : `${total} places`} from all your lists · ${done} of ${total} in Google Maps`,
@@ -187,6 +188,9 @@ export const en: Strings = {
     doneBody: (n) =>
       n === 1 ? "1 place was added to your lists." : `${n} places were added to your lists.`,
     close: "Close",
+  },
+  info: {
+    about: (what) => `About: ${what}`,
   },
   google: {
     noteMark: "The note in Google Maps",

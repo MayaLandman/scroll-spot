@@ -10,12 +10,15 @@ export function Sheet({
   open,
   onClose,
   title,
+  aside,
   closeLabel,
   children,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
+  /** Beside the title: its explanation, say. */
+  aside?: ReactNode;
   closeLabel: string;
   children: ReactNode;
 }) {
@@ -55,7 +58,10 @@ export function Sheet({
       >
         <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-hairline sm:hidden" aria-hidden />
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-display text-[20px] font-semibold">{title}</h2>
+          <span className="flex items-center gap-1">
+            <h2 className="font-display text-[20px] font-semibold">{title}</h2>
+            {aside}
+          </span>
           <button
             type="button"
             onClick={onClose}

@@ -11,6 +11,7 @@ import {
 import { usePlaces } from "../../api/hooks";
 import { Button } from "../../components/Button";
 import { CategoryBadge } from "../../components/CategoryIcon";
+import { InfoTip } from "../../components/InfoTip";
 import { PlaceSummary } from "../notes/PlaceSummary";
 import { SaveToGoogleButton } from "./SaveToGoogle";
 import { Fold } from "../../components/Fold";
@@ -82,8 +83,10 @@ export function ListSheet({ item, onClose }: { item: LinkedList | null; onClose:
 
         {fitting.length > 0 && (
           <section className="space-y-2">
-            <h3 className="text-[17px] font-semibold">{t.google.fitsTitle}</h3>
-            <p className="text-[14px] text-secondary">{t.google.fitsBody(list.title)}</p>
+            <h3 className="flex items-center gap-1 text-[17px] font-semibold">
+              {t.google.fitsTitle}
+              <InfoTip about={t.google.fitsTitle}>{t.google.fitsBody(list.title)}</InfoTip>
+            </h3>
             <SaveToGoogleButton
               variant="secondary"
               ids={fitting.map((p) => p.id)}

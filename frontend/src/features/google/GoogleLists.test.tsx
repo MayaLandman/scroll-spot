@@ -44,10 +44,16 @@ describe("lists worth starting", () => {
         <GoogleLists />
       </I18nProvider>,
     );
-    // Linking is offered for what it brings: more places to save.
-    expect(screen.getByText(/we'll suggest more of your saved places/)).toBeTruthy();
-    // And what a place saved from here brings to Google Maps.
-    expect(screen.getByText(/all of Google's details/)).toBeTruthy();
+    // What linking brings, and what a place saved from here brings to Google Maps: behind
+    // the (i) by the panel's title, a tap away.
+    expect(screen.queryByText(/we'll suggest more of your saved places/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "About: My Google Maps lists" }));
+    const said = screen
+      .getAllByRole("status")
+      .map((s) => s.textContent)
+      .join(" ");
+    expect(said).toMatch(/we'll suggest more of your saved places/);
+    expect(said).toMatch(/all of Google's details/);
     expect(screen.getAllByRole("button", { name: "Create a list in Google Maps" })).toHaveLength(3);
     expect(screen.getByText(/Restaurants · 5 saved/)).toBeTruthy();
     expect(screen.queryByText(/Museums/)).toBeNull();

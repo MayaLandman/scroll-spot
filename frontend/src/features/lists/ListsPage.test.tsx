@@ -76,7 +76,8 @@ describe("saving a kind of place as a Google Maps list", () => {
         </I18nProvider>
       </MemoryRouter>,
     );
-    expect(screen.getByText(/Pick a kind to save all its places/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "About: Kinds of place" }));
+    expect(screen.getByRole("status").textContent).toMatch(/Pick a kind to save all its places/);
 
     await user.click(screen.getByRole("button", { name: /Restaurants/, pressed: false }));
     // Over the places: the kind, how many from all the lists, and saving them all.
