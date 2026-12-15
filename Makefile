@@ -1,5 +1,5 @@
 # ScrollSpot: backend (Python, uv) + frontend (React, Vite).  `make help` lists targets.
-.PHONY: help install dev start demo api web check lint typecheck test api-types eval up down
+.PHONY: help install dev start demo api web check lint typecheck test test-pg db api-types eval up down
 
 help:
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-11s %s\n", $$1, $$2}'
@@ -41,6 +41,14 @@ typecheck:
 test:
 	cd backend && uv run pytest --cov
 	cd frontend && npm test
+
+TEST_DATABASE_URL := postgresql+psycopg://scrollspot:scrollspot@localhost:5432/scrollspot_test
+
+db: ## Postgres 18 in Docker on localhost:5432 (and its scrollspot_test database)
+	docker compose up --detach --wait db
+
+test-pg: db ## Backend tests on Postgres instead of SQLite, as CI also runs them
+	cd backend && SCROLLSPOT_TEST_DATABASE_URL=$(TEST_DATABASE_URL) uv run pytest
 
 api-types: ## Regenerate the frontend's API types from the backend
 	cd backend && uv run scrollspot openapi -o ../frontend/src/api/openapi.json

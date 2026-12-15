@@ -38,12 +38,12 @@ def _wait(jobs, job_id: str) -> JobStatus:
     return status
 
 
-def test_job_service_runs_and_records_failures(settings, tmp_path: Path) -> None:
+def test_job_service_runs_and_records_failures(settings, database_url: str) -> None:
     pipelines = {"good": Instant(), "bad": Instant(fail=True)}
     chosen = {"name": "good"}
     container = build_container(
         settings,
-        database_url=f"sqlite:///{tmp_path / 'jobs.db'}",
+        database_url=database_url,
         pipelines=lambda lang: pipelines[chosen["name"]],
     )
     service = container.job_service

@@ -26,7 +26,7 @@
 - **Built to scale out:** a stateless API, job workers that scale independently behind a Redis queue, Postgres with Alembic migrations, and an `owner` column on every table ready for accounts.
 - **Type-safe end to end:** mypy on the backend, strict TypeScript on the frontend, and an API client generated from the OpenAPI schema. CI fails if the two drift apart.
 - **Trust, but verify:** every map match gets a similarity score and is flagged when the name, distance or confidence looks wrong ([ADR 0003](docs/decisions/0003-verify-geocoding.md)).
-- **Measured, not guessed:** an evaluation harness reports precision, recall and F1; CI runs real frame selection and OCR on generated clips, and the storage tests on real Postgres.
+- **Measured, not guessed:** an evaluation harness reports precision, recall and F1; CI runs real frame selection and OCR on generated clips, and every backend test on real Postgres.
 - **A product, not a script:** an installable PWA in Hebrew and English with dark mode, share-to-app on Android, and a guided way into Google Maps lists, which have no public API ([ADR 0006](docs/decisions/0006-google-maps-lists.md)).
 
 Design notes: [architecture](docs/architecture.md) · [decision records](docs/decisions/) · [changelog](CHANGELOG.md)
@@ -300,11 +300,12 @@ docker-compose.yml           API, workers, Postgres, Redis
 
 ```bash
 make check             # ruff, mypy, pytest with the coverage gate, oxlint, tsc, vitest
+make test-pg           # the backend tests on Postgres 18 in Docker, as CI runs them
 make api-types         # regenerate the frontend's API types after changing the API
 make eval              # extraction accuracy on the synthetic set (needs an LLM backend)
 ```
 
-The tests don't need network access or API keys: yt-dlp, Claude and the geocoders are replaced with fakes through dependency injection. The media tests run real ffmpeg and OCR on generated clips. CI runs the backend on Python 3.11 to 3.13, the storage tests on Postgres, the frontend checks, an API contract check and the Docker build. See [CONTRIBUTING.md](CONTRIBUTING.md).
+The tests don't need network access or API keys: yt-dlp, Claude and the geocoders are replaced with fakes through dependency injection. The media tests run real ffmpeg and OCR on generated clips. CI runs the backend on Python 3.11 to 3.13, every backend test again on Postgres, the frontend checks, an API contract check and the Docker build. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Limitations and responsible use
 

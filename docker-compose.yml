@@ -37,13 +37,18 @@ services:
       replicas: 2
 
   db:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       POSTGRES_USER: scrollspot
       POSTGRES_PASSWORD: scrollspot
       POSTGRES_DB: scrollspot
+    ports:
+      - "127.0.0.1:5432:5432"  # `make db`: reachable from this machine only
     volumes:
-      - db-data:/var/lib/postgresql/data
+      # From 18 the image keeps its data under /var/lib/postgresql/18/docker, so the volume
+      # mounts one level up; a 17 volume would not start here, hence the new name.
+      - pg-data:/var/lib/postgresql
+      - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U scrollspot"]
       interval: 5s
@@ -57,4 +62,4 @@ services:
       retries: 10
 
 volumes:
-  db-data:
+  pg-data:

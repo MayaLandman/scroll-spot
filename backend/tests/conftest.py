@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 
 import pytest
+from sqlalchemy import create_engine, text
 
 from scrollspot import bootstrap
 from scrollspot.adapters.media import ffmpeg
@@ -12,6 +14,30 @@ from scrollspot.core.config import Settings
 from scrollspot.domain.models import Place, Platform, Post
 
 needs_ffmpeg = pytest.mark.skipif(not ffmpeg.available(), reason="ffmpeg not installed")
+
+POSTGRES_URL = os.environ.get("SCROLLSPOT_TEST_DATABASE_URL")
+"""Set (CI does, `make test-pg` does) to run every test on Postgres instead of SQLite."""
+
+
+def empty_postgres(url: str) -> None:
+    """Drop everything in the test database, so a test starts from no schema at all. Only a
+    database named *_test: a mistyped URL must never empty a real one."""
+    engine = create_engine(url)
+    if not (engine.url.database or "").endswith("_test"):
+        raise RuntimeError(f"{engine.url.database!r} is not a test database (*_test)")
+    with engine.begin() as conn:
+        conn.execute(text("DROP SCHEMA public CASCADE"))
+        conn.execute(text("CREATE SCHEMA public"))
+    engine.dispose()
+
+
+@pytest.fixture
+def database_url(tmp_path: Path) -> str:
+    """A database for one test, empty: a SQLite file, or the test Postgres emptied first."""
+    if POSTGRES_URL is None:
+        return f"sqlite:///{tmp_path / 'app.db'}"
+    empty_postgres(POSTGRES_URL)
+    return POSTGRES_URL
 
 
 @pytest.fixture(autouse=True)
@@ -36,16 +62,18 @@ def settings(tmp_path: Path) -> Settings:
 
 
 @pytest.fixture
-def make_app(settings: Settings, tmp_path: Path):
-    """An app on a fresh SQLite file, with an injected pipeline factory."""
+def make_app(settings: Settings, database_url: str):
+    """An app on the test's database, with an injected pipeline factory. Apps made in one test
+    share that database, as two servers (or one restarted) would."""
     from scrollspot.api.app import create_app
 
     apps = []
 
-    def _make(pipelines=None, *, database_url: str | None = None, verifier=None, **overrides):
+    def _make(pipelines=None, *, verifier=None, **overrides):
         app_settings = settings.model_copy(update=overrides)
-        url = database_url or f"sqlite:///{tmp_path / 'app.db'}"
-        app = create_app(app_settings, database_url=url, pipelines=pipelines, verifier=verifier)
+        app = create_app(
+            app_settings, database_url=database_url, pipelines=pipelines, verifier=verifier
+        )
         # No network in tests: nothing is looked up on a map unless a test says so.
         container = app.state.container
         container.trip_service.geocoder = None

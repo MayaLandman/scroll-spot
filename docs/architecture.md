@@ -125,7 +125,7 @@ Rows keep the columns needed for lookups, ordering and history lists, plus the f
 | Backends (Claude API, Claude Code, Ollama, geocoders) | Fake clients and recorded responses, no network |
 | Pipeline and API | The real pipeline and FastAPI app with fake stages, through the HTTP test client |
 | Media | Real ffmpeg and OCR on generated clips: every on-screen place name must be read |
-| Storage | Repositories and migrations on SQLite, and on Postgres in CI |
+| Storage | Every backend test runs on SQLite and again on Postgres 18 (CI, or `make test-pg`) |
 | Extraction quality | `scrollspot eval` on the synthetic set and on labelled real videos |
 | Frontend | Vitest and Testing Library for parsing, grouping and the link form; strict TypeScript |
 | Contract | CI regenerates the OpenAPI schema and the TypeScript types and fails if they changed |

@@ -105,38 +105,38 @@ def test_a_place_saved_as_guest_and_in_the_account_is_merged(app) -> None:
     assert merged["sources"] == ["old", "new"] and merged["in_google"]
 
 
-def test_a_new_account_starts_with_only_what_its_owner_ran(make_app, tmp_path) -> None:
-    url = f"sqlite:///{tmp_path / 'shared.db'}"
-    before = TestClient(make_app(database_url=url))  # no sign-in yet: the local user
+def test_a_new_account_starts_with_only_what_its_owner_ran(make_app) -> None:
+    before = TestClient(make_app())  # no sign-in yet: the local user
     before.post("/api/places", json={"places": [_place("Pizzarium")]})
     before.app.state.container.close()
 
-    after = TestClient(make_app(database_url=url, verifier=FakeGoogle(), google_client_id="c"))
+    after = TestClient(make_app(verifier=FakeGoogle(), google_client_id="c"))
     after.post("/api/places", json={"places": [_place("Giolitti")]})  # as a guest
     after.post("/api/auth/google", json={"credential": "maya-token"})
     # the guest's own save comes along, the install's earlier history does not
     assert [p["name"] for p in after.get("/api/places").json()] == ["Giolitti"]
 
 
-def test_reset_account_gives_an_account_a_fresh_start(make_app, tmp_path, monkeypatch) -> None:
+def test_reset_account_gives_an_account_a_fresh_start(
+    make_app, database_url, tmp_path, monkeypatch
+) -> None:
     from typer.testing import CliRunner
 
     from scrollspot.cli import app as cli
 
-    url = f"sqlite:///{tmp_path / 'shared.db'}"
-    browser = TestClient(make_app(database_url=url, verifier=FakeGoogle(), google_client_id="c"))
+    browser = TestClient(make_app(verifier=FakeGoogle(), google_client_id="c"))
     browser.post("/api/auth/google", json={"credential": "maya-token"})
     browser.post("/api/places", json={"places": [_place("Giolitti")]})
     browser.app.state.container.close()
 
-    monkeypatch.setenv("SCROLLSPOT_DATABASE_URL", url)
+    monkeypatch.setenv("SCROLLSPOT_DATABASE_URL", database_url)
     monkeypatch.setenv("SCROLLSPOT_DATA_DIR", str(tmp_path))
     email = FakeGoogle().verify("maya-token").email
     result = CliRunner().invoke(cli, ["reset-account", email.upper()])
     assert result.exit_code == 0, result.output
     assert "1 saved places" in result.output
 
-    again = TestClient(make_app(database_url=url, verifier=FakeGoogle(), google_client_id="c"))
+    again = TestClient(make_app(verifier=FakeGoogle(), google_client_id="c"))
     again.post("/api/auth/google", json={"credential": "maya-token"})
     assert again.get("/api/places").json() == []
     assert CliRunner().invoke(cli, ["reset-account", "nobody@example.com"]).exit_code == 1

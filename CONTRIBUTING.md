@@ -19,6 +19,7 @@ For day-to-day work run `make api` and `make web` in two terminals. The Vite dev
 
 ```bash
 make check          # what CI runs: lint, types and tests for both apps
+make test-pg        # the backend tests on Postgres 18 (needs Docker), as CI also runs them
 ```
 
 If you changed an API route or a response model, run `make api-types` and commit the regenerated files: CI fails when the frontend's types don't match the backend.

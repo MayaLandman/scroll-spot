@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import json
-import os
 import sqlite3
 import time
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from sqlalchemy import Engine, inspect, text, update
+from sqlalchemy import Engine, inspect, update
 
 from scrollspot.adapters.db import (
     SqlJobRepository,
@@ -19,7 +18,7 @@ from scrollspot.adapters.db import (
     make_engine,
     migrate,
 )
-from scrollspot.adapters.db.tables import Base, ResultRow
+from scrollspot.adapters.db.tables import ResultRow
 from scrollspot.domain.jobs import Job, JobOptions, JobStatus
 from scrollspot.domain.library import NewPlace
 from scrollspot.domain.models import ExtractionResult, Platform, Post, ResolvedPlace
@@ -37,15 +36,9 @@ def _result(url: str = "https://www.tiktok.com/@a/video/1", n: int = 2) -> Extra
 
 
 @pytest.fixture
-def engine(tmp_path: Path) -> Iterator[Engine]:
-    """SQLite by default. CI also runs these tests on Postgres by setting
-    SCROLLSPOT_TEST_DATABASE_URL, starting each test from an empty schema."""
-    url = os.environ.get("SCROLLSPOT_TEST_DATABASE_URL")
-    engine = make_engine(url or f"sqlite:///{tmp_path / 'db.sqlite'}")
-    if url:
-        with engine.begin() as conn:
-            Base.metadata.drop_all(conn)
-            conn.execute(text("DROP TABLE IF EXISTS alembic_version"))
+def engine(database_url: str) -> Iterator[Engine]:
+    """The test's database (SQLite, or Postgres when the suite runs on it), migrated."""
+    engine = make_engine(database_url)
     migrate(engine)
     yield engine
     engine.dispose()

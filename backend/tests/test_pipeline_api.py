@@ -114,7 +114,10 @@ def test_api_job_lifecycle(make_app) -> None:
 
     client = TestClient(make_app(lambda lang: InstantPipeline()))
     health = client.get("/api/health").json()
-    assert health["status"] == "ok" and health["database"] == "sqlite"
+    assert (
+        health["status"] == "ok"
+        and health["database"] == client.app.state.container.engine.dialect.name
+    )
     assert "ScrollSpot" in client.get("/").text
 
     job = client.post("/api/jobs", json={"url": "https://www.tiktok.com/@a/video/1"}).json()
@@ -144,9 +147,8 @@ def test_pipeline_fails_fast_without_api_key(settings) -> None:
     assert called == []  # nothing was downloaded
 
 
-def test_saved_places_crud(make_app, tmp_path) -> None:
-    path = tmp_path / "scrollspot.db"
-    client = TestClient(make_app(database_url=f"sqlite:///{path}"))
+def test_saved_places_crud(make_app) -> None:
+    client = TestClient(make_app())
     place = {
         "name": "Roscioli",
         "category": "restaurant",
@@ -168,7 +170,6 @@ def test_saved_places_crud(make_app, tmp_path) -> None:
 
     pid = listed[0]["id"]
     assert client.patch(f"/api/places/{pid}", json={"in_google": True}).json()["in_google"]
-    assert path.exists()  # persisted to disk
     assert client.delete(f"/api/places/{pid}").status_code == 204
     assert client.get("/api/places").json() == []
     assert client.delete(f"/api/places/{pid}").status_code == 404
