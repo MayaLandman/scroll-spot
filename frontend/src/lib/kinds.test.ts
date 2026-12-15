@@ -70,3 +70,25 @@ describe("kinds of place in English, from lists named in Hebrew", () => {
     });
   });
 });
+
+describe("kinds divided generally", () => {
+  const sushiList = {
+    list: { id: "S", title: "סושי", url: "https://maps.app.goo.gl/S", icon: "🍣", titles: {} },
+    kind: "sushi",
+    kind_from: "title",
+    section: "kind",
+  } as unknown as LinkedList;
+
+  it("puts a specific kind with its general one, unless the user keeps a list of it", () => {
+    const general = kindsBy([], strings.he.categoriesPlural, "he", "general");
+    expect(general(savedPlace({ id: "p", category: "pizzeria" })).key).toBe("restaurant");
+    expect(general(savedPlace({ id: "s", category: "sushi" })).key).toBe("restaurant");
+    const withSushi = kindsBy([sushiList], strings.he.categoriesPlural, "he", "general");
+    expect(withSushi(savedPlace({ id: "s", category: "sushi" }))).toMatchObject({
+      key: "sushi",
+      label: "סושי",
+    });
+    const specific = kindsBy([], strings.he.categoriesPlural, "he", "specific");
+    expect(specific(savedPlace({ id: "p", category: "pizzeria" })).key).toBe("pizzeria");
+  });
+});

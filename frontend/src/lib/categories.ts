@@ -38,6 +38,13 @@ export function categoryColor(category: string): string {
 }
 
 /** One emoji per kind of place: the same ones people pick for their Google Maps lists. */
+/** The specific kinds told apart within a general one people name first (a pizzeria and a
+ * sushi place are restaurants), for users who divide kinds generally; as the server's. */
+export const GENERAL_KIND: Partial<Record<Category, Category>> = {
+  pizzeria: "restaurant",
+  sushi: "restaurant",
+};
+
 export const CATEGORY_EMOJI: Record<Category, string> = {
   restaurant: "🍽️",
   cafe: "☕",

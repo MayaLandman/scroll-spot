@@ -47,6 +47,12 @@ vi.mock("../../components/place/PlaceCard", () => ({
     </article>
   ),
 }));
+const preferences = vi.hoisted(() => ({ kinds: "general" }));
+vi.mock("../../api/preferences", () => ({
+  DEFAULT_PREFERENCES: { lists_by: "kind", kinds: "general" },
+  usePreferences: () => ({ data: { lists_by: "kind", kinds: preferences.kinds } }),
+}));
+
 const google = vi.hoisted(() => ({ lists: [] as unknown[] }));
 vi.mock("../../api/google", () => ({
   useGoogle: () => ({ data: { lists: google.lists } }),
@@ -204,5 +210,35 @@ describe("the user's own lists divide places", () => {
     );
     places.splice(-2);
     google.lists = [];
+  });
+});
+
+describe("kinds divided generally or specifically", () => {
+  const show = () =>
+    render(
+      <MemoryRouter>
+        <I18nProvider lang="en">
+          <ListsPage />
+        </I18nProvider>
+      </MemoryRouter>,
+    );
+
+  it("puts a pizzeria with the restaurants generally, and apart specifically", async () => {
+    const user = userEvent.setup();
+    places.push(savedPlace({ id: "Sorbillo", category: "pizzeria" }));
+    preferences.kinds = "general";
+    const { unmount } = show();
+    await user.click(screen.getByRole("heading", { name: "Rome" }));
+    expect(screen.getByRole("heading", { level: 4, name: /Restaurants\s*3/ })).toBeTruthy();
+    expect(screen.queryByRole("heading", { level: 4, name: /Pizzerias/ })).toBeNull();
+    unmount();
+
+    preferences.kinds = "specific";
+    show();
+    await user.click(screen.getByRole("heading", { name: "Rome" }));
+    expect(screen.getByRole("heading", { level: 4, name: /Restaurants\s*2/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 4, name: /Pizzerias\s*1/ })).toBeTruthy();
+    places.pop();
+    preferences.kinds = "general";
   });
 });

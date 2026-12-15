@@ -18,7 +18,8 @@ const places = kinds.flatMap((category, k) =>
 
 const preferences = vi.hoisted(() => ({ listsBy: "kind" as ListsBy, set: vi.fn() }));
 vi.mock("../../api/preferences", () => ({
-  usePreferences: () => ({ data: { lists_by: preferences.listsBy } }),
+  DEFAULT_PREFERENCES: { lists_by: "kind", kinds: "general" },
+  usePreferences: () => ({ data: { lists_by: preferences.listsBy, kinds: "general" } }),
   useSetPreferences: () => ({ mutate: preferences.set }),
 }));
 
@@ -80,12 +81,25 @@ describe("how lists are organised", () => {
     );
   };
 
-  it("is the user's to choose at any time", async () => {
+  it("is the user's to choose at any time, each choice with an example", async () => {
     const user = userEvent.setup();
     show("kind");
-    expect(screen.getByRole("radio", { name: "Kind of place" })).toHaveProperty("checked", true);
-    await user.click(screen.getByRole("radio", { name: "City" }));
+    const kind = screen.getByRole("radio", { name: "Kind of place “Restaurants”" });
+    expect(kind).toHaveProperty("checked", true);
+    await user.click(screen.getByRole("radio", { name: /^City/ }));
     expect(preferences.set).toHaveBeenCalledWith({ lists_by: "place" }, expect.anything());
+  });
+
+  it("and how finely kinds are divided: generally, until the user says otherwise", async () => {
+    const user = userEvent.setup();
+    show("kind");
+    expect(screen.getByRole("group", { name: /Kinds of place in my lists/ })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "General “Restaurants”" })).toHaveProperty(
+      "checked",
+      true,
+    );
+    await user.click(screen.getByRole("radio", { name: "Specific “Sushi”, “Pizzerias”" }));
+    expect(preferences.set).toHaveBeenCalledWith({ kinds: "specific" }, expect.anything());
   });
 
   it("decides the lists suggested to start", () => {

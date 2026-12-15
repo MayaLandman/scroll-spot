@@ -259,12 +259,20 @@ export const en: Strings = {
       kind: "Kind of place",
       place: "City",
       both: "Both",
+      example: { kind: "“Restaurants”", place: "“Rome”", both: "“Restaurants in Rome”" },
       hint: {
         kind: "Like “Restaurants”. Lists to start follow it, and each list is offered places of its kind from every city.",
         place:
           "Like “Rome”. Lists to start follow it, and each list is offered places saved in its city.",
         both: "Like “Restaurants in Rome”. Lists to start follow it, and each list is offered places of its kind in its city.",
       },
+    },
+    kinds: {
+      title: "Kinds of place in my lists",
+      general: "General",
+      specific: "Specific",
+      example: { general: "“Restaurants”", specific: "“Sushi”, “Pizzerias”" },
+      hint: "General: pizzerias and sushi places under “Restaurants”. Specific: each kind apart. A kind you keep a list of, like “Sushi”, stays apart either way. It changes what you see here and what is suggested, not your lists in Google Maps.",
     },
     kindIn: (kind, city) => `${kind} in ${city}`,
     panelTitle: "My Google Maps lists",

@@ -1072,3 +1072,36 @@ def test_a_place_filed_in_a_list_or_declined_is_not_offered_to_another(setup) ->
     assert offered(state) == []
     assert offered(client.post("/api/google/sync?force=true").json()) == []
     assert client.post("/api/google/lists/X/decline", json={"place_id": "p"}).status_code == 404
+
+
+def test_kinds_divided_generally_or_specifically(setup) -> None:
+    """Generally (by default), a pizzeria is a restaurant: it is offered for "מסעדות".
+    Specifically, it is not. A specific kind the user keeps a list of stands apart either
+    way: with "פיצריות" linked, its pizzerias are for it, not for "מסעדות"."""
+    client, google, ids = setup
+    food = "https://maps.app.goo.gl/food"
+    google.places.update(ids["Roscioli"], "local", category="pizzeria")
+    google.reader.lists[food] = GoogleList(
+        id="F", title="מסעדות", url=food, places=[GooglePlace(name="Da Enzo", lat=41.88, lon=12.47)]
+    )
+
+    def offered(state: dict, list_id: str = "F") -> list[str]:
+        return next(x for x in state["lists"] if x["list"]["id"] == list_id)["suggested"]
+
+    state = client.post("/api/google/lists", json={"url": food}).json()
+    assert ids["Roscioli"] in offered(state)
+
+    client.put("/api/preferences", json={"lists_by": "kind", "kinds": "specific"})
+    assert ids["Roscioli"] not in offered(client.get("/api/google").json())
+
+    client.put("/api/preferences", json={"lists_by": "kind", "kinds": "general"})
+    pizza = "https://maps.app.goo.gl/pizza"
+    google.reader.lists[pizza] = GoogleList(
+        id="P",
+        title="פיצריות",
+        url=pizza,
+        places=[GooglePlace(name="Sorbillo", lat=41.9, lon=12.47)],
+    )
+    state = client.post("/api/google/lists", json={"url": pizza}).json()
+    assert ids["Roscioli"] not in offered(state)
+    assert ids["Roscioli"] in offered(state, "P")

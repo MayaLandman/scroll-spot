@@ -251,6 +251,10 @@ WITHIN: frozenset[str] = frozenset(
     }
 )
 
+# The specific kinds the app tells apart within a general one people name first (a
+# pizzeria and a sushi place are restaurants), for users who divide kinds generally.
+GENERAL_KIND: dict[CategoryName, CategoryName] = {"pizzeria": "restaurant", "sushi": "restaurant"}
+
 # Kinds that are a closer kind of another: a pizzeria and a sushi place are restaurants,
 # so a list of pizzerias makes a "restaurant" in it a pizzeria, and a pizzeria in a list
 # of restaurants stays one; a museum or a view is a sight, gelato a dessert.

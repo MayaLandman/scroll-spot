@@ -216,17 +216,19 @@ def test_a_guests_trips_move_into_the_account_and_stay_private(app) -> None:
 
 def test_preferences_come_along_unless_the_account_has_its_own(app) -> None:
     """How lists are organised, chosen as a guest, is the account's on signing in, and
-    on every device; an account that chose already keeps its own choice."""
+    on every device; an account that chose already keeps its own choice. Kinds are divided
+    generally until the user says otherwise."""
     browser = TestClient(app)
-    assert browser.get("/api/preferences").json() == {"lists_by": "kind"}
-    assert browser.put("/api/preferences", json={"lists_by": "place"}).status_code == 200
+    assert browser.get("/api/preferences").json() == {"lists_by": "kind", "kinds": "general"}
+    chosen = {"lists_by": "place", "kinds": "specific"}
+    assert browser.put("/api/preferences", json=chosen).status_code == 200
     browser.post("/api/auth/google", json={"credential": "maya-token"})
     phone = TestClient(app)
     phone.post("/api/auth/google", json={"credential": "maya-token"})
-    assert phone.get("/api/preferences").json() == {"lists_by": "place"}
+    assert phone.get("/api/preferences").json() == chosen
 
     laptop = TestClient(app)
     laptop.put("/api/preferences", json={"lists_by": "both"})
     laptop.post("/api/auth/google", json={"credential": "maya-token"})
-    assert laptop.get("/api/preferences").json() == {"lists_by": "place"}
+    assert laptop.get("/api/preferences").json() == chosen
     assert laptop.put("/api/preferences", json={"lists_by": "city"}).status_code == 422

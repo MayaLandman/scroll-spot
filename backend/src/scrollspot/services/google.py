@@ -11,8 +11,8 @@ from __future__ import annotations
 import logging
 import re
 import time
-from collections.abc import Iterator, Sequence
-from typing import Literal, Protocol
+from collections.abc import Callable, Iterator, Sequence
+from typing import Literal, NamedTuple, Protocol
 from urllib.parse import quote_plus
 
 import httpx
@@ -24,6 +24,7 @@ from scrollspot.adapters.maps.matching import SHORTLIST, shortlist_url
 from scrollspot.adapters.maps.shared_lists import ListUnavailable
 from scrollspot.domain.categories import (
     CATEGORIES,
+    GENERAL_KIND,
     CategoryName,
     guess_category,
     kind_named,
@@ -62,7 +63,7 @@ from scrollspot.domain.ports import (
     PlaceRepository,
     PreferenceRepository,
 )
-from scrollspot.domain.preferences import ListsBy
+from scrollspot.domain.preferences import KindsDetail, ListsBy, Preferences
 from scrollspot.services.library import Library
 
 log = logging.getLogger(__name__)
@@ -179,19 +180,48 @@ SUGGEST_MAX = 20
 KIND_SAMPLE = 12
 
 
-def _most_kind(inside: list[SavedPlace]) -> CategoryName | None:
+Shown = Callable[[CategoryName], CategoryName]
+
+
+def _as_is(kind: CategoryName) -> CategoryName:
+    return kind
+
+
+def _shown_kind(detail: KindsDetail, apart: set[CategoryName]) -> Shown:
+    """A place's kind as the user divides kinds: generally, a specific kind is its general
+    one (a pizzeria a restaurant), unless the user keeps a list of the specific kind
+    ("סושי"), which stands apart; specifically, each as it is."""
+
+    def shown(kind: CategoryName) -> CategoryName:
+        general = GENERAL_KIND.get(kind)
+        return general if detail == "general" and general and kind not in apart else kind
+
+    return shown
+
+
+class Fit(NamedTuple):
+    """How the user divides places, for what each list is offered: how their lists are
+    organised, and each place's kind as they divide kinds."""
+
+    lists_by: ListsBy
+    shown: Shown
+
+
+def _most_kind(inside: list[SavedPlace], shown: Shown = _as_is) -> CategoryName | None:
     """The kind most of a list's saved places share, if one does."""
     if not inside:
         return None
-    kinds = [p.category for p in inside]
+    kinds = [shown(p.category) for p in inside]
     top = max(set(kinds), key=kinds.count)
     return top if top != "other" and kinds.count(top) >= 0.6 * len(kinds) else None
 
 
-def _kind_of(lst: GoogleList, inside: list[SavedPlace]) -> CategoryName | None:
+def _kind_of(
+    lst: GoogleList, inside: list[SavedPlace], shown: Shown = _as_is
+) -> CategoryName | None:
     """The kind of place a list is for: as its title says ("Street food", "מאפים" 🥐), or
     shared by most of the saved places in it."""
-    return lst.titled_kind or _most_kind(inside)
+    return lst.titled_kind or _most_kind(inside, shown)
 
 
 Entry = tuple[GoogleList, GooglePlace]
@@ -255,17 +285,19 @@ def _fitting(
     lst: GoogleList,
     inside: list[SavedPlace],
     saved: list[SavedPlace],
-    lists_by: ListsBy,
+    fit: Fit,
     filed: set[str],
 ) -> list[SavedPlace]:
-    """Saved places that belong in a list but aren't in it, by how the user organises
-    lists. By kind, a list of one kind takes that kind's places wherever they are. By
+    """Saved places that belong in a list but aren't in it, by how the user divides places
+    (`Fit`: a pizzeria is for "מסעדות" where kinds are divided generally). By kind, a list
+    of one kind takes that kind's places wherever they are. By
     place, a list takes the places near its own (of its kind, if it is a list of one). By
     both, the places of its kind near its own. A list of no one kind takes nothing by kind
     or both: it is no list of the kind the user makes. Never a place already in one of
     the user's lists (`filed`: one filed in "מסעדות איטלקיות" is not for "מסעדות"), nor
     one the user said is not for this list."""
-    kind = _kind_of(lst, inside)
+    lists_by = fit.lists_by
+    kind = _kind_of(lst, inside, fit.shown)
     pins = [(g.lat, g.lon) for g in lst.places if g.lat is not None and g.lon is not None]
     if (lists_by != "place" and kind is None) or (lists_by != "kind" and not pins):
         return []
@@ -277,7 +309,7 @@ def _fitting(
         return any(metres((p.lat, p.lon), pin) <= SUGGEST_KM * 1000 for pin in pins)
 
     def fits(p: SavedPlace) -> bool:
-        return (kind is None or p.category == kind) and (lists_by == "kind" or near(p))
+        return (kind is None or fit.shown(p.category) == kind) and (lists_by == "kind" or near(p))
 
     out = ids | filed | set(lst.declined)
     return [p for p in saved if p.id not in out and fits(p)]
@@ -396,16 +428,14 @@ class GoogleService:
         self, owner: str, marked: int = 0, errors: list[str] | None = None, added: int = 0
     ) -> GoogleState:
         saved = self.places.all(owner)
-        lists_by = self._lists_by(owner)
         judged = self.judge is not None
         lists = self.lists.all(owner)
         sections = _sections(lists)
+        fit = self._fit(owner, lists, sections)
         filed = _filed(lists, saved)
         return GoogleState(
             enabled=self.tools is not None,
-            lists=[
-                self._linked(lst, saved, lists_by, judged, sections[lst.id], filed) for lst in lists
-            ],
+            lists=[self._linked(lst, saved, fit, judged, sections[lst.id], filed) for lst in lists],
             marked=marked,
             added=added,
             errors=errors or [],
@@ -714,8 +744,14 @@ class GoogleService:
                 marked += 1
         return marked
 
-    def _lists_by(self, owner: str) -> ListsBy:
-        return self.preferences.get(owner).lists_by if self.preferences else "kind"
+    def _fit(self, owner: str, lists: list[GoogleList], sections: dict[str, Section]) -> Fit:
+        """How the user divides places: their preferences, and the specific kinds they keep
+        a list of, which stand apart however finely they divide kinds."""
+        prefs = self.preferences.get(owner) if self.preferences else Preferences()
+        apart = {
+            k for lst in lists if sections[lst.id] == "kind" and (k := lst.titled_kind) is not None
+        }
+        return Fit(prefs.lists_by, _shown_kind(prefs.kinds, apart))
 
     def _judge(self, owner: str) -> None:
         """The places each list's kind and area offer it, judged by the fast model as the
@@ -725,12 +761,12 @@ class GoogleService:
         if self.judge is None:
             return
         saved = self.places.all(owner)
-        lists_by = self._lists_by(owner)
         lists = self.lists.all(owner)
+        fit = self._fit(owner, lists, _sections(lists))
         filed = _filed(lists, saved)
         for lst in lists:
             inside = [p for p in saved if any(same_place(p, g) for g in lst.places)]
-            fitting = _fitting(lst, inside, saved, lists_by, filed)
+            fitting = _fitting(lst, inside, saved, fit, filed)
             todo = [p for p in fitting if p.id not in lst.fits]
             todo = todo[:JUDGE_BATCH]
             if not todo:
@@ -751,14 +787,14 @@ class GoogleService:
     def _linked(
         lst: GoogleList,
         saved: list[SavedPlace],
-        lists_by: ListsBy,
+        fit: Fit,
         judged: bool,
         section: Section,
         filed: set[str],
     ) -> LinkedList:
         inside = [p for p in saved if any(same_place(p, g) for g in lst.places)]
         missing = sum(1 for g in lst.places if not any(same_place(p, g) for p in saved))
-        kind = _kind_of(lst, inside)
+        kind = _kind_of(lst, inside, fit.shown)
         return LinkedList(
             list=GoogleListSummary.of(lst),
             kind=kind,
@@ -774,7 +810,7 @@ class GoogleService:
             # one, what the kind and the area offer.
             suggested=[
                 p.id
-                for p in _fitting(lst, inside, saved, lists_by, filed)
+                for p in _fitting(lst, inside, saved, fit, filed)
                 if lst.fits.get(p.id, not judged)
             ][:SUGGEST_MAX],
         )

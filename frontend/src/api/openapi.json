@@ -4583,6 +4583,16 @@
             "title": "Lists By",
             "description": "How the user's Google Maps lists are organised; the lists suggested to start, and the places suggested for each list, follow it",
             "default": "kind"
+          },
+          "kinds": {
+            "type": "string",
+            "enum": [
+              "general",
+              "specific"
+            ],
+            "title": "Kinds",
+            "description": "How finely kinds of place are divided, in My lists and in the lists and places suggested. Generally by default, the level people name things at; a specific kind the user keeps a list of stands apart either way",
+            "default": "general"
           }
         },
         "type": "object",
@@ -4600,11 +4610,22 @@
             "title": "Lists By",
             "description": "How the user's Google Maps lists are organised; the lists suggested to start, and the places suggested for each list, follow it",
             "default": "kind"
+          },
+          "kinds": {
+            "type": "string",
+            "enum": [
+              "general",
+              "specific"
+            ],
+            "title": "Kinds",
+            "description": "How finely kinds of place are divided, in My lists and in the lists and places suggested. Generally by default, the level people name things at; a specific kind the user keeps a list of stands apart either way",
+            "default": "general"
           }
         },
         "type": "object",
         "required": [
-          "lists_by"
+          "lists_by",
+          "kinds"
         ],
         "title": "Preferences"
       },

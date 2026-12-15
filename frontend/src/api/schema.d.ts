@@ -1619,6 +1619,13 @@ export interface components {
              * @enum {string}
              */
             lists_by?: "kind" | "place" | "both";
+            /**
+             * Kinds
+             * @description How finely kinds of place are divided, in My lists and in the lists and places suggested. Generally by default, the level people name things at; a specific kind the user keeps a list of stands apart either way
+             * @default general
+             * @enum {string}
+             */
+            kinds?: "general" | "specific";
         };
         /** Preferences */
         "Preferences-Output": {
@@ -1629,6 +1636,13 @@ export interface components {
              * @enum {string}
              */
             lists_by: "kind" | "place" | "both";
+            /**
+             * Kinds
+             * @description How finely kinds of place are divided, in My lists and in the lists and places suggested. Generally by default, the level people name things at; a specific kind the user keeps a list of stands apart either way
+             * @default general
+             * @enum {string}
+             */
+            kinds: "general" | "specific";
         };
         /** PriceRange */
         PriceRange: {

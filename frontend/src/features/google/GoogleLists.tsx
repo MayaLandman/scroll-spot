@@ -4,8 +4,16 @@ import { useState } from "react";
 
 import { useGoogle, useLiveGoogleSync, type LinkedList } from "../../api/google";
 import { usePlaces } from "../../api/hooks";
-import { usePreferences, useSetPreferences, type ListsBy } from "../../api/preferences";
+import {
+  DEFAULT_PREFERENCES,
+  usePreferences,
+  useSetPreferences,
+  type KindsDetail,
+  type ListsBy,
+  type Preferences,
+} from "../../api/preferences";
 import { Button } from "../../components/Button";
+import { Choice } from "../../components/Choice";
 import { InfoTip } from "../../components/InfoTip";
 import { byName } from "../../lib/alphabet";
 import { listNamed, listTitle } from "../../lib/listTitle";
@@ -63,7 +71,7 @@ export function GoogleLists() {
           <span className="mt-2 block">{t.google.panelRich}</span>
         </InfoTip>
       </div>
-      <ListsByPicker onChange={refresh} />
+      <Division onChange={refresh} />
       {last && last.added > 0 && (
         <p className="px-1 text-[14px] font-semibold text-success">{t.google.added(last.added)}</p>
       )}
@@ -163,40 +171,47 @@ export function GoogleLists() {
 }
 
 const LISTS_BY: ListsBy[] = ["kind", "place", "both"];
+const KINDS: KindsDetail[] = ["general", "specific"];
 
-/** How the user's Google Maps lists are organised: by kind of place, by city, or both.
- * The lists suggested to start, and the places suggested for each list, follow it. Three
- * choices of one, each applied at once and changeable any time: a segmented control, its
- * choices real radio buttons (arrow keys move between them). */
-function ListsByPicker({ onChange }: { onChange: () => void }) {
+/** How the user divides their places, two questions over their lists: how their Google
+ * Maps lists are organised (by kind of place, by city, or both), and how finely kinds
+ * are divided (generally, "Restaurants"; or specifically, "Sushi" and "Pizzerias"
+ * apart). My lists, the lists suggested to start and the places suggested for each list
+ * follow them; nothing in Google Maps changes. Each a statement in the user's words with
+ * an example under each choice, applied at once and changeable any time. */
+function Division({ onChange }: { onChange: () => void }) {
   const { t } = useI18n();
-  const current = usePreferences().data?.lists_by ?? "kind";
+  const prefs = usePreferences().data ?? DEFAULT_PREFERENCES;
   const set = useSetPreferences();
+  // The places offered each list now are judged in the sync that follows.
+  const pick = (change: Partial<Preferences>) => set.mutate(change, { onSuccess: onChange });
   return (
-    <fieldset className="space-y-2 px-1">
-      <legend className="mb-2 flex items-center gap-1 text-[15px] font-semibold">
-        {t.google.listsBy.title}
-        <InfoTip about={t.google.listsBy.title}>{t.google.listsBy.hint[current]}</InfoTip>
-      </legend>
-      <div className="grid grid-cols-3 gap-1 rounded-full bg-soft p-1">
-        {LISTS_BY.map((by) => (
-          <label key={by} className="cursor-pointer">
-            <input
-              type="radio"
-              name="lists-by"
-              value={by}
-              checked={current === by}
-              // The places it offers each list now are judged in the sync that follows.
-              onChange={() => set.mutate({ lists_by: by }, { onSuccess: onChange })}
-              className="peer sr-only"
-            />
-            <span className="block rounded-full px-2 py-2 text-center text-[14px] font-semibold text-secondary transition-colors peer-checked:bg-surface peer-checked:text-ink peer-checked:shadow-[var(--shadow-card)] peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
-              {t.google.listsBy[by]}
-            </span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
+    <div className="space-y-4">
+      <Choice
+        title={t.google.listsBy.title}
+        aside={
+          <InfoTip about={t.google.listsBy.title}>{t.google.listsBy.hint[prefs.lists_by]}</InfoTip>
+        }
+        options={LISTS_BY.map((by) => ({
+          value: by,
+          label: t.google.listsBy[by],
+          example: t.google.listsBy.example[by],
+        }))}
+        current={prefs.lists_by}
+        onPick={(by) => pick({ lists_by: by })}
+      />
+      <Choice
+        title={t.google.kinds.title}
+        aside={<InfoTip about={t.google.kinds.title}>{t.google.kinds.hint}</InfoTip>}
+        options={KINDS.map((detail) => ({
+          value: detail,
+          label: t.google.kinds[detail],
+          example: t.google.kinds.example[detail],
+        }))}
+        current={prefs.kinds}
+        onPick={(detail) => pick({ kinds: detail })}
+      />
+    </div>
   );
 }
 

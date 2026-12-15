@@ -1,6 +1,6 @@
 import type { LinkedList } from "../api/google";
 import type { SavedPlace } from "../api/client";
-import { categoryEmoji, categoryLabel, type Category } from "./categories";
+import { GENERAL_KIND, categoryEmoji, categoryLabel, type Category } from "./categories";
 import { byName } from "./alphabet";
 import { listTitle } from "./listTitle";
 import { inLanguage, nameOf } from "./localize";
@@ -32,6 +32,7 @@ export function kindsBy(
   linked: LinkedList[],
   names: Record<Category, string>,
   lang: string,
+  detail: "general" | "specific" = "specific",
 ): KindOf {
   const own = new Map(
     linked.flatMap((l) => (l.section === "own" && l.list.url ? [[l.list.url, l]] : [])),
@@ -39,6 +40,12 @@ export function kindsBy(
   const whole = new Map(
     linked.flatMap((l) => (l.section === "kind" && l.kind ? [[l.kind, l]] : [])),
   );
+  // Divided generally, a specific kind is its general one (a pizzeria a restaurant),
+  // unless the user keeps a list of the specific kind ("סושי"): theirs stands apart.
+  const shown = (category: Category): Category => {
+    const general = GENERAL_KIND[category];
+    return detail === "general" && general && !whole.has(category) ? general : category;
+  };
   return (place) => {
     const from = place.sources.map((s) => own.get(s)).find(Boolean);
     if (from) {
@@ -51,15 +58,16 @@ export function kindsBy(
         list: from.list,
       };
     }
-    const named = whole.get(place.category);
+    const category = shown(place.category);
+    const named = whole.get(category);
     return {
-      key: place.category,
-      category: place.category,
+      key: category,
+      category,
       label:
         named && inLanguage(named.list.title, lang)
           ? named.list.title
-          : categoryLabel(names, place.category),
-      emoji: named?.list.icon ?? categoryEmoji(place.category),
+          : categoryLabel(names, category),
+      emoji: named?.list.icon ?? categoryEmoji(category),
       list: named?.list ?? null,
     };
   };
