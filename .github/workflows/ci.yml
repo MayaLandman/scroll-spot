@@ -31,6 +31,8 @@ jobs:
       - run: uv run mypy
       - name: Layers (import-linter)
         run: uv run lint-imports
+      - name: Migrations (Squawk, on the SQL each runs on Postgres)
+        run: make -C .. lint-migrations
 
   backend-test:
     name: Backend · tests (Python ${{ matrix.python }})

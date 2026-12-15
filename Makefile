@@ -1,5 +1,5 @@
 # ScrollSpot: backend (Python, uv) + frontend (React, Vite).  `make help` lists targets.
-.PHONY: help install dev start demo api web check lint typecheck test test-pg db api-types eval up down
+.PHONY: help install dev start demo api web check lint typecheck test test-pg db lint-migrations api-types eval up down
 
 help:
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-11s %s\n", $$1, $$2}'
@@ -32,6 +32,7 @@ check: lint typecheck test ## Everything CI runs, except Docker
 
 lint:
 	cd backend && uv run ruff check . && uv run ruff format --check . && uv run lint-imports
+	$(MAKE) lint-migrations
 	cd frontend && npm run lint
 
 typecheck:
@@ -41,6 +42,13 @@ typecheck:
 test:
 	cd backend && uv run pytest --cov
 	cd frontend && npm test
+
+# Migrations from here on are checked by Squawk; the earlier ones ran before it did.
+SQUAWK_FROM := 0007
+
+lint-migrations: ## Check the SQL every new migration runs on Postgres (Squawk)
+	cd backend && uv run alembic upgrade $(SQUAWK_FROM):head --sql 2>/dev/null \
+	  | uv run squawk --config .squawk.toml --stdin-filepath migrations.sql
 
 TEST_DATABASE_URL := postgresql+psycopg://scrollspot:scrollspot@localhost:5432/scrollspot_test
 

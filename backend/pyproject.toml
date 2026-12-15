@@ -53,6 +53,7 @@ dev = [
   "ruff>=0.5",
   "mypy>=1.10",
   "import-linter>=2.1",
+  "squawk-cli>=2.0",
   "pre-commit>=3.7",
   "fakeredis>=2.23",
   "httpx>=0.27",

@@ -1,0 +1,7 @@
+# Squawk checks the SQL each migration runs on Postgres (`make lint`, CI):
+#   uv run alembic upgrade 0007:head --sql | uv run squawk
+# Rules left out, and why:
+excluded_rules = [
+  # Meant for ids. This schema's integers are positions, days and counts, never near 2^31.
+  "prefer-bigint-over-int",
+]

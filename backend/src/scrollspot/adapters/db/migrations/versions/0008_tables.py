@@ -21,7 +21,7 @@ from datetime import UTC, date, datetime
 from typing import Any
 
 import sqlalchemy as sa
-from alembic import op
+from alembic import context, op
 from sqlalchemy.dialects.postgresql import JSONB
 
 revision = "0008"
@@ -35,12 +35,15 @@ OLD = ("saved_places", "trips", "google_lists", "preferences", "users")
 
 
 def upgrade() -> None:
-    bind = op.get_bind()
-    old = {name: _read(bind, name) for name in OLD}
+    # Written out as SQL (`--sql`, for Squawk) there are no documents to read.
+    offline = context.is_offline_mode()
+    old = {} if offline else {name: _read(op.get_bind(), name) for name in OLD}
     for name in OLD:
-        op.drop_table(name)
+        # Their rows move to the tables made below, in this same transaction.
+        op.execute(f"-- squawk-ignore ban-drop-table\nDROP TABLE {name}")
     _create()
-    _fill(old)
+    if not offline:
+        _fill(old)
 
 
 def downgrade() -> None:
