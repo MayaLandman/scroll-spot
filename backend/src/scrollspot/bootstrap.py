@@ -25,6 +25,7 @@ from scrollspot.adapters.db import (
     make_engine,
     migrate,
 )
+from scrollspot.adapters.llm.backends import make_translator
 from scrollspot.adapters.maps.geocoder import make_geocoder
 from scrollspot.adapters.maps.google_places import GooglePlacesGeocoder
 from scrollspot.adapters.maps.maps_tools import MapsTools
@@ -33,11 +34,11 @@ from scrollspot.adapters.maps.routes import OsrmRouter
 from scrollspot.adapters.maps.shared_lists import GoogleListReader
 from scrollspot.adapters.maps.wikipedia import Wikipedia
 from scrollspot.adapters.queue import RedisQueue, ThreadQueue
+from scrollspot.adapters.stages import Stages
 from scrollspot.core.config import LEGACY_DATA_DIR, Settings, get_settings
 from scrollspot.domain.library import NewPlace, SavedPlace
-from scrollspot.domain.ports import Geocoder, IdentityVerifier, JobQueue
+from scrollspot.domain.ports import Geocoder, IdentityVerifier, JobQueue, ResultCache
 from scrollspot.services.accounts import AccountService
-from scrollspot.services.backends import make_translator
 from scrollspot.services.catalog import Catalog, CataloguingCache
 from scrollspot.services.discovery import Discovery
 from scrollspot.services.google import GoogleService
@@ -82,6 +83,11 @@ class Container:
         self.engine.dispose()
 
 
+def make_pipeline(settings: Settings, cache: ResultCache | None = None) -> Pipeline:
+    """The pipeline on the real tools (`adapters.stages`), each built when first used."""
+    return Pipeline(settings, Stages(settings), cache=cache)
+
+
 def build_container(
     settings: Settings | None = None,
     *,
@@ -103,7 +109,9 @@ def build_container(
     analyses = CataloguingCache(cache, catalog)
 
     def default_pipelines(language: str) -> Pipeline:
-        return Pipeline(settings.model_copy(update={"output_language": language}), cache=analyses)
+        return make_pipeline(
+            settings.model_copy(update={"output_language": language}), cache=analyses
+        )
 
     if pipelines is None and settings.demo:
         from scrollspot.services.demo import DemoPipeline

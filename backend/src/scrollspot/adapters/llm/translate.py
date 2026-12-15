@@ -8,45 +8,13 @@ from __future__ import annotations
 import json
 import subprocess
 from collections.abc import Callable, Sequence
-from typing import Any, NamedTuple, Protocol
+from typing import Any
 
 from scrollspot.adapters.llm.base import LLMReplyError, parse_json_object
 from scrollspot.domain.categories import CATEGORY_GUIDE, known_category
+from scrollspot.domain.ports import ListKind
 
 LANGUAGES = {"he": "Hebrew", "en": "English"}
-
-
-class Translator(Protocol):
-    def translate(self, texts: list[str], language: str, names: bool = False) -> list[str]: ...
-
-
-class Classifier(Protocol):
-    def classify(self, places: list[dict[str, str]], categories: Sequence[str]) -> list[str]: ...
-
-
-class Chooser(Protocol):
-    def choose(self, question: str, options: dict[str, str]) -> str: ...
-
-
-class ListKind(NamedTuple):
-    """What a list is for, as the model reads its title."""
-
-    kind: str  # one of the categories, "other" for none
-    own: bool  # a kind of its own: narrower than `kind`, or none of the categories
-
-
-class ListJudge(Protocol):
-    def fits(self, title: str, members: list[str], candidates: list[dict[str, str]]) -> list[bool]:
-        """Whether each candidate belongs in the list, as its keeper would judge."""
-        ...
-
-    def kinds(self, lists: list[dict[str, str]], categories: Sequence[str]) -> list[ListKind]:
-        """What each list (title, emoji, places) is for."""
-        ...
-
-
-class FastModel(Translator, Classifier, Chooser, ListJudge, Protocol):
-    """The fast model, for the small jobs."""
 
 
 def build_prompt(texts: list[str], language: str, names: bool = False) -> str:

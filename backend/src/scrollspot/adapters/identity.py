@@ -8,12 +8,7 @@ picture): no access to the user's Maps, Drive or anything else.
 
 from __future__ import annotations
 
-from scrollspot.domain.users import Identity
-
-
-class InvalidToken(ValueError):
-    pass
-
+from scrollspot.domain.users import Identity, InvalidToken
 
 ISSUERS = frozenset({"accounts.google.com", "https://accounts.google.com"})
 

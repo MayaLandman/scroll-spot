@@ -17,11 +17,6 @@ from urllib.parse import quote_plus
 
 import httpx
 
-from scrollspot.adapters.llm.translate import Classifier, ListJudge, Translator
-from scrollspot.adapters.maps.google_places import NEAR_METRES
-from scrollspot.adapters.maps.maps_tools import MapsTools, NameQuery
-from scrollspot.adapters.maps.matching import SHORTLIST, shortlist_url
-from scrollspot.adapters.maps.shared_lists import ListUnavailable
 from scrollspot.domain.categories import (
     CATEGORIES,
     GENERAL_KIND,
@@ -31,16 +26,19 @@ from scrollspot.domain.categories import (
     known_category,
     refines,
 )
-from scrollspot.domain.geo import metres
+from scrollspot.domain.geo import NEAR_METRES, metres
 from scrollspot.domain.google import (
     LANGUAGES,
+    NAMES_PER_RESOLVE,
     GoogleList,
     GoogleListSummary,
     GooglePlace,
     GoogleState,
     LinkedList,
     ListEntry,
+    ListUnavailable,
     MapsListLink,
+    NameQuery,
     SaveToMaps,
     came_in_with,
     follows_list,
@@ -58,12 +56,17 @@ from scrollspot.domain.library import (
 )
 from scrollspot.domain.names import city_country
 from scrollspot.domain.ports import (
+    Classifier,
     GoogleListRepository,
+    ListJudge,
+    NameResolver,
     PlaceFinder,
     PlaceRepository,
     PreferenceRepository,
+    Translator,
 )
 from scrollspot.domain.preferences import KindsDetail, ListsBy, Preferences
+from scrollspot.domain.urls import SHORTLIST, shortlist_url
 from scrollspot.services.library import Library
 
 log = logging.getLogger(__name__)
@@ -126,8 +129,8 @@ def _by_country(places: list[SavedPlace]) -> Iterator[tuple[str | None, list[Sav
     for p in places:
         countries.setdefault(p.country_code, []).append(p)
     for code, group in countries.items():
-        for start in range(0, len(group), MapsTools.BATCH):
-            yield code, group[start : start + MapsTools.BATCH]
+        for start in range(0, len(group), NAMES_PER_RESOLVE):
+            yield code, group[start : start + NAMES_PER_RESOLVE]
 
 
 def _maps_url(place: GooglePlace) -> str:
@@ -325,7 +328,7 @@ class GoogleService:
         self,
         places: PlaceRepository,
         lists: GoogleListRepository,
-        tools: MapsTools | None,
+        tools: NameResolver | None,
         reader: ListReader,
         library: Library,
         classifier: Classifier | None = None,

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from scrollspot.adapters.llm.base import Extraction
 from scrollspot.domain.models import (
+    Extraction,
     ExtractionResult,
     GeoMatch,
     Place,
@@ -13,6 +13,7 @@ from scrollspot.domain.models import (
 )
 from scrollspot.services.draft import Draft
 from scrollspot.services.pipeline import Options, Pipeline, _describes_places
+from tests.conftest import build_pipeline
 
 POST = Post(url="https://www.tiktok.com/@a/video/1", platform=Platform.TIKTOK, id="1")
 LISTED = POST.model_copy(
@@ -52,7 +53,7 @@ class Pins:
 
 def _pipeline(settings, post: Post, full: Fixed, fast: Fixed, geocoder: Pins) -> Pipeline:
     settings.research_max = 0
-    return Pipeline(
+    return build_pipeline(
         settings,
         downloader=lambda url, workdir, settings, with_comments=False: post,
         extractor=full,

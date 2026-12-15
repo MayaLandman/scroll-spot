@@ -6,7 +6,7 @@ from typing import ClassVar
 
 from typer.testing import CliRunner
 
-from scrollspot import cli
+from scrollspot import bootstrap, cli
 from scrollspot.domain.models import ExtractionResult, GeoMatch, Platform, Post, ResolvedPlace
 
 runner = CliRunner()
@@ -45,7 +45,7 @@ class FakePipeline:
 
 def test_extract_reads_url_file_and_skips_failures(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setenv("SCROLLSPOT_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setattr(cli, "Pipeline", FakePipeline)
+    monkeypatch.setattr(bootstrap, "make_pipeline", FakePipeline)
     FakePipeline.calls = []
     urls = tmp_path / "urls.txt"
     urls.write_text(
@@ -63,7 +63,7 @@ def test_extract_reads_url_file_and_skips_failures(monkeypatch, tmp_path: Path) 
 
 def test_extract_fails_when_nothing_worked(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setenv("SCROLLSPOT_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setattr(cli, "Pipeline", FakePipeline)
+    monkeypatch.setattr(bootstrap, "make_pipeline", FakePipeline)
     result = runner.invoke(cli.app, ["extract", "https://www.tiktok.com/@a/broken/1"])
     assert result.exit_code == 1
 

@@ -12,6 +12,6 @@ Short notes on the choices that shape the project: the context, what was decided
 | [0006](0006-google-maps-lists.md) | Reach Google Maps lists through links and the user's own browser | Accepted |
 | [0007](0007-sqlalchemy-postgres.md) | SQLAlchemy with SQLite for development and Postgres in production | Accepted |
 | [0008](0008-job-queue.md) | A job queue port: threads in-process, or Redis workers | Accepted |
-| [0009](0009-layered-architecture.md) | Domain, services, adapters and API layers with a composition root | Accepted |
+| [0009](0009-layered-architecture.md) | Domain, services, adapters and API layers with a composition root, checked by import-linter | Accepted |
 | [0010](0010-frontend-stack.md) | React and TypeScript with a client generated from OpenAPI | Accepted |
 | [0011](0011-accounts.md) | Sign in with Google for identity only, guests by cookie | Accepted |

@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import math
 
+NEAR_METRES = 250.0
+"""How far from its pin a place found by a like name may be and still be it."""
+
 
 def metres(a: tuple[float, float], b: tuple[float, float]) -> float:
     """Great-circle distance between two (lat, lon) points."""

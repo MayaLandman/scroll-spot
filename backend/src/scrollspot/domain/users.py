@@ -9,6 +9,11 @@ from pydantic import Field
 
 from scrollspot.domain.base import Schema
 
+
+class InvalidToken(ValueError):
+    """A sign-in token that is forged, expired, or not for this app."""
+
+
 LOCAL_OWNER = "local"  # the single user of an install without sign-in
 
 

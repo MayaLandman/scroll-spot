@@ -8,6 +8,7 @@ import pytest
 from PIL import Image
 
 from scrollspot.adapters.llm import claude_code
+from scrollspot.adapters.llm.backends import make_extractor
 from scrollspot.adapters.llm.base import LLMReplyError
 from scrollspot.adapters.llm.claude_api import ClaudeExtractor
 from scrollspot.adapters.llm.claude_code import (
@@ -16,7 +17,6 @@ from scrollspot.adapters.llm.claude_code import (
     parse_json_object,
 )
 from scrollspot.domain.models import Frame
-from scrollspot.services.backends import make_extractor
 
 
 def _frames(tmp_path: Path, n: int = 3) -> list[Frame]:

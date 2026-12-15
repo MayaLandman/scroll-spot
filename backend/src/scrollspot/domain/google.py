@@ -11,6 +11,7 @@ import builtins
 import re
 import time
 import unicodedata
+from dataclasses import dataclass, field
 from typing import Literal
 
 from pydantic import Field
@@ -27,6 +28,30 @@ from scrollspot.domain.library import (
 )
 
 LANGUAGES = ("he", "en")
+
+
+NAMES_PER_RESOLVE = 20
+"""Place names Google resolves to ids in one call."""
+
+
+class ListUnavailable(Exception):
+    """The link is not a Google Maps list we can read (private, deleted, or Google
+    changed the page)."""
+
+
+@dataclass(frozen=True)
+class NameQuery:
+    text: str
+    region: str | None = None
+
+
+@dataclass(frozen=True)
+class Resolution:
+    place_ids: list[str | None]
+    """Google's place id for each query, by index; None where Google was not sure of it."""
+    unsure: list[str | None] = field(default_factory=list)
+    """The id Google gave without being sure, by index: not the place itself but what
+    holds its name (the city for a name without an address, a street, a building)."""
 
 
 def language_of(title: str) -> str:

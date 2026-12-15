@@ -4,29 +4,14 @@ for iPhone doesn't open it; matching.shortlist_url builds one that it does.)"""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-
 import httpx
 
-
-@dataclass(frozen=True)
-class NameQuery:
-    text: str
-    region: str | None = None
-
-
-@dataclass(frozen=True)
-class Resolution:
-    place_ids: list[str | None]
-    """Google's place id for each query, by index; None where Google was not sure of it."""
-    unsure: list[str | None] = field(default_factory=list)
-    """The id Google gave without being sure, by index: not the place itself but what
-    holds its name (the city for a name without an address, a street, a building)."""
+from scrollspot.domain.google import NAMES_PER_RESOLVE, NameQuery, Resolution
 
 
 class MapsTools:
     URL = "https://mapstools.googleapis.com/v1:resolveNames"
-    BATCH = 20
+    BATCH = NAMES_PER_RESOLVE
 
     def __init__(self, api_key: str, client: httpx.Client | None = None) -> None:
         self.client = client or httpx.Client(timeout=20)

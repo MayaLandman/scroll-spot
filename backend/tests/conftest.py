@@ -9,14 +9,22 @@ from sqlalchemy import create_engine, text
 
 from scrollspot import bootstrap
 from scrollspot.adapters.media import ffmpeg
+from scrollspot.adapters.stages import Stages
 from scrollspot.core import config
 from scrollspot.core.config import Settings
 from scrollspot.domain.models import Place, Platform, Post
+from scrollspot.domain.ports import ResultCache
+from scrollspot.services.pipeline import Pipeline
 
 needs_ffmpeg = pytest.mark.skipif(not ffmpeg.available(), reason="ffmpeg not installed")
 
 POSTGRES_URL = os.environ.get("SCROLLSPOT_TEST_DATABASE_URL")
 """Set (CI does, `make test-pg` does) to run every test on Postgres instead of SQLite."""
+
+
+def build_pipeline(settings: Settings, *, cache: ResultCache | None = None, **stages) -> Pipeline:
+    """The pipeline with the stages a test hands in (fakes), and the real ones for the rest."""
+    return Pipeline(settings, Stages(settings, **stages), cache=cache)
 
 
 def empty_postgres(url: str) -> None:

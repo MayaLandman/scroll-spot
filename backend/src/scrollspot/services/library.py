@@ -8,7 +8,6 @@ from __future__ import annotations
 import logging
 from typing import TypeVar
 
-from scrollspot.adapters.llm.translate import Translator
 from scrollspot.domain.geo import as_travelled
 from scrollspot.domain.library import (
     LANGUAGES,
@@ -19,7 +18,7 @@ from scrollspot.domain.library import (
     SavedPlace,
     written_in,
 )
-from scrollspot.domain.ports import Gazetteer, PlaceRepository
+from scrollspot.domain.ports import Gazetteer, PlaceRepository, Translator
 
 log = logging.getLogger(__name__)
 

@@ -14,6 +14,13 @@ Organize the backend in layers whose dependencies point inwards:
 
 `bootstrap.py` is the only place that chooses adapters, from settings. The API, the CLI and the workers all get their dependencies from it.
 
+## Enforcement (December 2026)
+Conventions drift unless something checks them. [import-linter](https://import-linter.readthedocs.io/) checks the layers on every `make lint` and in CI, as Shopify's Packwerk does for its modular monolith (contracts in `backend/pyproject.toml`):
+- entry points (`__main__`, then `cli` and `worker`) > `api` > `bootstrap` > `services` | `adapters` > `domain` | `core`. A layer imports only those below it, and the two sides of a `|` never import each other: services and adapters meet only in the ports.
+- `api` reaches adapters only through `bootstrap`.
+
+Getting there moved what services had borrowed from adapters into the domain: the LLM interfaces (`Translator`, `Classifier`, `Chooser`, `ListJudge`, `FastModel`, `Extractor`), `NameResolver` for Google's name resolution, `PipelineStages` for everything the pipeline runs (implemented by `adapters/stages.py`), the Google Maps URL builders, and the errors a service raises (`ListUnavailable`, `InvalidToken`). Choosing the LLM backend moved from `services/backends.py` to `adapters/llm/backends.py`, and `bootstrap.make_pipeline` builds the pipeline on the real stages.
+
 ## Consequences
 - Swapping infrastructure is a configuration change, proven by running the same app on SQLite with threads and on Postgres with Redis.
 - Tests inject fakes at the ports, so the suite runs in seconds without network or keys.

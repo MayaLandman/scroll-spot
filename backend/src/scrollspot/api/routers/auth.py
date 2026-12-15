@@ -4,10 +4,9 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Request
 
-from scrollspot.adapters.identity import InvalidToken
 from scrollspot.api.deps import ContainerDep, Owner
 from scrollspot.domain.base import Schema
-from scrollspot.domain.users import User, is_guest
+from scrollspot.domain.users import InvalidToken, User, is_guest
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 

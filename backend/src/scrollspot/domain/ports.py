@@ -7,15 +7,26 @@ the composition root only (`scrollspot.bootstrap`).
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-from typing import Protocol
+from collections.abc import Iterator, Sequence
+from pathlib import Path
+from typing import NamedTuple, Protocol
 
 from scrollspot.domain.catalog import CatalogPlace
 from scrollspot.domain.discovery import Article, FoundPlace, Kind, PlaceDetails
-from scrollspot.domain.google import GoogleList, GooglePlace
+from scrollspot.domain.google import GoogleList, GooglePlace, NameQuery, Resolution
 from scrollspot.domain.jobs import Job, JobStatus, JobSummary
 from scrollspot.domain.library import Locality, NewPlace, SavedPlace
-from scrollspot.domain.models import ExtractionResult, Finding, GeoMatch, LLMUsage, Place
+from scrollspot.domain.models import (
+    Extraction,
+    ExtractionResult,
+    Finding,
+    Frame,
+    GeoMatch,
+    LLMUsage,
+    Place,
+    Post,
+    Transcript,
+)
 from scrollspot.domain.preferences import Preferences
 from scrollspot.domain.trips import Destination, TravelMode, Trip
 from scrollspot.domain.users import Identity, User
@@ -163,3 +174,85 @@ class Router(Protocol):
     def route(
         self, points: list[tuple[float, float]], mode: TravelMode
     ) -> list[tuple[float, float]] | None: ...
+
+
+class Extractor(Protocol):
+    """A model that reads a post (its text, speech and frames) for the places in it."""
+
+    def extract(
+        self, post: Post, transcript: Transcript | None, frames: Sequence[Frame]
+    ) -> Extraction: ...
+
+
+class NameResolver(Protocol):
+    """Google place ids for place names, in batches, each with how sure Google is."""
+
+    def resolve(self, queries: list[NameQuery], region: str | None = None) -> Resolution: ...
+
+
+class Translator(Protocol):
+    def translate(self, texts: list[str], language: str, names: bool = False) -> list[str]: ...
+
+
+class Classifier(Protocol):
+    def classify(self, places: list[dict[str, str]], categories: Sequence[str]) -> list[str]: ...
+
+
+class Chooser(Protocol):
+    def choose(self, question: str, options: dict[str, str]) -> str: ...
+
+
+class ListKind(NamedTuple):
+    """What a list is for, as the model reads its title."""
+
+    kind: str  # one of the categories, "other" for none
+    own: bool  # a kind of its own: narrower than `kind`, or none of the categories
+
+
+class ListJudge(Protocol):
+    def fits(self, title: str, members: list[str], candidates: list[dict[str, str]]) -> list[bool]:
+        """Whether each candidate belongs in the list, as its keeper would judge."""
+        ...
+
+    def kinds(self, lists: list[dict[str, str]], categories: Sequence[str]) -> list[ListKind]:
+        """What each list (title, emoji, places) is for."""
+        ...
+
+
+class FastModel(Translator, Classifier, Chooser, ListJudge, Protocol):
+    """The fast model, for the small jobs."""
+
+
+class PipelineStages(Protocol):
+    """Everything the pipeline does to a post, on whichever tools are set up. Each is built
+    the first time it is used, so a heavy model loads only when its stage runs."""
+
+    def download(self, url: str, workdir: Path, *, with_comments: bool) -> Post: ...
+
+    def audio(self, video: Path, workdir: Path) -> Path | None:
+        """The video's sound, ready to transcribe; None when it has none."""
+        ...
+
+    def transcribe(self, audio: Path) -> Transcript: ...
+
+    def frames(self, video: Path | None, images: list[Path], workdir: Path) -> list[Frame]:
+        """The frames worth reading in a video, and every picture of a carousel."""
+        ...
+
+    def read_text(self, frames: list[Frame]) -> list[Frame]:
+        """The frames with the text on them read (OCR)."""
+        ...
+
+    @property
+    def extractor(self) -> Extractor: ...
+
+    @property
+    def fast_extractor(self) -> Extractor:
+        """Reads descriptions, quickly."""
+        ...
+
+    @property
+    def researcher(self) -> PlaceResearcher | None: ...
+
+    @property
+    def geocoder(self) -> Geocoder: ...

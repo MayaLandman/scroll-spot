@@ -50,7 +50,7 @@ flowchart LR
     domain[domain<br/>models, ports, verification]
 ```
 
-Dependencies point inwards. `domain` holds the models, the rules that need no I/O (verification, URL keys, merging saved places) and the **ports**: `JobRepository`, `PlaceRepository`, `ResultCache`, `JobQueue`. `services` use only ports. `adapters` implement them with SQLAlchemy, RQ, yt-dlp and the SDKs. `bootstrap.py` is the one place that decides which adapter backs which port, from settings, and the API, CLI and workers all build their dependencies there.
+Dependencies point inwards. `domain` holds the models, the rules that need no I/O (verification, URL keys, merging saved places) and the **ports**: the repositories, `ResultCache`, `JobQueue`, the LLM interfaces, `Geocoder`, `NameResolver` and `PipelineStages`. `services` use only ports. `adapters` implement them with SQLAlchemy, RQ, yt-dlp and the SDKs, and never import services. `bootstrap.py` is the one place that decides which adapter backs which port, from settings, and the API, CLI and workers all build their dependencies there. import-linter checks all of this on every `make lint` and in CI ([decision 0009](decisions/0009-layered-architecture.md)).
 
 | Package | Responsibility |
 |---|---|

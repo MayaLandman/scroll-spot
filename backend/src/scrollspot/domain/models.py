@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
 from typing import Literal
@@ -202,3 +203,12 @@ class Finding(Schema):
     lat: float | None = None
     lon: float | None = None
     source_url: str | None = None
+
+
+@dataclass
+class Extraction:
+    """What a model read from one post: its places, a summary, and what it cost."""
+
+    summary: str = ""
+    places: list[Place] = field(default_factory=list)
+    usage: LLMUsage | None = None

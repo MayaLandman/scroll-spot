@@ -13,11 +13,10 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from scrollspot.adapters.llm.translate import Translator
 from scrollspot.domain.base import Schema
 from scrollspot.domain.jobs import JobSummary
 from scrollspot.domain.library import Localized, has_hebrew
-from scrollspot.domain.ports import JobRepository, PlaceRepository, TripRepository
+from scrollspot.domain.ports import JobRepository, PlaceRepository, Translator, TripRepository
 from scrollspot.domain.trips import Trip
 from scrollspot.services.library import Library
 

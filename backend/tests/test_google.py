@@ -9,16 +9,23 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from scrollspot.adapters.llm.translate import ListKind
-from scrollspot.adapters.maps.maps_tools import MapsTools, NameQuery, Resolution
+from scrollspot.adapters.maps.maps_tools import MapsTools
 from scrollspot.adapters.maps.shared_lists import (
     GoogleListReader,
     ListUnavailable,
     list_id_of,
     parse_list_payload,
 )
-from scrollspot.domain.google import GoogleList, GooglePlace, same_place, similar_names
+from scrollspot.domain.google import (
+    GoogleList,
+    GooglePlace,
+    NameQuery,
+    Resolution,
+    same_place,
+    similar_names,
+)
 from scrollspot.domain.library import SavedPlace
+from scrollspot.domain.ports import ListKind
 
 
 def _raw(name: str, address: str, lat: float, lon: float, place_id: str) -> list:

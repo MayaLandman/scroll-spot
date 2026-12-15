@@ -9,12 +9,11 @@ import json
 import logging
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import Any
 
 from PIL import Image
 
-from scrollspot.domain.models import Frame, LLMUsage, Place, Post, Transcript
+from scrollspot.domain.models import Frame, Place
 from scrollspot.domain.names import place_key
 
 log = logging.getLogger(__name__)
@@ -27,19 +26,6 @@ LANGUAGE_NAMES = {
     "fr": "French",
     "de": "German",
 }
-
-
-class Extractor(Protocol):
-    def extract(
-        self, post: Post, transcript: Transcript | None, frames: Sequence[Frame]
-    ) -> Extraction: ...
-
-
-@dataclass
-class Extraction:
-    summary: str = ""
-    places: list[Place] = field(default_factory=list)
-    usage: LLMUsage | None = None
 
 
 def encode_image(frame: Frame, max_side: int = 768) -> dict[str, Any]:

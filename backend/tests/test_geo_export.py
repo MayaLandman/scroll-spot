@@ -221,7 +221,7 @@ def test_link_is_narrowed_by_the_street_address(settings, monkeypatch) -> None:
 
 
 def test_google_place_id_gives_a_link_to_exactly_one_place() -> None:
-    from scrollspot.adapters.maps.matching import place_url
+    from scrollspot.domain.urls import place_url
 
     url = place_url("ChIJabc123", "Trinità dei Monti")
     assert url.endswith("&query_place_id=ChIJabc123") and "query=Trinit%C3%A0+dei+Monti" in url

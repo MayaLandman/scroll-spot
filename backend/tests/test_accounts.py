@@ -5,9 +5,8 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from scrollspot.adapters.identity import InvalidToken
 from scrollspot.domain.models import ExtractionResult, Platform, Post, ResolvedPlace
-from scrollspot.domain.users import Identity
+from scrollspot.domain.users import Identity, InvalidToken
 
 PEOPLE = {
     "maya-token": Identity(subject="111", email="maya@example.com", name="Maya"),

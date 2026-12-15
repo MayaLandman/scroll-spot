@@ -31,7 +31,7 @@ web: frontend/node_modules/.package-lock.json ## Web app dev server on :5173 (pr
 check: lint typecheck test ## Everything CI runs, except Docker
 
 lint:
-	cd backend && uv run ruff check . && uv run ruff format --check .
+	cd backend && uv run ruff check . && uv run ruff format --check . && uv run lint-imports
 	cd frontend && npm run lint
 
 typecheck:

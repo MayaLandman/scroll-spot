@@ -16,15 +16,10 @@ from urllib.parse import parse_qs, quote, unquote, urlencode, urlparse
 
 import httpx
 
-from scrollspot.domain.google import GoogleList, GooglePlace
+from scrollspot.domain.google import GoogleList, GooglePlace, ListUnavailable
 from scrollspot.domain.library import is_place_id
 
 log = logging.getLogger(__name__)
-
-
-class ListUnavailable(Exception):
-    """The link is not a Google Maps list we can read (private, deleted, or Google
-    changed the page)."""
 
 
 # The short-link redirector answers a bare user agent with a plain redirect; a full

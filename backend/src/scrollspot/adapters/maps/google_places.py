@@ -15,7 +15,6 @@ import httpx
 from scrollspot.adapters.maps.matching import (
     landmark_query,
     place_search_url,
-    place_url,
     queries,
     same_name,
 )
@@ -27,11 +26,12 @@ from scrollspot.domain.discovery import (
     PriceRange,
     google_ref,
 )
-from scrollspot.domain.geo import metres
+from scrollspot.domain.geo import NEAR_METRES, metres
 from scrollspot.domain.google import GooglePlace
 from scrollspot.domain.hours import OpeningHours, Period
 from scrollspot.domain.library import category_of
 from scrollspot.domain.models import GeoMatch, Place
+from scrollspot.domain.urls import place_url
 from scrollspot.domain.verify import MISMATCH_BELOW, name_similarity
 
 log = logging.getLogger(__name__)
@@ -47,8 +47,6 @@ NEARBY_METRES = 5000.0
 SEARCH_METRES = 30000.0
 PAGE = 20
 """Places Google's text search answers a page at most."""
-NEAR_METRES = 250.0
-"""How far from its pin a place found by a like name may be and still be it."""
 TOWN_METRES = 30_000.0
 """How far from a wrong pin (OpenStreetMap's guess, say) a place found by its own name
 and town may be: anywhere in its town."""

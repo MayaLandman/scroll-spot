@@ -52,6 +52,7 @@ dev = [
   "pytest-cov>=5.0",
   "ruff>=0.5",
   "mypy>=1.10",
+  "import-linter>=2.1",
   "pre-commit>=3.7",
   "fakeredis>=2.23",
   "httpx>=0.27",
@@ -81,6 +82,31 @@ ignore_missing_imports = true
 warn_unused_ignores = true
 warn_redundant_casts = true
 no_implicit_optional = true
+
+[tool.importlinter]
+root_package = "scrollspot"
+
+# docs/decisions/0009-layered-architecture.md. Each layer may import the ones below it,
+# never above; services and adapters never import each other (they meet in the ports), and
+# only the composition root (bootstrap, and the entry points above it) builds adapters.
+[[tool.importlinter.contracts]]
+name = "Layers: entry points > api > composition root > services | adapters > domain | core"
+type = "layers"
+layers = [
+  "scrollspot.__main__",
+  "scrollspot.cli | scrollspot.worker",
+  "scrollspot.api",
+  "scrollspot.bootstrap",
+  "scrollspot.services | scrollspot.adapters",
+  "scrollspot.domain | scrollspot.core",
+]
+
+[[tool.importlinter.contracts]]
+name = "The API reaches adapters only through the composition root"
+type = "forbidden"
+source_modules = ["scrollspot.api"]
+forbidden_modules = ["scrollspot.adapters"]
+allow_indirect_imports = true
 
 [tool.coverage.run]
 source = ["scrollspot"]

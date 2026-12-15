@@ -20,7 +20,7 @@ from scrollspot.core.config import get_settings
 from scrollspot.core.logs import setup_logging
 from scrollspot.domain.models import ExtractionResult
 from scrollspot.services.export import FORMATS, export
-from scrollspot.services.pipeline import Options, Pipeline
+from scrollspot.services.pipeline import Options
 
 app = typer.Typer(add_completion=False, help="Turn recommendation videos into a map of places.")
 console = Console(stderr=True)
@@ -123,9 +123,9 @@ def extract(
     if cookies_from_browser:
         overrides["cookies_from_browser"] = cookies_from_browser
     settings = get_settings(**overrides)
-    from scrollspot.bootstrap import build_container
+    from scrollspot.bootstrap import build_container, make_pipeline
 
-    pipeline = Pipeline(settings, cache=build_container(settings, queue=False).cache)
+    pipeline = make_pipeline(settings, cache=build_container(settings, queue=False).cache)
     options = Options(
         transcribe=transcribe, ocr=ocr, geocode=geocode, comments=comments, use_cache=cache
     )
@@ -254,9 +254,10 @@ def google_check(
     import httpx
 
     from scrollspot.adapters.maps.google_places import GooglePlacesGeocoder
-    from scrollspot.adapters.maps.maps_tools import MapsTools, NameQuery
-    from scrollspot.adapters.maps.matching import shortlist_url
+    from scrollspot.adapters.maps.maps_tools import MapsTools
     from scrollspot.core.config import get_settings
+    from scrollspot.domain.google import NameQuery
+    from scrollspot.domain.urls import shortlist_url
 
     key = get_settings().google_maps_api_key
     if not key:
@@ -361,7 +362,9 @@ def eval_cmd(
     if predictions:
         predict = predictions_from_file(predictions)
     else:
-        pipeline = Pipeline(get_settings(backend=backend))
+        from scrollspot.bootstrap import make_pipeline
+
+        pipeline = make_pipeline(get_settings(backend=backend))
         options = Options(transcribe=transcribe, geocode=False, use_cache=False)
 
         def predict(source: str) -> list[str]:

@@ -5,10 +5,9 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from scrollspot.adapters.llm.base import Extraction
-from scrollspot.domain.models import GeoMatch, Place, Transcript, TranscriptSegment
-from scrollspot.services.pipeline import Options, Pipeline
-from tests.conftest import needs_ffmpeg
+from scrollspot.domain.models import Extraction, GeoMatch, Place, Transcript, TranscriptSegment
+from scrollspot.services.pipeline import Options
+from tests.conftest import build_pipeline, needs_ffmpeg
 
 
 class FakeExtractor:
@@ -58,7 +57,7 @@ def _fake_download(video: Path):
 @needs_ffmpeg
 def test_pipeline_end_to_end_with_fakes(sample_video, settings) -> None:
     extractor = FakeExtractor()
-    pipe = Pipeline(
+    pipe = build_pipeline(
         settings,
         downloader=_fake_download(sample_video),
         transcriber=lambda audio, model: Transcript(
@@ -85,7 +84,7 @@ def test_pipeline_degrades_when_transcription_fails(sample_video, settings) -> N
     def broken(audio, model):
         raise RuntimeError("no whisper")
 
-    pipe = Pipeline(
+    pipe = build_pipeline(
         settings,
         downloader=_fake_download(sample_video),
         transcriber=broken,
@@ -141,7 +140,7 @@ def test_pipeline_fails_fast_without_api_key(settings) -> None:
     called = []
     settings.anthropic_api_key = None
     settings.backend = "api"
-    pipe = Pipeline(settings, downloader=lambda *a, **k: called.append(a))
+    pipe = build_pipeline(settings, downloader=lambda *a, **k: called.append(a))
     with pytest.raises(ValueError, match="ANTHROPIC_API_KEY"):
         pipe.run("https://www.tiktok.com/@a/video/1")
     assert called == []  # nothing was downloaded
@@ -189,7 +188,7 @@ def test_pipeline_cache_skips_all_work_on_repeat(sample_video, settings) -> None
         calls.append(args[0])
         return download(*args, **kwargs)
 
-    pipe = Pipeline(
+    pipe = build_pipeline(
         settings,
         downloader=counting_download,
         transcriber=lambda a, m: Transcript(),

@@ -5,13 +5,13 @@ from __future__ import annotations
 import json
 
 from scrollspot.adapters.llm.translate import (
-    ListKind,
     _FastModel,
     build_classify_prompt,
     build_fits_prompt,
     build_kinds_prompt,
 )
 from scrollspot.domain.categories import CATEGORIES, guess_category, kind_named
+from scrollspot.domain.ports import ListKind
 
 
 class Scripted(_FastModel):

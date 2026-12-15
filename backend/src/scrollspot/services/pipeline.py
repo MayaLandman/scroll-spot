@@ -20,14 +20,10 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from scrollspot.adapters.llm.base import Extraction, Extractor
-from scrollspot.adapters.maps.geocoder import make_geocoder
-from scrollspot.adapters.media import ffmpeg
-from scrollspot.adapters.media.frames import extract_frames, frames_from_images
-from scrollspot.adapters.scraper.download import download_post
 from scrollspot.core import metrics
 from scrollspot.core.config import Settings
 from scrollspot.domain.models import (
+    Extraction,
     ExtractionResult,
     Frame,
     LLMUsage,
@@ -37,10 +33,9 @@ from scrollspot.domain.models import (
     StageTiming,
     Transcript,
 )
-from scrollspot.domain.ports import Geocoder, PlaceResearcher, ResultCache
+from scrollspot.domain.ports import Extractor, PipelineStages, ResultCache
 from scrollspot.domain.urls import cache_key
 from scrollspot.domain.verify import review
-from scrollspot.services.backends import make_extractor, make_researcher
 from scrollspot.services.draft import Draft, Publish
 from scrollspot.services.research import WebResearch
 
@@ -63,74 +58,11 @@ class Options:
 
 class Pipeline:
     def __init__(
-        self,
-        settings: Settings,
-        *,
-        downloader: Callable[..., Post] = download_post,
-        transcriber: Callable[[Path, str], Transcript] | None = None,
-        ocr: Callable[[list[Frame]], list[Frame]] | None = None,
-        extractor: Extractor | None = None,
-        fast_extractor: Extractor | None = None,
-        geocoder: Geocoder | None = None,
-        cache: ResultCache | None = None,
-        researcher: PlaceResearcher | None = None,
+        self, settings: Settings, stages: PipelineStages, *, cache: ResultCache | None = None
     ) -> None:
         self.settings = settings
-        self.downloader = downloader
-        self._transcriber = transcriber
-        self._ocr = ocr
-        self._extractor = extractor
-        self._fast_extractor = fast_extractor
-        self._geocoder = geocoder
-        self._researcher = researcher
+        self.stages = stages
         self.cache = cache
-
-    # Lazy defaults: heavy models are only loaded when a stage actually runs.
-    @property
-    def transcriber(self) -> Callable[[Path, str], Transcript]:
-        if self._transcriber is None:
-            from scrollspot.adapters.media.transcribe import transcribe
-
-            self._transcriber = transcribe
-        return self._transcriber
-
-    @property
-    def ocr(self) -> Callable[[list[Frame]], list[Frame]]:
-        if self._ocr is None:
-            from scrollspot.adapters.media.ocr import ocr_frames
-
-            self._ocr = ocr_frames
-        return self._ocr
-
-    @property
-    def extractor(self) -> Extractor:
-        if self._extractor is None:
-            self._extractor = make_extractor(self.settings)
-        return self._extractor
-
-    @property
-    def fast_extractor(self) -> Extractor:
-        """Reads descriptions. An injected extractor stands in for it, so a pipeline built
-        around one model never reaches for another."""
-        if self._fast_extractor is None:
-            self._fast_extractor = (
-                self._extractor
-                if self._extractor is not None
-                else make_extractor(self.settings, fast=True)
-            )
-        return self._fast_extractor
-
-    @property
-    def researcher(self) -> PlaceResearcher | None:
-        if self._researcher is None:
-            self._researcher = make_researcher(self.settings)
-        return self._researcher
-
-    @property
-    def geocoder(self) -> Geocoder:
-        if self._geocoder is None:
-            self._geocoder = make_geocoder(self.settings)
-        return self._geocoder
 
     def run(
         self,
@@ -176,13 +108,11 @@ class Pipeline:
 
         # Fail fast on configuration errors (e.g. a missing API key) before spending a
         # minute on downloading and transcribing.
-        extractor = self.extractor
+        extractor = self.stages.extractor
 
         with _workdir(workdir) as wd:
             with stage("download"):
-                post = self.downloader(
-                    url, wd / "media", self.settings, with_comments=options.comments
-                )
+                post = self.stages.download(url, wd / "media", with_comments=options.comments)
             draft = Draft(_shareable(post), on_update)
 
             # The description often lists the places outright: show them while the video
@@ -246,7 +176,7 @@ class Pipeline:
         if not (options.read_description and _describes_places(post)):
             return None
         try:
-            extraction = self.fast_extractor.extract(post, None, [])
+            extraction = self.stages.fast_extractor.extract(post, None, [])
         except Exception as exc:
             log.info("description pass skipped: %s", exc)
             return None
@@ -284,7 +214,7 @@ class Pipeline:
         """Look places up concurrently when the backend allows it (Google does,
         the public Nominatim instance asks for one request per second), reporting each
         one as soon as it is on the map."""
-        geocoder = self.geocoder
+        geocoder = self.stages.geocoder
 
         def locate(place: ResolvedPlace) -> None:
             try:
@@ -308,13 +238,15 @@ class Pipeline:
         on_pinned: Callable[[], None],
     ) -> LLMUsage | None:
         try:
-            researcher = self.researcher
+            researcher = self.stages.researcher
         except Exception as exc:
             warnings.append(f"web research unavailable: {exc}")
             return None
         if researcher is None:
             return None
-        research = WebResearch(researcher, self.geocoder, parallel=self.settings.research_parallel)
+        research = WebResearch(
+            researcher, self.stages.geocoder, parallel=self.settings.research_parallel
+        )
         return research.run(places, all_places, context, on_pinned)
 
     def _analyse_media(self, post, wd, options, stage, warnings):
@@ -324,30 +256,18 @@ class Pipeline:
             if not (options.transcribe and post.video_path):
                 return None
             try:
-                if not ffmpeg.has_audio(post.video_path):
-                    return None
-                audio = ffmpeg.extract_audio(post.video_path, wd / "audio.wav")
-                return self.transcriber(audio, self.settings.whisper_model)
+                audio = self.stages.audio(post.video_path, wd)
+                return None if audio is None else self.stages.transcribe(audio)
             except Exception as exc:
                 warnings.append(f"transcription skipped: {exc}")
                 return None
 
         def pictures() -> list[Frame]:
-            s = self.settings
-            frames: list[Frame] = []
-            if post.video_path:
-                frames = extract_frames(
-                    post.video_path,
-                    wd / "frames",
-                    scene_threshold=s.scene_threshold,
-                    interval=s.frame_interval,
-                    max_frames=s.max_frames,
-                )
             # A carousel can hold photos beside its videos: every one is read.
-            frames += frames_from_images(post.image_paths)
+            frames = self.stages.frames(post.video_path, post.image_paths, wd)
             if options.ocr and frames:
                 try:
-                    frames = self.ocr(frames)
+                    frames = self.stages.read_text(frames)
                 except Exception as exc:
                     warnings.append(f"OCR skipped: {exc}")
             return frames

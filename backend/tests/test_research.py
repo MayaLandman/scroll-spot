@@ -6,16 +6,16 @@ import json
 import subprocess
 from types import SimpleNamespace
 
-from scrollspot.adapters.llm.base import Extraction
 from scrollspot.adapters.llm.research import (
     ClaudeApiResearcher,
     ClaudeCodeResearcher,
     build_prompt,
     parse_finding,
 )
-from scrollspot.domain.models import Finding, LLMUsage, Place, Platform, Post
-from scrollspot.services.pipeline import Options, Pipeline
+from scrollspot.domain.models import Extraction, Finding, LLMUsage, Place, Platform, Post
+from scrollspot.services.pipeline import Options
 from scrollspot.services.research import WebResearch
+from tests.conftest import build_pipeline
 
 TALIA = Place(
     name="Palazzo Italia",  # how the model heard it
@@ -121,7 +121,7 @@ def _post(url, workdir, settings, with_comments=False):
 
 def test_pipeline_researches_unpinned_places_and_pins_them_by_address(settings) -> None:
     researcher = FakeResearcher()
-    pipe = Pipeline(
+    pipe = build_pipeline(
         settings.model_copy(update={"research_max": 5}),
         downloader=_post,
         transcriber=lambda a, m: None,
@@ -145,7 +145,7 @@ def test_pipeline_researches_unpinned_places_and_pins_them_by_address(settings) 
 
 def test_research_can_be_turned_off(settings) -> None:
     researcher = FakeResearcher()
-    pipe = Pipeline(
+    pipe = build_pipeline(
         settings.model_copy(update={"research_max": 5}),
         downloader=_post,
         extractor=OneCafe(),

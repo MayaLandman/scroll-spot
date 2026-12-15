@@ -6,13 +6,13 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 
-from scrollspot.adapters.db import (
-    SqlJobRepository,
-    SqlPlaceRepository,
-    SqlPreferenceRepository,
-    SqlResultCache,
-)
 from scrollspot.bootstrap import Container
+from scrollspot.domain.ports import (
+    JobRepository,
+    PlaceRepository,
+    PreferenceRepository,
+    ResultCache,
+)
 from scrollspot.domain.users import LOCAL_OWNER, new_guest_id
 from scrollspot.services.discovery import Discovery
 from scrollspot.services.google import GoogleService
@@ -47,15 +47,15 @@ ContainerDep = Annotated[Container, Depends(container)]
 Owner = Annotated[str, Depends(current_owner)]
 
 
-def _jobs(c: ContainerDep) -> SqlJobRepository:
+def _jobs(c: ContainerDep) -> JobRepository:
     return c.jobs
 
 
-def _places(c: ContainerDep) -> SqlPlaceRepository:
+def _places(c: ContainerDep) -> PlaceRepository:
     return c.places
 
 
-def _cache(c: ContainerDep) -> SqlResultCache:
+def _cache(c: ContainerDep) -> ResultCache:
     return c.cache
 
 
@@ -83,7 +83,7 @@ def _library(c: ContainerDep) -> Library:
     return c.library
 
 
-def _preferences(c: ContainerDep) -> SqlPreferenceRepository:
+def _preferences(c: ContainerDep) -> PreferenceRepository:
     return c.preferences
 
 
@@ -91,9 +91,9 @@ def _translations(c: ContainerDep) -> Translations:
     return c.translations
 
 
-Jobs = Annotated[SqlJobRepository, Depends(_jobs)]
-Places = Annotated[SqlPlaceRepository, Depends(_places)]
-Cache = Annotated[SqlResultCache, Depends(_cache)]
+Jobs = Annotated[JobRepository, Depends(_jobs)]
+Places = Annotated[PlaceRepository, Depends(_places)]
+Cache = Annotated[ResultCache, Depends(_cache)]
 Service = Annotated[JobService, Depends(_service)]
 Trips = Annotated[TripService, Depends(_trips)]
 Google = Annotated[GoogleService, Depends(_google)]
@@ -101,4 +101,4 @@ DiscoveryDep = Annotated[Discovery, Depends(_discovery)]
 RoutesDep = Annotated[Routes, Depends(_routes)]
 LibraryDep = Annotated[Library, Depends(_library)]
 TranslationsDep = Annotated[Translations, Depends(_translations)]
-PreferencesDep = Annotated[SqlPreferenceRepository, Depends(_preferences)]
+PreferencesDep = Annotated[PreferenceRepository, Depends(_preferences)]

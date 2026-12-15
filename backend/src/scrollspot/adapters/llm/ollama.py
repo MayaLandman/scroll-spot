@@ -13,9 +13,9 @@ from collections.abc import Sequence
 
 import httpx
 
-from scrollspot.adapters.llm.base import LANGUAGE_NAMES, Extraction, encode_image, parse_json_object
+from scrollspot.adapters.llm.base import LANGUAGE_NAMES, encode_image, parse_json_object
 from scrollspot.adapters.llm.prompts import REPORT_TOOL, SYSTEM_PROMPT, build_evidence_text
-from scrollspot.domain.models import Frame, LLMUsage, Place, Post, Transcript
+from scrollspot.domain.models import Extraction, Frame, LLMUsage, Place, Post, Transcript
 
 log = logging.getLogger(__name__)
 

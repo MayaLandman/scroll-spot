@@ -12,9 +12,6 @@ import logging
 
 import httpx
 
-from scrollspot.adapters.llm.translate import Translator
-from scrollspot.adapters.maps.maps_tools import MapsTools, NameQuery
-from scrollspot.adapters.maps.matching import place_url
 from scrollspot.domain.catalog import CATALOG_REF
 from scrollspot.domain.discovery import (
     FoundPlace,
@@ -25,16 +22,19 @@ from scrollspot.domain.discovery import (
     google_ref,
 )
 from scrollspot.domain.geo import metres
-from scrollspot.domain.google import similar_names
+from scrollspot.domain.google import NAMES_PER_RESOLVE, NameQuery, similar_names
 from scrollspot.domain.library import SavedPlace, has_hebrew
 from scrollspot.domain.ports import (
     CatalogRepository,
     Encyclopedia,
     Gazetteer,
     Geocoder,
+    NameResolver,
     PlaceRepository,
+    Translator,
 )
 from scrollspot.domain.trips import Destination
+from scrollspot.domain.urls import place_url
 
 log = logging.getLogger(__name__)
 
@@ -62,7 +62,7 @@ class Discovery:
         self,
         geocoder: Geocoder | None,
         places: PlaceRepository,
-        tools: MapsTools | None = None,
+        tools: NameResolver | None = None,
         translator: Translator | None = None,
         gazetteer: Gazetteer | None = None,
         catalog: CatalogRepository | None = None,
@@ -249,7 +249,7 @@ class Discovery:
         missing = [i for i, f in enumerate(found) if not f.google_place_id]
         if not missing or self.tools is None:
             return found
-        batch = missing[: MapsTools.BATCH]
+        batch = missing[:NAMES_PER_RESOLVE]
         queries = [
             NameQuery(", ".join(x for x in (found[i].name, found[i].address) if x)) for i in batch
         ]

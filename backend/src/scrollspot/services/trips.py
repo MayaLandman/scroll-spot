@@ -6,10 +6,9 @@ import logging
 from collections.abc import Callable, Sequence
 from typing import Literal, cast
 
-from scrollspot.adapters.llm.translate import Chooser
 from scrollspot.domain.covers import BY_HAND, COVER_RULE, SEASONAL, CoverName
 from scrollspot.domain.library import SavedPlace
-from scrollspot.domain.ports import Gazetteer, Geocoder, PlaceRepository, TripRepository
+from scrollspot.domain.ports import Chooser, Gazetteer, Geocoder, PlaceRepository, TripRepository
 from scrollspot.domain.trips import Dates, Destination, Layout, Trip
 
 log = logging.getLogger(__name__)

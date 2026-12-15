@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-from scrollspot.adapters.llm.base import Extractor
 from scrollspot.adapters.llm.claude_api import ClaudeExtractor
-from scrollspot.adapters.llm.translate import FastModel
 from scrollspot.core.config import Settings
-from scrollspot.domain.ports import PlaceResearcher
+from scrollspot.domain.ports import Extractor, FastModel, PlaceResearcher
 
 
 def resolve_backend(settings: Settings) -> str:

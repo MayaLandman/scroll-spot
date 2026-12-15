@@ -6,10 +6,10 @@ import httpx
 import pytest
 
 from scrollspot.adapters.maps.google_places import GooglePlacesGeocoder
-from scrollspot.adapters.maps.maps_tools import Resolution
 from scrollspot.adapters.maps.nominatim import NominatimGeocoder
 from scrollspot.adapters.maps.routes import OsrmRouter
 from scrollspot.domain.discovery import FoundPlace
+from scrollspot.domain.google import Resolution
 from scrollspot.domain.hours import parse_osm_hours
 from scrollspot.services.discovery import Discovery
 from scrollspot.services.routes import Routes

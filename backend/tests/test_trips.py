@@ -299,7 +299,7 @@ def test_search_history_follows_the_language(make_app) -> None:
 
 
 def test_no_llm_means_no_translator(settings, monkeypatch) -> None:
-    from scrollspot.services import backends
+    from scrollspot.adapters.llm import backends
 
     def nothing(_settings):
         raise ValueError("No LLM backend available")

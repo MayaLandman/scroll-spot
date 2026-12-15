@@ -6,10 +6,9 @@ import httpx
 from fastapi import APIRouter, HTTPException
 from pydantic import Field
 
-from scrollspot.adapters.maps.shared_lists import ListUnavailable
 from scrollspot.api.deps import Google, Owner
 from scrollspot.domain.base import Schema
-from scrollspot.domain.google import GoogleState, SaveToMaps
+from scrollspot.domain.google import GoogleState, ListUnavailable, SaveToMaps
 from scrollspot.services.google import GoogleNotConfigured
 
 router = APIRouter(prefix="/api/google", tags=["google"])
