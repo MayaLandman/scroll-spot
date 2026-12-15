@@ -5,6 +5,8 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- **Finding a linked list by name**: past six lists, a field over them finds the lists whose title, in either language, holds what is typed ("איטל" and "ital" both find "מסעדות איטלקיות"), folded or not.
+- **A kind the user keeps a Google Maps list of shows that list** in its section of My lists: "Linked to the list “גלידה” in Google Maps" (it opens it), how many of the kind's places there are in it, and the ones missing a tap from going into it. Not a new list to save: the user has theirs.
 - **Every saved place shows its whole card in My lists, always**, as Google Maps shows a place: rating, price, the hours (today's and the week's), address, phone, website, booking a table, why it was saved and where from, Google Maps and directions, and its tools (in Google Maps, remove). Nothing to open. A card asks Google for its details only once it is seen, and only when what was kept of them is three days old: shown always, cards would otherwise ask for every place, when Google's terms allow no fetching ahead and the key's quota is small. The phone, website and booking are now kept with the rating and hours for that.
 - **A quiet dot by a place's name where its Google Maps list has no note for it**: a tap, or the mouse over it, says "No note on this place in the list “Cafés” in Google Maps". A toggletip, as the accessibility guides advise over a tooltip (a touch screen has no hover): its own small button, open on a tap or under the mouse, closed by Escape or a tap elsewhere, kept inside the screen, and said by a screen reader as it opens.
 - **Each place says which of the user's lists it is in**, by their emoji and titles, under its name.
@@ -14,6 +16,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - **A place's summary copies as it reads**: why it was saved, then "Saved from the video: vt.tiktok.com/…" and "Saved from the list “…” in Google Maps", lines of words with the link only on the link, and no "Watch the video" button among them. A list's sheet shows it under each place it offers, outside the button that opens the place, to copy into the note in Google Maps.
 
 ### Changed
+- **In the alphabet's order**: the linked lists, the countries, the cities, the kinds of place and the places in each (א-ב in Hebrew, A-Z in English; "Other" and the unknown last). The kind chips stay the biggest few, in the alphabet's order too. Lists worth starting stay the biggest first.
 - **Explanations behind an (i), as the best apps keep theirs**: the screen says what is there and what to do, and why or how it works is a tap away, or under the mouse, by what it explains. The panel of Google Maps lists, how lists are organised, the lists worth starting, the places that fit a list, the kinds of place, what Google Maps gives each place saved, and the Google map with icons. The (i) and not a (?), which people read as help and support (Nielsen Norman Group); and steps a task needs stay on the screen, as nothing it needs should hide in a tip.
 - **The sync status sits with the linked lists**, beside how many are linked and linking one more, not by the panel's title.
 - **My lists is divided by the user's own Google Maps lists, the truest division there is.** A list that is a kind as a whole ("גלידה", "מאפים") gives the kind its name and emoji, in the sections, the chips and the search ("גלידה" 🍦, not "Gelato shops"). A list that is a kind of its own within one ("יוגורט", "מסעדות איטלקיות", "סופרים") is a section of its own, right after its kind, holding the places saved from it. A place saved before it was in a list keeps where it was. Lists worth starting leave out the places a list of the user's already holds. The server says what each list is to the division (`section`).
@@ -37,6 +40,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - **One search field** (with its button inside: the app's green once there is something to look for, a quiet grey before) for adding a place and for a trip's map.
 
 ### Removed
+- **"Google map with icons"** (a file for Google My Maps), in My lists and in a trip's plan, with what made it.
 - **The at-a-glance line under a saved place's name** (rating, open now, today's hours, opening the card): the whole card is there.
 - **Notes as a feature of their own**: writing or changing a place's note in the app, the marks and the comparison where a linked list's note differs, "Copy summary for Google Maps" (in rows, cards, the guided adding and a video's results) and the hints to paste notes in Google Maps. They weighed the app down. A place still shows why it was saved (a list's note comes in with it, and follows the list) and where it was saved from.
 

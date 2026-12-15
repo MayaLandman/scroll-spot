@@ -1,5 +1,5 @@
 import { clsx } from "clsx";
-import { Check, Map as MapIcon, MapPinned, Plus, Search, Trash2, X } from "lucide-react";
+import { Check, Link2, Map as MapIcon, MapPinned, Plus, Search, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
@@ -12,21 +12,19 @@ import { Fold } from "../../components/Fold";
 import { MapView } from "../../components/MapView";
 import { PlaceCard } from "../../components/place/PlaceCard";
 import { savedCard, type MapPoint } from "../../lib/cards";
-import { placesMap } from "../../lib/myMaps";
 import { useI18n } from "../../i18n/context";
 import { groupByCity, groupByCountry, type CityGroup, type CountryGroup } from "../../lib/grouping";
 import { groupByKind, type Kind } from "../../lib/kinds";
 import { nameOf, whyOf } from "../../lib/localize";
 import { flag } from "../../lib/places";
+import { listTitle } from "../../lib/listTitle";
 import { kindNamed, placeMatches } from "../../lib/search";
-import { useGoogleEnabled } from "../../api/google";
+import { useGoogleEnabled, useInLists, type LinkedList } from "../../api/google";
 import { SignInPanel } from "../account/AccountSheet";
 import { GoogleLists } from "../google/GoogleLists";
 import { KindChips } from "./KindChips";
-import { MyMapButton } from "../google/MyMapButton";
 import { SaveToGoogleButton } from "../google/SaveToGoogle";
 import { PlaceSummary } from "../notes/PlaceSummary";
-import { useMyMapWords } from "../google/useMyMapWords";
 import { GuidedAdd } from "../guided/GuidedAdd";
 import { AddPlaceSheet } from "./AddPlace";
 import { InListsLine } from "../google/InListsLine";
@@ -251,6 +249,40 @@ function KindSave({ places, name }: { places: SavedPlace[]; name: string }) {
   );
 }
 
+/** A kind the user keeps a Google Maps list of: that list, linked (it opens it), and how
+ * many of the kind's places here are in it; those that are not, a tap from going into
+ * it. Not a new list to save: the user has theirs. */
+function InList({ list, places }: { list: LinkedList["list"]; places: SavedPlace[] }) {
+  const { t, lang } = useI18n();
+  const inLists = useInLists();
+  const missing = places.filter((p) => !inLists(p.id)?.lists.some((l) => l.id === list.id));
+  const title = listTitle(list, lang);
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
+      <a
+        href={list.url ?? undefined}
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent-soft px-3.5 text-[14px] font-semibold text-accent"
+      >
+        <Link2 className="size-4" aria-hidden />
+        {t.lists.linkedTo(title)}
+      </a>
+      <span className="text-[13px] text-secondary">
+        {t.lists.inList(places.length - missing.length, places.length)}
+      </span>
+      {missing.length > 0 && (
+        <SaveToGoogleButton
+          ids={missing.map((p) => p.id)}
+          into={list.title}
+          variant="quiet"
+          label={t.lists.addMissing(missing.length)}
+        />
+      )}
+    </div>
+  );
+}
+
 /** The save button stands out while something is left to save; once all of it is in
  * Google Maps, it steps back, so it isn't pressed for nothing. */
 const saveVariant = (done: number, total: number) => (done < total ? "primary" : "secondary");
@@ -311,7 +343,6 @@ function CitySection({
   const [showMap, setShowMap] = useState(false);
   const [guided, setGuided] = useState(false);
   const google = useGoogleEnabled();
-  const words = useMyMapWords();
   const done = group.places.filter((p) => p.in_google).length;
   const pending = group.places.filter((p) => !p.in_google);
   const kindOf = useKindOf();
@@ -360,7 +391,6 @@ function CitySection({
             {showMap ? t.lists.hideMap : t.lists.showMap}
           </Button>
         )}
-        <MyMapButton title={group.city} pins={placesMap(group.places, lang, words)} />
       </div>
       {showMap && (
         <MapView
@@ -382,8 +412,12 @@ function CitySection({
             </h4>
           }
         >
-          {kinds.length > 1 && (
-            <KindSave places={places} name={t.lists.saveKind(kind.label, group.city)} />
+          {kind.list ? (
+            <InList list={kind.list} places={places} />
+          ) : (
+            kinds.length > 1 && (
+              <KindSave places={places} name={t.lists.saveKind(kind.label, group.city)} />
+            )
           )}
           <ul className="space-y-3 pb-3">
             {places.map((place) => (

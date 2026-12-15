@@ -55,7 +55,6 @@ vi.mock("../../api/google", () => ({
   useInLists: () => () => null,
 }));
 vi.mock("../google/GoogleLists", () => ({ GoogleLists: () => null }));
-vi.mock("../google/MyMapButton", () => ({ MyMapButton: () => null }));
 vi.mock("../google/SaveToGoogle", () => ({
   SaveToGoogleButton: ({ label, ids, name }: { label?: string; ids: string[]; name?: string }) => (
     <button type="button" data-ids={ids.join(",")} aria-label={name}>
@@ -84,7 +83,7 @@ describe("saving a kind of place as a Google Maps list", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Restaurants" })).toBeTruthy();
     expect(screen.getByText(/3 places from all your lists · 0 of 3 in Google Maps/)).toBeTruthy();
     const saves = screen.getAllByRole("button", { name: "save" });
-    expect(saves[0].getAttribute("data-ids")).toBe("Roscioli,Da Enzo,Manta Ray");
+    expect(saves[0].getAttribute("data-ids")).toBe("Da Enzo,Manta Ray,Roscioli");
   });
 });
 
@@ -98,7 +97,7 @@ describe("saving each kind of place in a city", () => {
       </MemoryRouter>,
     );
     const kind = (name: string) => screen.getByRole("button", { name }).getAttribute("data-ids");
-    expect(kind("Restaurants in Rome: save as a Google Maps list")).toBe("Roscioli,Da Enzo");
+    expect(kind("Restaurants in Rome: save as a Google Maps list")).toBe("Da Enzo,Roscioli");
     expect(kind("Cafés in Rome: save as a Google Maps list")).toBe("Sant'Eustachio");
     // Tel Aviv has restaurants alone: the city's own button saves them.
     expect(screen.queryByRole("button", { name: /in Tel Aviv: save/ })).toBeNull();
@@ -189,6 +188,14 @@ describe("the user's own lists divide places", () => {
     expect(screen.getByRole("heading", { level: 4, name: /Ice cream\s*1/ })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 4, name: /Frozen yogurt\s*1/ })).toBeTruthy();
     expect(screen.queryByText(/Gelato/)).toBeNull();
+    // A kind the user keeps a list of shows that list, linked, not a new list to save;
+    // what is not in it yet, a tap from going in.
+    const linkedTo = screen.getByRole("link", {
+      name: "Linked to the list “Ice cream” in Google Maps",
+    });
+    expect(linkedTo.getAttribute("href")).toBe("https://maps.app.goo.gl/gelato");
+    expect(screen.getAllByText("0 of 1 in the list")).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "Add the one missing" })).toHaveLength(2);
 
     await user.click(screen.getByRole("button", { name: /Frozen yogurt/, pressed: false }));
     expect(screen.getByRole("heading", { level: 2, name: /Frozen yogurt/ })).toBeTruthy();

@@ -134,7 +134,7 @@ describe("directionsUrl", () => {
 });
 
 describe("groupByCountry", () => {
-  it("puts cities under their country, biggest first, unknown last", () => {
+  it("puts cities under their country, both in the alphabet's order, unknown last", () => {
     const cities = groupByCity(
       [
         place("A", "Tel Aviv", "cafe", "IL"),
@@ -148,8 +148,8 @@ describe("groupByCountry", () => {
     );
     const countries = groupByCountry(cities, "en", "Unknown");
     expect(countries.map((c) => [c.name, c.count, c.cities.map((x) => x.city)])).toEqual([
-      ["Italy", 3, ["Rome", "Milan"]],
       ["Israel", 1, ["Tel Aviv"]],
+      ["Italy", 3, ["Milan", "Rome"]],
       ["Unknown", 1, ["Somewhere"]],
     ]);
     expect(groupByCountry(cities, "he", "?")[0].name).toBe("איטליה");

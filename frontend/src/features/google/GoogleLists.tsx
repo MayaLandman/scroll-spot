@@ -1,5 +1,5 @@
 import { clsx } from "clsx";
-import { ChevronDown, ChevronUp, Plus, RefreshCw } from "lucide-react";
+import { ChevronDown, ChevronUp, Plus, RefreshCw, Search } from "lucide-react";
 import { useState } from "react";
 
 import { useGoogle, useLiveGoogleSync, type LinkedList } from "../../api/google";
@@ -7,6 +7,8 @@ import { usePlaces } from "../../api/hooks";
 import { usePreferences, useSetPreferences, type ListsBy } from "../../api/preferences";
 import { Button } from "../../components/Button";
 import { InfoTip } from "../../components/InfoTip";
+import { byName } from "../../lib/alphabet";
+import { listNamed, listTitle } from "../../lib/listTitle";
 import { useI18n } from "../../i18n/context";
 import { categoryEmoji, categoryLabel } from "../../lib/categories";
 import { listsToCreate, type ListToCreate } from "../../lib/googleLists";
@@ -19,13 +21,9 @@ import { SaveToGoogleButton } from "./SaveToGoogle";
 
 /** Lists worth starting shown at first; the rest wait behind "more suggestions". */
 const SUGGESTIONS_SHOWN = 3;
-/** Linked lists shown before "Show all": full rows in two columns and in three. */
+/** Linked lists shown before "Show all": full rows in two columns and in three. More than
+ * these, and they can be found by name. */
 const LISTS_SHOWN = 6;
-
-/** A list with something to do (places not in My lists yet, saved places that fit it, or
- * none read from it) comes first; the rest keep their order. */
-const needsLook = ({ missing, suggested, list }: LinkedList) =>
-  missing > 0 || suggested.length > 0 || list.count === 0;
 
 const ago = (seconds: number, lang: string) =>
   timeAgo(new Date(seconds * 1000).toISOString(), lang);
@@ -41,12 +39,18 @@ export function GoogleLists() {
   const { last, syncing, refresh } = useLiveGoogleSync(true);
   const [open, setOpen] = useState<string | null>(null);
   const [linking, setLinking] = useState(false);
-  // Many lists don't all show: those with something to do first, the rest on asking
+  // Many lists don't all show: the first few in the alphabet's order, the rest on asking
   // (progressive disclosure, as "More suggestions" below does).
   const [all, setAll] = useState(false);
-  const ordered = [...lists.filter(needsLook), ...lists.filter((l) => !needsLook(l))];
-  const shown = all ? ordered : ordered.slice(0, LISTS_SHOWN);
-  const hidden = lists.length - LISTS_SHOWN;
+  // Found by name, every list that goes by it shows, folded or not.
+  const [name, setName] = useState("");
+  const alphabet = byName(lang);
+  const ordered = [...lists].sort((a, b) =>
+    alphabet(listTitle(a.list, lang), listTitle(b.list, lang)),
+  );
+  const found = name.trim() ? ordered.filter((l) => listNamed(l.list, name)) : null;
+  const shown = found ?? (all ? ordered : ordered.slice(0, LISTS_SHOWN));
+  const hidden = found ? 0 : lists.length - LISTS_SHOWN;
   const current = lists.find((l) => l.list.id === open) ?? null;
   const newest = Math.max(0, ...lists.map((l) => l.list.synced_at));
 
@@ -108,6 +112,24 @@ export function GoogleLists() {
         </button>
       )}
       {linking && <LinkListForm howOpen />}
+      {lists.length > LISTS_SHOWN && (
+        <label className="flex h-11 items-center gap-2 rounded-full bg-soft px-4 focus-within:ring-2 focus-within:ring-accent/40">
+          <Search className="size-4 shrink-0 text-tertiary" aria-hidden />
+          <input
+            type="search"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder={t.google.findList}
+            aria-label={t.google.findList}
+            className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-tertiary"
+          />
+        </label>
+      )}
+      {found?.length === 0 && (
+        <p role="status" className="px-1 text-[14px] text-secondary">
+          {t.google.noListNamed(name.trim())}
+        </p>
+      )}
       {lists.length > 0 && (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-2">
           {shown.map((item) => (

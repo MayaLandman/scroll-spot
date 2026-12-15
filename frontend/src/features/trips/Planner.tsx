@@ -15,13 +15,9 @@ import {
   sectionOf,
   shortDay,
   tripDays,
-  tripTitle,
   type SectionKey,
 } from "../../lib/trips";
-import { tripMap } from "../../lib/myMaps";
-import { MyMapButton } from "../google/MyMapButton";
 import { SaveToGoogleButton } from "../google/SaveToGoogle";
-import { useMyMapWords } from "../google/useMyMapWords";
 import { DayInGoogle } from "./DayInGoogle";
 import { Explore } from "./explore/Explore";
 import { foundId, foundIndex, useExploration, type Exploration } from "./explore/exploration";
@@ -68,7 +64,6 @@ export function Planner({ trip }: { trip: TripDetail }) {
     ...days.map((date, i) => ({ key: i, label: shortDay(date, lang) })),
   ];
   const here = destinationName(trip.destination, lang, places);
-  const words = useMyMapWords((i) => shortDay(days[i], lang));
   const showMap = () => !wide && setMapOpen(true);
 
   const explore = (next: Exploration, to: SectionKey = "short") => {
@@ -119,18 +114,12 @@ export function Planner({ trip }: { trip: TripDetail }) {
             focusedDay={focusedDay}
             onDay={focusDay}
             google={
-              <>
-                <SaveToGoogleButton
-                  variant="secondary"
-                  label={t.google.saveTrip}
-                  complete
-                  ids={[...plan.days.flat(), ...plan.shortlist].map((s) => s.place.id)}
-                />
-                <MyMapButton
-                  title={tripTitle(trip, lang, places)}
-                  pins={tripMap(plan, lang, words)}
-                />
-              </>
+              <SaveToGoogleButton
+                variant="secondary"
+                label={t.google.saveTrip}
+                complete
+                ids={[...plan.days.flat(), ...plan.shortlist].map((s) => s.place.id)}
+              />
             }
           />
           <div className="space-y-8 px-5">

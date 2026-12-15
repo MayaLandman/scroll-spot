@@ -153,6 +153,9 @@ export const en: Strings = {
     saveKind: (kind, city) => `${kind} in ${city}: save as a Google Maps list`,
     addCity: "Add to Google Maps",
     kindsTitle: "Kinds of place",
+    linkedTo: (list) => `Linked to the list “${list}” in Google Maps`,
+    inList: (n, total) => `${n} of ${total} in the list`,
+    addMissing: (n) => (n === 1 ? "Add the one missing" : `Add the ${n} missing`),
     pickToSave: "Pick a kind to save all its places, from every list, as one Google Maps list.",
     kindMeta: (total, done) =>
       `${total === 1 ? "1 place" : `${total} places`} from all your lists · ${done} of ${total} in Google Maps`,
@@ -194,6 +197,8 @@ export const en: Strings = {
   },
   google: {
     noteMark: "The note in Google Maps",
+    findList: "Find a list by name",
+    noListNamed: (name) => `No list named “${name}”`,
     filedIn: "In the Google Maps lists:",
     notForList: "Not for this list",
     noNote: (lists) =>
@@ -471,19 +476,6 @@ export const en: Strings = {
   share: {
     working: "Opening the video you shared",
     none: "The share didn't include a video link.",
-  },
-  myMaps: {
-    button: "Google map with icons",
-    title: "Map downloaded, now to Google",
-    steps: [
-      "Open Google My Maps and create a new map.",
-      "Click “Import” and choose the file that just downloaded.",
-      "That's it: the map shows in the Google Maps app too, with your saved places, under “Maps”.",
-    ],
-    hint: "Each place has its kind's emoji and colour, and inside it why you saved it, the video and its Google Maps link.",
-    open: "Open Google My Maps",
-    category: "Kind",
-    day: "Day",
   },
   errors: { generic: "Something went wrong. Check your connection and try again." },
   account: {

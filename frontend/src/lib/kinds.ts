@@ -1,9 +1,9 @@
 import type { LinkedList } from "../api/google";
 import type { SavedPlace } from "../api/client";
 import { categoryEmoji, categoryLabel, type Category } from "./categories";
-import { categoriesOf } from "./grouping";
+import { byName } from "./alphabet";
 import { listTitle } from "./listTitle";
-import { inLanguage } from "./localize";
+import { inLanguage, nameOf } from "./localize";
 
 /** A kind of place as My lists divides places, the user's Google Maps lists being the
  * truest division. One of the app's kinds, by the name and emoji of the user's list of it
@@ -16,8 +16,8 @@ export interface Kind {
   category: string;
   label: string;
   emoji: string;
-  /** The user's list behind it, if any. */
-  list: string | null;
+  /** The user's Google Maps list behind it, if any. */
+  list: LinkedList["list"] | null;
 }
 
 export type KindOf = (place: SavedPlace) => Kind;
@@ -48,7 +48,7 @@ export function kindsBy(
         category,
         label: listTitle(from.list, lang),
         emoji: from.list.icon ?? categoryEmoji(category),
-        list: from.list.id,
+        list: from.list,
       };
     }
     const named = whole.get(place.category);
@@ -60,7 +60,7 @@ export function kindsBy(
           ? named.list.title
           : categoryLabel(names, place.category),
       emoji: named?.list.icon ?? categoryEmoji(place.category),
-      list: named?.list.id ?? null,
+      list: named?.list ?? null,
     };
   };
 }
@@ -70,10 +70,9 @@ export interface KindGroup {
   places: SavedPlace[];
 }
 
-/** Places by kind: in the order of their categories (cafés, restaurants, bars and markets
- * first, then the biggest, "other" last), a list that is a kind of its own right after
- * the kind it falls under. */
-export function groupByKind(places: SavedPlace[], kindOf: KindOf): KindGroup[] {
+/** Places by kind, the kinds in the alphabet's order ("other" last), and the places in
+ * each by their names. */
+export function groupByKind(places: SavedPlace[], kindOf: KindOf, lang = "he"): KindGroup[] {
   const groups = new Map<string, KindGroup>();
   for (const place of places) {
     const kind = kindOf(place);
@@ -81,19 +80,12 @@ export function groupByKind(places: SavedPlace[], kindOf: KindOf): KindGroup[] {
     group.places.push(place);
     groups.set(kind.key, group);
   }
-  const order = categoriesOf(
-    [...groups.values()].flatMap((g) => g.places.map(() => ({ category: g.kind.category }))),
-  );
-  const rank = (kind: Kind) => {
-    const at = order.indexOf(kind.category);
-    return kind.category === "other" || at < 0 ? Infinity : at;
-  };
-  const own = (kind: Kind) => Number(kind.key !== kind.category);
+  const order = byName(lang);
+  const other = (kind: Kind) => Number(kind.key === "other");
+  for (const group of groups.values()) {
+    group.places.sort((a, b) => order(nameOf(a, lang), nameOf(b, lang)));
+  }
   return [...groups.values()].sort(
-    (a, b) =>
-      rank(a.kind) - rank(b.kind) ||
-      own(a.kind) - own(b.kind) ||
-      b.places.length - a.places.length ||
-      a.kind.label.localeCompare(b.kind.label),
+    (a, b) => other(a.kind) - other(b.kind) || order(a.kind.label, b.kind.label),
   );
 }

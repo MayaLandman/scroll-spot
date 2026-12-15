@@ -154,6 +154,9 @@ export const he = {
     saveKind: (kind: string, city: string) => `${kind} ${inPlace(city)}: שמירה כרשימה בגוגל מפות`,
     addCity: "הוספה לגוגל מפות",
     kindsTitle: "סוגי המקומות",
+    linkedTo: (list: string) => `מקושר לרשימה ״${list}״ בגוגל מפות`,
+    inList: (n: number, total: number) => `${n} מתוך ${total} ברשימה`,
+    addMissing: (n: number) => (n === 1 ? "הוספת המקום שחסר" : `הוספת ${n} שחסרים`),
     pickToSave: "אפשר לבחור קטגוריה ולשמור את כל המקומות שלה, מכל הרשימות, כרשימה אחת בגוגל מפות.",
     kindMeta: (total: number, done: number) =>
       `${total === 1 ? "מקום אחד" : `${total} מקומות`} מכל הרשימות · ${done} מתוך ${total} בגוגל מפות`,
@@ -196,6 +199,8 @@ export const he = {
   },
   google: {
     noteMark: "ההערה בגוגל מפות",
+    findList: "חיפוש לפי שם רשימה",
+    noListNamed: (name: string) => `אין רשימה בשם ״${name}״`,
     filedIn: "ברשימות בגוגל מפות:",
     notForList: "לא לרשימה הזו",
     noNote: (lists: string[]) =>
@@ -465,19 +470,6 @@ export const he = {
     confirmDelete: "בטוח? המקומות נשארים ברשימות",
     back: "כל הטיולים",
     notFound: "לא מצאתי את הטיול הזה.",
-  },
-  myMaps: {
-    button: "מפה לגוגל עם אייקונים",
-    title: "המפה ירדה, עכשיו לגוגל",
-    steps: [
-      "פותחים את Google My Maps ויוצרים מפה חדשה.",
-      "לוחצים על ״ייבוא״ ובוחרים את הקובץ שירד עכשיו.",
-      "זהו: המפה מופיעה גם באפליקציית Google Maps, עם המקומות השמורים שלך, תחת ״מפות״.",
-    ],
-    hint: "כל מקום עם האימוג׳י של הסוג שלו ובצבע משלו, ובתוכו למה שמרת אותו, הסרטון והקישור למקום בגוגל מפות.",
-    open: "פתיחת Google My Maps",
-    category: "סוג",
-    day: "יום",
   },
   errors: { generic: "משהו השתבש. בדקו את החיבור ונסו שוב." },
   account: {

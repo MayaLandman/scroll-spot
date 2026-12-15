@@ -93,10 +93,10 @@ describe("Google lists to create", () => {
       ]);
     });
 
-    it("offers each kind in each city, the biggest first", () => {
+    it("offers each kind in each city, the biggest first, alike ones in the alphabet's order", () => {
       expect(offered("both")).toEqual([
-        ["restaurant", "Rome", 2],
         ["bakery", "Rome", 2],
+        ["restaurant", "Rome", 2],
         ["cafe", "Milan", 1],
         ["restaurant", "Milan", 1],
       ]);

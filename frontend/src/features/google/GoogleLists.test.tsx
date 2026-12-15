@@ -121,7 +121,7 @@ describe("linked lists", () => {
     section: null,
   });
 
-  it("show six, those with something to do first, and all of them on asking", async () => {
+  it("show six in the alphabet's order, and all of them on asking", async () => {
     const user = userEvent.setup();
     google.lists = [1, 2, 3, 4, 5, 6, 7].map((n) => linked(n, n === 4 || n === 6));
     render(
@@ -130,7 +130,7 @@ describe("linked lists", () => {
       </I18nProvider>,
     );
     const titles = () => screen.queryAllByText(/^List \d$/).map((el) => el.textContent);
-    expect(titles()).toEqual(["List 4", "List 6", "List 1", "List 2", "List 3", "List 5"]);
+    expect(titles()).toEqual(["List 1", "List 2", "List 3", "List 4", "List 5", "List 6"]);
     // Linking one more is above them, not among them.
     expect(screen.getByText("7 lists linked")).toBeTruthy();
     const link = screen.getAllByRole("button", { name: "Link a list" });
@@ -139,6 +139,14 @@ describe("linked lists", () => {
     expect(titles()).toHaveLength(7);
     await user.click(screen.getByRole("button", { name: "Show fewer lists" }));
     expect(titles()).toHaveLength(6);
+
+    // Found by name, folded or not, in any language the list has a title in.
+    await user.type(screen.getByRole("searchbox", { name: "Find a list by name" }), "list 5");
+    expect(titles()).toEqual(["List 5"]);
+    expect(screen.queryByRole("button", { name: /Show all/ })).toBeNull();
+    await user.clear(screen.getByRole("searchbox"));
+    await user.type(screen.getByRole("searchbox"), "Pasta");
+    expect(screen.getByText("No list named “Pasta”")).toBeTruthy();
     google.lists = [];
   });
 });

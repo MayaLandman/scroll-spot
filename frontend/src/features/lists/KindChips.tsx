@@ -4,6 +4,7 @@ import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { useI18n } from "../../i18n/context";
+import { byName } from "../../lib/alphabet";
 import type { Kind } from "../../lib/kinds";
 
 const SHOWN = 5;
@@ -26,9 +27,11 @@ export function KindChips({
   const { t, lang } = useI18n();
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
-  const top = kinds.slice(0, SHOWN);
-  const alphabet = new Intl.Collator(lang);
-  const rest = kinds.slice(SHOWN).sort((a, b) => alphabet.compare(a.label, b.label));
+  // The biggest few as chips, in the alphabet's order; the rest in the menu, in it too.
+  const alphabet = byName(lang);
+  const biggest = new Set([...kinds].sort((a, b) => count(b.key) - count(a.key)).slice(0, SHOWN));
+  const top = kinds.filter((k) => biggest.has(k)).sort((a, b) => alphabet(a.label, b.label));
+  const rest = kinds.filter((k) => !biggest.has(k)).sort((a, b) => alphabet(a.label, b.label));
   const picked = kinds.find((k) => k.key === selected);
   const chips = picked && !top.includes(picked) ? [...top, picked] : top;
 

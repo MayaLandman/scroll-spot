@@ -1,3 +1,4 @@
+import { byName } from "./alphabet";
 import type { SavedPlace } from "../api/client";
 import { cityName, countryName, inLanguage } from "./localize";
 
@@ -18,7 +19,8 @@ export function cityKey(place: SavedPlace): string | null {
   return city ? `${place.country_code ?? ""}|${city.toLowerCase()}` : null;
 }
 
-/** Saved places grouped by city, biggest city first, places newest first. */
+/** Saved places grouped by city, the cities in the alphabet's order (a city unknown
+ * last), places as they came. */
 export function groupByCity(places: SavedPlace[], unknown: string, lang = "he"): CityGroup[] {
   const groups = new Map<string, CityGroup>();
   for (const place of places) {
@@ -36,8 +38,9 @@ export function groupByCity(places: SavedPlace[], unknown: string, lang = "he"):
     group.places.push(place);
     groups.set(key, group);
   }
+  const order = byName(lang);
   return [...groups.values()].sort(
-    (a, b) => b.places.length - a.places.length || a.city.localeCompare(b.city),
+    (a, b) => Number(a.city === unknown) - Number(b.city === unknown) || order(a.city, b.city),
   );
 }
 
@@ -77,7 +80,7 @@ export interface CountryGroup {
   count: number;
 }
 
-/** City groups under their country, the country with most places first. Cities whose
+/** City groups under their country, the countries in the alphabet's order. Cities whose
  * country is unknown share one group, last. */
 export function groupByCountry(cities: CityGroup[], lang: string, unknown: string): CountryGroup[] {
   const groups = new Map<string, CountryGroup>();
@@ -94,8 +97,8 @@ export function groupByCountry(cities: CityGroup[], lang: string, unknown: strin
     group.count += city.places.length;
     groups.set(key, group);
   }
+  const order = byName(lang);
   return [...groups.values()].sort(
-    (a, b) =>
-      Number(!a.code) - Number(!b.code) || b.count - a.count || a.name.localeCompare(b.name),
+    (a, b) => Number(!a.code) - Number(!b.code) || order(a.name, b.name),
   );
 }
