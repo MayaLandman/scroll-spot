@@ -82,33 +82,66 @@ The web app polls the job until it is finished and shows each stage as it happen
 
 ## Data model
 
+Everything a person keeps belongs to an **owner** (the local user, a guest, or a signed-in account) and goes with it: deleting the owner deletes all of theirs, down to a place's sources. Each fact about a thing is a column, each list in it a table of rows in order, and keys, `CHECK` constraints and cascades keep it whole ([decision 0012](decisions/0012-real-tables.md)).
+
 ```mermaid
 erDiagram
-    extraction_jobs {
-        text id PK
-        text owner "user, 'local' until accounts"
-        text url
-        text status "queued | running | done | failed"
-        text stage
-        json options "language, which stages to run"
-        text summary
-        int place_count
-        json result "ExtractionResult"
+    owners ||--o| users : "signed in as"
+    owners ||--o| preferences : sets
+    owners ||--o{ saved_places : keeps
+    owners ||--o{ trips : plans
+    owners ||--o{ google_lists : links
+    saved_places ||--o{ saved_place_sources : "saved from"
+    saved_places ||--o{ saved_place_texts : "in each language"
+    saved_places ||--o{ saved_place_list_notes : "noted in a list"
+    saved_places ||--o| saved_place_facts : "a map says"
+    trips ||--o{ trip_stops : "day by day"
+    trips ||--o{ trip_destination_names : "called"
+    google_lists ||--o{ google_list_places : holds
+    google_lists ||--o{ google_list_titles : "titled"
+    google_lists ||--o{ google_list_verdicts : "fits or not"
+    google_lists ||--o{ google_list_declined : "not for it"
+    google_lists ||--o{ google_list_imported : "saved from it once"
+    owners {
+        text id PK "local, guest:..., google:..."
+        timestamptz created_at
     }
     saved_places {
-        text owner PK
+        text owner_id PK
         text id PK "hash of name + city"
-        real saved_at
-        json data "SavedPlace"
+        text name
+        text category
+        text city
+        float lat "with lon, or neither"
+        float lon
+        text google_place_id
+        bool in_google
+        timestamptz saved_at
     }
-    result_cache {
-        text key PK "normalized URL + options"
-        real created_at "expires after 30 days"
-        json result
+    trips {
+        text id PK
+        text owner_id FK
+        text destination_label
+        date start_date "both dates or neither"
+        date end_date
+    }
+    google_lists {
+        text owner_id PK
+        text id PK "Google's list id"
+        text title
+        text kind
+        timestamptz synced_at
+    }
+    extraction_jobs {
+        text id PK
+        text owner
+        text status "queued | running | done | failed"
+        json options
+        json result "ExtractionResult"
     }
 ```
 
-Rows keep the columns needed for lookups, ordering and history lists, plus the full Pydantic model as JSON (`JSONB` on Postgres). Every read is validated by the same models the API returns. Schema changes go through Alembic migrations, applied on startup.
+JSON is left only for what is read and written whole and never queried: an analysis's result and options, a place's weekly hours, and the shared result cache and catalog. Repositories map rows to the same Pydantic models the API returns, so every read is validated. Schema changes go through Alembic migrations, applied on startup; a SQLite file is copied aside (`<file>.before-<revision>`) before one runs, and each runs in a single transaction.
 
 ## Quality and observability
 

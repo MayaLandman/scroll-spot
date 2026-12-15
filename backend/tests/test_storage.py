@@ -9,12 +9,15 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from sqlalchemy import Engine, inspect, update
+from sqlalchemy import Engine, inspect, text, update
 
 from scrollspot.adapters.db import (
+    SqlGoogleListRepository,
     SqlJobRepository,
     SqlPlaceRepository,
+    SqlPreferenceRepository,
     SqlResultCache,
+    SqlTripRepository,
     make_engine,
     migrate,
 )
@@ -22,6 +25,7 @@ from scrollspot.adapters.db.tables import ResultRow
 from scrollspot.domain.jobs import Job, JobOptions, JobStatus
 from scrollspot.domain.library import NewPlace
 from scrollspot.domain.models import ExtractionResult, Platform, Post, ResolvedPlace
+from scrollspot.domain.trips import Destination, Stop, Trip
 from scrollspot.domain.urls import cache_key, normalize_url
 
 
@@ -160,3 +164,125 @@ def test_a_late_preview_never_replaces_a_finished_result(engine: Engine) -> None
     jobs.set_preview("p", ExtractionResult(post=post, summary="late", complete=False))
     done = jobs.get("p")
     assert done and done.result and done.result.summary == "final" and done.result.complete
+
+
+def _documents_at_0007(engine: Engine) -> None:
+    """The documents as the app kept them before 0008, in the shapes it ever wrote: a
+    place's `translations` and `names` before `localized`, a pin with one coordinate, a
+    list's old `kind_of`, and fields since dropped (`own_note`)."""
+    migrate(engine, to="0007")
+    place = {
+        "id": "p1",
+        "name": "Giolitti",
+        "category": "gelato",
+        "city": "Rome",
+        "why": "the best gelato",
+        "maps_url": "https://maps.example/g",
+        "lat": 41.9,
+        "lon": None,
+        "sources": ["https://www.tiktok.com/@a/video/1", "https://maps.app.goo.gl/list"],
+        "in_google": True,
+        "translations": {"he": "הגלידה הכי טובה"},
+        "names": {"he": "ג׳וליטי"},
+        "list_notes": {"L1": {"google": "note", "app": "note"}},
+        "facts": {"source": "osm", "rating": 4.5, "checked_at": 1796000000.5},
+        "own_note": "dropped",
+    }
+    trip = {
+        "id": "t1",
+        "destination": {"label": "Rome", "city": "Rome", "names": {"he": "רומא"}},
+        "start_date": "2026-11-17",
+        "end_date": "2026-11-21",
+        "stops": [{"id": "s1", "place_id": "p1", "day": 0}, {"id": "s2", "place_id": "p2"}],
+        "created_at": 1796000000.0,
+        "updated_at": 1796000100.0,
+    }
+    gelato = {
+        "id": "L1",
+        "title": "גלידה",
+        "icon": "🍦",
+        "places": [{"name": "Giolitti", "place_id": "ChIJ1", "note": "note"}],
+        "imported": ["ChIJ1"],
+        "fits": {"p1": True},
+        "kind": "gelato",
+        "kind_of": "gelato",
+    }
+    with engine.begin() as conn:
+        rows = {
+            "saved_places": {"owner": "guest:1", "id": "p1", "saved_at": 1796000000.25},
+            "trips": {"owner": "guest:1", "id": "t1", "updated_at": 1796000100.0},
+            "google_lists": {"owner": "guest:1", "id": "L1", "synced_at": 1796000200.0},
+            "preferences": {"owner": "guest:1"},
+        }
+        documents = {"saved_places": place, "trips": trip, "google_lists": gelato}
+        documents["preferences"] = {"lists_by": "place"}
+        for table, row in rows.items():
+            columns = [*row, "data"]
+            conn.execute(
+                text(
+                    f"INSERT INTO {table} ({', '.join(columns)}) "
+                    f"VALUES ({', '.join(':' + c for c in columns)})"
+                ),
+                {**row, "data": json.dumps(documents[table], ensure_ascii=False)},
+            )
+
+
+def test_documents_become_rows_in_their_own_tables(database_url: str) -> None:
+    engine = make_engine(database_url)
+    _documents_at_0007(engine)
+    migrate(engine)
+
+    [place] = SqlPlaceRepository(engine).all("guest:1")
+    assert place.name == "Giolitti" and place.in_google and place.why == "the best gelato"
+    assert place.sources == ["https://www.tiktok.com/@a/video/1", "https://maps.app.goo.gl/list"]
+    assert place.localized["he"].why == "הגלידה הכי טובה"
+    assert place.localized["he"].name == "ג׳וליטי"
+    assert (place.lat, place.lon) == (None, None)  # one coordinate is no pin
+    assert place.list_notes["L1"].google == "note"
+    assert place.facts is not None and place.facts.rating == 4.5
+    assert place.saved_at == pytest.approx(1796000000.25)
+
+    [trip] = SqlTripRepository(engine).all("guest:1")
+    assert [s.id for s in trip.stops] == ["s1", "s2"] and trip.stops[1].day is None
+    assert trip.destination.names == {"he": "רומא"} and trip.day_count == 5
+
+    [gelato] = SqlGoogleListRepository(engine).all("guest:1")
+    assert gelato.kind == "gelato" and gelato.read_title is None  # read again by the model
+    assert gelato.places[0].place_id == "ChIJ1" and gelato.fits == {"p1": True}
+    assert SqlPreferenceRepository(engine).get("guest:1").lists_by == "place"
+
+
+def test_an_owner_takes_everything_of_theirs_along(engine: Engine) -> None:
+    """Deleting an owner deletes all they kept, down to a place's sources: an account can be
+    erased whole."""
+    places, trips = SqlPlaceRepository(engine), SqlTripRepository(engine)
+    [saved] = places.add([_new_place("Giolitti", "https://x/1")], owner="guest:2")
+    trips.save(
+        Trip(destination=Destination(label="Rome"), stops=[Stop(place_id=saved.id)]), "guest:2"
+    )
+    places.add([_new_place("Roscioli", "https://x/2")], owner="local")
+
+    with engine.begin() as conn:
+        conn.execute(text("DELETE FROM owners WHERE id = 'guest:2'"))
+        left = {
+            table: conn.execute(text(f"SELECT count(*) FROM {table}")).scalar_one()
+            for table in ("saved_places", "saved_place_sources", "trips", "trip_stops")
+        }
+    assert left == {"saved_places": 1, "saved_place_sources": 1, "trips": 0, "trip_stops": 0}
+
+
+def test_a_sqlite_file_is_copied_aside_before_it_is_migrated(tmp_path: Path) -> None:
+    path = tmp_path / "app.db"
+    engine = make_engine(f"sqlite:///{path}")
+    _documents_at_0007(engine)
+    migrate(engine)
+    copy = tmp_path / "app.db.before-0008"
+    with sqlite3.connect(copy) as conn:
+        assert conn.execute("SELECT version_num FROM alembic_version").fetchone() == ("0007",)
+        assert conn.execute("SELECT count(*) FROM saved_places").fetchone() == (1,)
+    migrate(engine)  # up to date: nothing more is copied
+    assert sorted(p.name for p in tmp_path.iterdir() if ".before-" in p.name) == [copy.name]
+
+
+def _new_place(name: str, source: str) -> NewPlace:
+    return NewPlace(name=name, city="Rome", maps_url=f"https://maps.example/{name}", source=source)

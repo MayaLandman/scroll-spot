@@ -23,7 +23,7 @@
 
 - **Multimodal extraction pipeline:** speech (Whisper), on-screen text (OCR), selected frames, caption and comments, cross-checked by an LLM that must answer through a typed tool call.
 - **Clean architecture:** domain, services, adapters and API layers with ports and a single composition root, so SQLite becomes Postgres and threads become Redis workers through configuration alone.
-- **Built to scale out:** a stateless API, job workers that scale independently behind a Redis queue, Postgres with Alembic migrations, and an `owner` column on every table ready for accounts.
+- **Built to scale out:** a stateless API, job workers that scale independently behind a Redis queue, Postgres with Alembic migrations, and real tables with keys and constraints, where everything a person keeps belongs to them and goes with them.
 - **Type-safe end to end:** mypy on the backend, strict TypeScript on the frontend, and an API client generated from the OpenAPI schema. CI fails if the two drift apart.
 - **Trust, but verify:** every map match gets a similarity score and is flagged when the name, distance or confidence looks wrong ([ADR 0003](docs/decisions/0003-verify-geocoding.md)).
 - **Measured, not guessed:** an evaluation harness reports precision, recall and F1; CI runs real frame selection and OCR on generated clips, and every backend test on real Postgres.

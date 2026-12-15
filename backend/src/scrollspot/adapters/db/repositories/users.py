@@ -15,6 +15,7 @@ class SqlUserRepository(_Repo):
         (user, created)."""
         now = _now()
         with self.session() as s, s.begin():
+            self._ensure_owner(s, identity.user_id)
             row = s.get(UserRow, identity.user_id, with_for_update=True)
             created = row is None
             if row is None:

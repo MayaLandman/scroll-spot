@@ -1,69 +1,160 @@
-"""Saved places ("my lists"), one JSON document per place."""
+"""Saved places ("my lists"): a row each, with its sources, its words in each language,
+its notes in linked lists and what a map says of it in rows of their own."""
 
 from __future__ import annotations
 
-from sqlalchemy import CursorResult, delete, select
+from typing import Any
 
-from scrollspot.adapters.db.repositories.base import _Repo
-from scrollspot.adapters.db.tables import PlaceRow
+from sqlalchemy import CursorResult, delete, select
+from sqlalchemy.orm import Session
+
+from scrollspot.adapters.db.repositories.base import _moment, _Repo, _seconds
+from scrollspot.adapters.db.tables import (
+    PlaceFactsRow,
+    PlaceListNoteRow,
+    PlaceSourceRow,
+    PlaceTextRow,
+    SavedPlaceRow,
+)
 from scrollspot.domain.library import NewPlace, SavedPlace, place_id
+
+COLUMNS = (
+    "name",
+    "category",
+    "city",
+    "country",
+    "country_code",
+    "city_local",
+    "address",
+    "why",
+    "quote",
+    "language",
+    "maps_url",
+    "lat",
+    "lon",
+    "google_place_id",
+    "in_google",
+)
+"""The place's facts kept as its own columns, by the same name in the model."""
+
+FACTS = (
+    "source",
+    "rating",
+    "rating_count",
+    "price_level",
+    "hours",
+    "phone",
+    "phone_display",
+    "website",
+    "reservable",
+)
+WORDS = ("name", "why", "city", "address")
+
+
+def to_model(row: SavedPlaceRow) -> SavedPlace:
+    facts: dict[str, Any] | None = None
+    if row.facts is not None:
+        facts = {f: getattr(row.facts, f) for f in FACTS}
+        facts["checked_at"] = _seconds(row.facts.checked_at)
+    return SavedPlace.model_validate(
+        {
+            "id": row.id,
+            **{c: getattr(row, c) for c in COLUMNS},
+            "saved_at": _seconds(row.saved_at),
+            "sources": [s.url for s in row.sources],
+            "localized": {t.language: {w: getattr(t, w) for w in WORDS} for t in row.texts},
+            "list_notes": {
+                n.list_id: {"google": n.google_note, "app": n.app_note} for n in row.list_notes
+            },
+            "facts": facts,
+        }
+    )
+
+
+def write(s: Session, row: SavedPlaceRow, place: SavedPlace) -> SavedPlaceRow:
+    """The place's every fact into its row and the rows of its own, replacing what they held."""
+    for column in COLUMNS:
+        setattr(row, column, getattr(place, column))
+    row.saved_at = _moment(place.saved_at)
+    key = {"owner_id": row.owner_id, "place_id": row.id}
+    # The old rows go first: a new one can have an old one's key (a source's position).
+    row.sources, row.texts, row.list_notes, row.facts = [], [], [], None
+    s.flush()
+    row.sources = [PlaceSourceRow(**key, position=i, url=u) for i, u in enumerate(place.sources)]
+    row.texts = [
+        PlaceTextRow(**key, language=lang, **{w: getattr(words, w) for w in WORDS})
+        for lang, words in place.localized.items()
+    ]
+    row.list_notes = [
+        PlaceListNoteRow(**key, list_id=list_id, google_note=note.google, app_note=note.app)
+        for list_id, note in place.list_notes.items()
+    ]
+    if place.facts is not None:
+        facts = place.facts.model_dump(mode="json", include=set(FACTS))
+        row.facts = PlaceFactsRow(**key, **facts, checked_at=_moment(place.facts.checked_at))
+    return row
+
+
+def _new(s: Session, place: SavedPlace, owner: str) -> SavedPlaceRow:
+    row = SavedPlaceRow(owner_id=owner, id=place.id)
+    s.add(row)
+    return write(s, row, place)
 
 
 class SqlPlaceRepository(_Repo):
     def owners(self) -> list[str]:
         """Everyone with saved places."""
         with self.session() as s:
-            return list(s.scalars(select(PlaceRow.owner).distinct()))
+            return list(s.scalars(select(SavedPlaceRow.owner_id).distinct()))
 
     def get(self, place_id: str, owner: str = "local") -> SavedPlace | None:
         with self.session() as s:
-            row = s.get(PlaceRow, (owner, place_id))
-            return SavedPlace.model_validate(row.data) if row else None
+            row = s.get(SavedPlaceRow, (owner, place_id))
+            return to_model(row) if row else None
 
     def all(self, owner: str = "local") -> list[SavedPlace]:
-        query = select(PlaceRow.data).where(PlaceRow.owner == owner)
+        query = (
+            select(SavedPlaceRow)
+            .where(SavedPlaceRow.owner_id == owner)
+            .order_by(SavedPlaceRow.saved_at.desc(), SavedPlaceRow.id)
+        )
         with self.session() as s:
-            rows = s.execute(query.order_by(PlaceRow.saved_at.desc())).scalars().all()
-        return [SavedPlace.model_validate(data) for data in rows]
+            return [to_model(row) for row in s.scalars(query)]
 
     def add(self, places: list[NewPlace], owner: str = "local") -> list[SavedPlace]:
         saved: list[SavedPlace] = []
         with self.session() as s, s.begin():
+            self._ensure_owner(s, owner)
             for new in places:
                 pid = place_id(new.name, new.city)
-                row = s.get(PlaceRow, (owner, pid), with_for_update=True)
-                if row is not None and not SavedPlace.model_validate(row.data).same_spot(new):
+                row = s.get(SavedPlaceRow, (owner, pid), with_for_update=True)
+                if row is not None and not to_model(row).same_spot(new):
                     pid = place_id(new.name, new.city, new.branch)
-                    row = s.get(PlaceRow, (owner, pid), with_for_update=True)
+                    row = s.get(SavedPlaceRow, (owner, pid), with_for_update=True)
                 if row is None:
                     place = SavedPlace.from_new(new, pid)
-                    s.add(
-                        PlaceRow(
-                            owner=owner,
-                            id=pid,
-                            saved_at=place.saved_at,
-                            data=place.model_dump(mode="json"),
-                        )
-                    )
+                    _new(s, place, owner)
                 else:
-                    place = SavedPlace.model_validate(row.data).merged_with(new)
-                    row.data = place.model_dump(mode="json")
+                    place = to_model(row).merged_with(new)
+                    write(s, row, place)
                 saved.append(place)
         return saved
 
     def update(self, place_id: str, owner: str = "local", **fields: object) -> SavedPlace | None:
         with self.session() as s, s.begin():
-            row = s.get(PlaceRow, (owner, place_id), with_for_update=True)
+            row = s.get(SavedPlaceRow, (owner, place_id), with_for_update=True)
             if row is None:
                 return None
-            place = SavedPlace.model_validate(row.data).model_copy(update=fields)
-            row.data = place.model_dump(mode="json")
+            place = to_model(row).model_copy(update=fields)
+            write(s, row, place)
             return place
 
     def delete(self, place_id: str, owner: str = "local") -> bool:
         with self.session() as s, s.begin():
             result: CursorResult = s.execute(  # type: ignore[assignment]
-                delete(PlaceRow).where(PlaceRow.owner == owner, PlaceRow.id == place_id)
+                delete(SavedPlaceRow).where(
+                    SavedPlaceRow.owner_id == owner, SavedPlaceRow.id == place_id
+                )
             )
             return bool(result.rowcount)
 
@@ -71,14 +162,17 @@ class SqlPlaceRepository(_Repo):
         """Move a guest's saved places into an account, merging places saved in both."""
         moved = 0
         with self.session() as s, s.begin():
-            rows = s.execute(select(PlaceRow).where(PlaceRow.owner == from_owner)).scalars().all()
-            for row in rows:
-                theirs = SavedPlace.model_validate(row.data)
-                existing = s.get(PlaceRow, (to_owner, row.id), with_for_update=True)
+            self._ensure_owner(s, to_owner)
+            rows = s.scalars(select(SavedPlaceRow).where(SavedPlaceRow.owner_id == from_owner))
+            for row in rows.all():
+                theirs = to_model(row)
+                existing = s.get(SavedPlaceRow, (to_owner, row.id), with_for_update=True)
+                s.delete(row)
+                s.flush()
                 if existing is None:
-                    s.add(PlaceRow(owner=to_owner, id=row.id, saved_at=row.saved_at, data=row.data))
+                    _new(s, theirs, to_owner)
                 else:
-                    mine = SavedPlace.model_validate(existing.data)
+                    mine = to_model(existing)
                     merged = mine.model_copy(
                         update={
                             "sources": list(dict.fromkeys(mine.sources + theirs.sources)),
@@ -86,7 +180,6 @@ class SqlPlaceRepository(_Repo):
                             "why": mine.why or theirs.why,
                         }
                     )
-                    existing.data = merged.model_dump(mode="json")
-                s.delete(row)
+                    write(s, existing, merged)
                 moved += 1
         return moved
