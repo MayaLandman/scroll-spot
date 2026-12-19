@@ -22,7 +22,7 @@ from scrollspot.domain.discovery import (
     google_ref,
 )
 from scrollspot.domain.geo import metres
-from scrollspot.domain.google import NAMES_PER_RESOLVE, NameQuery, similar_names
+from scrollspot.domain.google import NAMES_PER_RESOLVE, NameQuery, language_of, similar_names
 from scrollspot.domain.library import SavedPlace, has_hebrew
 from scrollspot.domain.ports import (
     CatalogRepository,
@@ -183,9 +183,12 @@ class Discovery:
             return None
 
     def details_of(self, place_id: str, owner: str, language: str) -> PlaceDetails | None:
-        """A saved place's details: by Google's id when known, otherwise (or when Google
-        doesn't answer) from the map's best match for its name at its pin. What is worth
-        keeping (Google's id, the rating, the hours) is kept on the place for its plans."""
+        """A saved place's details, in the reader's language: by Google's id when known,
+        otherwise (or when Google doesn't answer) from the map's best match for its name at
+        its pin. The match is searched in the language the name is in: a map names a place
+        in the reader's language ("Neve Tzedek Ice Cream" to an English reader), and
+        "גלידת נווה צדק" would match none of those names. What is worth keeping (Google's
+        id, the rating, the hours) is kept on the place, so it is found by id next time."""
         saved = self.places.get(place_id, owner)
         if saved is None or self.geocoder is None:
             return None
@@ -193,10 +196,11 @@ class Discovery:
         if saved.google_place_id:
             details = self.geocoder.details(google_ref(saved.google_place_id), language)
         if details is None and saved.lat is not None and saved.lon is not None:
+            named_in = language_of(saved.name)
             match = next(
                 (
                     f
-                    for f in self.geocoder.search(saved.name, (saved.lat, saved.lon), language, 5)
+                    for f in self.geocoder.search(saved.name, (saved.lat, saved.lon), named_in, 5)
                     if _is(saved, f)
                 ),
                 None,

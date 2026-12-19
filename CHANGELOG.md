@@ -52,6 +52,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - **Notes as a feature of their own**: writing or changing a place's note in the app, the marks and the comparison where a linked list's note differs, "Copy summary for Google Maps" (in rows, cards, the guided adding and a video's results) and the hints to paste notes in Google Maps. They weighed the app down. A place still shows why it was saved (a list's note comes in with it, and follows the list) and where it was saved from.
 
 ### Fixed
+- **A saved place's card shows its Google details in English too**: a place saved without a Google ID ("גלידת נווה צדק, נמל ת״א") is looked up in the language of its own name, then its details are fetched in the reader's; looked up in English, Google answered with English names that could not be matched to the Hebrew one, and the card showed only the name and address.
 - **The Vatican is counted in Rome**: a place there (the Vatican Museums) is in Rome, Italy, as a traveller counts it, not a country of its own with "Rome" inside; places saved so before are moved on the next sync. Its address stays as the map has it.
 - **Supermarkets are shops, not markets**, by their names ("Supermercato", "סופר", "מכולת") and their lists ("סופרים").
 - **A list being linked no longer shows as "0 in My lists, not in My lists yet"** while its places come in: it is kept once they are in (an empty one too).

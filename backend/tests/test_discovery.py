@@ -602,3 +602,47 @@ def test_places_are_described_from_wikipedia_in_the_readers_language(make_app) -
     discovery.translator = None
     discovery.encyclopedia._known.clear()
     assert about("Reggia", "it:Reggia") is None
+
+
+def test_a_saved_place_is_found_on_the_map_in_its_own_names_language(make_app) -> None:
+    """A place saved by its Hebrew name, opened by an English reader: the map names it
+    "Neve Tzedek Ice Cream" in English, so it is searched for in Hebrew, and its card comes
+    in English. Its Google id is kept, so the next time it is asked by id."""
+    from fastapi.testclient import TestClient
+
+    from scrollspot.domain.discovery import PlaceDetails
+
+    asked: list[tuple[str, str]] = []
+
+    class Maps:
+        def search(self, query, near=None, language="en", limit=10):
+            asked.append(("search", language))
+            name = "גלידת נווה צדק" if language == "he" else "Neve Tzedek Ice Cream"
+            return [_found(name, ref="google:G7", lat=32.0992, lon=34.775, google_place_id="G7")]
+
+        def details(self, ref, language="en"):
+            asked.append((ref, language))
+            return PlaceDetails(
+                ref=ref,
+                source="google",
+                name="Neve Tzedek Ice Cream",
+                lat=32.0992,
+                lon=34.775,
+                rating=4.7,
+                maps_url="m",
+                google_place_id="G7",
+            )
+
+    app = make_app()
+    client = TestClient(app)
+    place = {"name": "גלידת נווה צדק, נמל ת״א", "lat": 32.0991, "lon": 34.775, "maps_url": "m"}
+    [saved] = client.post("/api/places", json={"places": [place]}).json()
+    app.state.container.discovery.geocoder = Maps()
+
+    card = client.get(f"/api/places/{saved['id']}/details", params={"lang": "en"}).json()
+    assert card["rating"] == 4.7
+    assert asked == [("search", "he"), ("google:G7", "en")]
+    assert client.get("/api/places").json()[0]["google_place_id"] == "G7"
+    asked.clear()
+    client.get(f"/api/places/{saved['id']}/details", params={"lang": "en"})
+    assert asked == [("google:G7", "en")]
