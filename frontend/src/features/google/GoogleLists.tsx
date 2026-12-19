@@ -15,11 +15,10 @@ import {
 import { Button } from "../../components/Button";
 import { Choice } from "../../components/Choice";
 import { InfoTip } from "../../components/InfoTip";
-import { byName } from "../../lib/alphabet";
-import { listNamed, listTitle } from "../../lib/listTitle";
+import { listNamed } from "../../lib/listTitle";
 import { useI18n } from "../../i18n/context";
 import { categoryEmoji, categoryLabel } from "../../lib/categories";
-import { listsToCreate, type ListToCreate } from "../../lib/googleLists";
+import { linkedInOrder, listsToCreate, type ListToCreate } from "../../lib/googleLists";
 import { useKindOf } from "../lists/useKindOf";
 import { flag } from "../../lib/places";
 import { timeAgo } from "../../lib/time";
@@ -47,15 +46,13 @@ export function GoogleLists() {
   const { last, syncing, refresh } = useLiveGoogleSync(true);
   const [open, setOpen] = useState<string | null>(null);
   const [linking, setLinking] = useState(false);
-  // Many lists don't all show: the first few in the alphabet's order, the rest on asking
-  // (progressive disclosure, as "More suggestions" below does).
+  // Many lists don't all show: the first few, the rest on asking (progressive
+  // disclosure, as "More suggestions" below does). Lists with places that fit them come
+  // first, so what there is to do is in view.
   const [all, setAll] = useState(false);
   // Found by name, every list that goes by it shows, folded or not.
   const [name, setName] = useState("");
-  const alphabet = byName(lang);
-  const ordered = [...lists].sort((a, b) =>
-    alphabet(listTitle(a.list, lang), listTitle(b.list, lang)),
-  );
+  const ordered = linkedInOrder(lists, lang);
   const found = name.trim() ? ordered.filter((l) => listNamed(l.list, name)) : null;
   const shown = found ?? (all ? ordered : ordered.slice(0, LISTS_SHOWN));
   const hidden = found ? 0 : lists.length - LISTS_SHOWN;

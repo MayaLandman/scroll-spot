@@ -5,7 +5,7 @@ import type { SavedPlace } from "../api/client";
 import type { ListsBy } from "../api/preferences";
 import { savedPlace } from "../test/savedPlace";
 import type { Category } from "./categories";
-import { cityOfList, listsToCreate, shortlistOf } from "./googleLists";
+import { cityOfList, linkedInOrder, listsToCreate, shortlistOf } from "./googleLists";
 import { kindsBy } from "./kinds";
 import { strings } from "../i18n/strings";
 
@@ -128,5 +128,31 @@ describe("Google lists to create", () => {
     expect(links[0].place_ids).toEqual(["a", "b", "c"]);
     expect(links[0].count).toBe(2);
     expect(links[0].url).toContain("place_ids=GTwin,G3");
+  });
+});
+
+describe("linked lists in order", () => {
+  const titled = (title: string, suggested: string[] = [], he?: string) =>
+    ({
+      list: { id: title, title, titles: he ? { he } : {} },
+      suggested,
+    }) as unknown as LinkedList;
+  const order = (lists: LinkedList[], lang = "en") =>
+    linkedInOrder(lists, lang).map((l) => l.list.title);
+
+  it("puts the lists with places that fit them first, each group in the alphabet's order", () => {
+    const lists = [
+      titled("Cafés", ["p1", "p2", "p3"]),
+      titled("Attractions"),
+      titled("Street food", ["p4"]),
+      titled("Bagels"),
+      titled("Bars", ["p5"]),
+    ];
+    expect(order(lists)).toEqual(["Bars", "Cafés", "Street food", "Attractions", "Bagels"]);
+  });
+
+  it("orders by the title in the reader's language", () => {
+    const lists = [titled("Gelato", ["p1"], "גלידה"), titled("Bars", ["p2"], "ברים")];
+    expect(order(lists, "he")).toEqual(["Bars", "Gelato"]);
   });
 });

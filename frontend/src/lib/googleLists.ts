@@ -1,12 +1,24 @@
 import type { LinkedList, SaveToMaps } from "../api/google";
 import type { ListsBy } from "../api/preferences";
 import type { SavedPlace } from "../api/client";
+import { byName } from "./alphabet";
 import { cityKey, groupByCity, type CityGroup } from "./grouping";
 import { groupByKind, type Kind, type KindOf } from "./kinds";
+import { listTitle } from "./listTitle";
 
 /** Places Google Maps opens as one list to save (its shortlist link takes up to 20). */
 const SHORTLIST = 20;
 const MOST = 0.6;
+
+/** Linked lists in the order they show: first those with saved places that fit them
+ * (something to do there), then the rest, each in the alphabet's order. */
+export function linkedInOrder(lists: LinkedList[], lang: string): LinkedList[] {
+  const alphabet = byName(lang);
+  const waiting = (l: LinkedList) => (l.suggested.length > 0 ? 0 : 1);
+  return [...lists].sort(
+    (a, b) => waiting(a) - waiting(b) || alphabet(listTitle(a.list, lang), listTitle(b.list, lang)),
+  );
+}
 
 /** The city a linked list is in: the one most of the saved places in it share (by
  * `cityKey`). */
