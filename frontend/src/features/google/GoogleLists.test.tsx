@@ -81,9 +81,24 @@ describe("how lists are organised", () => {
     );
   };
 
+  const divide = (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(screen.getByRole("button", { name: /^How my lists are divided/ }));
+
+  it("waits behind a chip saying how they are divided now", async () => {
+    const user = userEvent.setup();
+    show("both");
+    expect(screen.queryByRole("radio")).toBeNull();
+    const chip = screen.getByRole("button", {
+      name: "How my lists are divided: By kind and city · general kinds",
+    });
+    await user.click(chip);
+    expect(screen.getByRole("dialog", { name: "How my lists are divided" })).toBeTruthy();
+  });
+
   it("is the user's to choose at any time, each choice with an example", async () => {
     const user = userEvent.setup();
     show("kind");
+    await divide(user);
     const kind = screen.getByRole("radio", { name: "Kind of place “Restaurants”" });
     expect(kind).toHaveProperty("checked", true);
     await user.click(screen.getByRole("radio", { name: /^City/ }));
@@ -93,6 +108,7 @@ describe("how lists are organised", () => {
   it("and how finely kinds are divided: generally, until the user says otherwise", async () => {
     const user = userEvent.setup();
     show("kind");
+    await divide(user);
     expect(screen.getByRole("group", { name: /Kinds of place in my lists/ })).toBeTruthy();
     expect(screen.getByRole("radio", { name: "General “Restaurants”" })).toHaveProperty(
       "checked",
@@ -133,6 +149,24 @@ describe("linked lists", () => {
     kind: null,
     kind_from: null,
     section: null,
+  });
+
+  it("ask how they are divided once, when the first one is linked", () => {
+    google.lists = [];
+    const { rerender } = render(
+      <I18nProvider lang="en">
+        <GoogleLists />
+      </I18nProvider>,
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    google.lists = [linked(1)];
+    rerender(
+      <I18nProvider lang="en">
+        <GoogleLists />
+      </I18nProvider>,
+    );
+    expect(screen.getByRole("dialog", { name: "How my lists are divided" })).toBeTruthy();
+    google.lists = [];
   });
 
   it("show six in the alphabet's order, and all of them on asking", async () => {

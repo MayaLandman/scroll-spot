@@ -1,3 +1,4 @@
+import type { KindsDetail, ListsBy } from "../api/preferences";
 import type { Category } from "../lib/categories";
 import type { CoverName } from "../features/trips/covers/art";
 
@@ -266,6 +267,13 @@ export const he = {
         place: "למשל ״רומא״. לפי זה נציע רשימות חדשות, ולכל רשימה מקומות שמורים באותה עיר.",
         both: "למשל ״מסעדות ברומא״. לפי זה נציע רשימות חדשות, ולכל רשימה מקומות מאותו סוג באותה עיר.",
       },
+    },
+    division: {
+      title: "איך הרשימות שלי מחולקות",
+      intro:
+        "כך נסדר את הרשימות שלי ונציע לכל רשימה בגוגל מפות את המקומות שמתאימים לה. אפשר לשנות בכל רגע, ושום דבר בגוגל מפות לא משתנה.",
+      now: (by: ListsBy, kinds: KindsDetail) =>
+        `${{ kind: "לפי סוג מקום", place: "לפי עיר", both: "לפי סוג ועיר" }[by]} · ${{ general: "חלוקה כללית", specific: "חלוקה מפורטת" }[kinds]}`,
     },
     kinds: {
       title: "סוגי המקומות ברשימות שלי",

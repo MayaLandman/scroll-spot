@@ -1,6 +1,6 @@
 import { clsx } from "clsx";
-import { ChevronDown, ChevronUp, Plus, RefreshCw, Search } from "lucide-react";
-import { useState } from "react";
+import { ChevronDown, ChevronUp, Plus, RefreshCw, Search, SlidersHorizontal } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 import { useGoogle, useLiveGoogleSync, type LinkedList } from "../../api/google";
 import { usePlaces } from "../../api/hooks";
@@ -15,6 +15,7 @@ import {
 import { Button } from "../../components/Button";
 import { Choice } from "../../components/Choice";
 import { InfoTip } from "../../components/InfoTip";
+import { Sheet } from "../../components/Sheet";
 import { listNamed } from "../../lib/listTitle";
 import { useI18n } from "../../i18n/context";
 import { categoryEmoji, categoryLabel } from "../../lib/categories";
@@ -46,6 +47,16 @@ export function GoogleLists() {
   const { last, syncing, refresh } = useLiveGoogleSync(true);
   const [open, setOpen] = useState<string | null>(null);
   const [linking, setLinking] = useState(false);
+  const [dividing, setDividing] = useState(false);
+  // How the lists are divided is asked once by itself, when the first list is linked:
+  // the moment the answer starts to matter. After that it waits behind its chip.
+  const loaded = useGoogle().data !== undefined;
+  const linkedBefore = useRef<number | null>(null);
+  useEffect(() => {
+    if (!loaded) return;
+    if (linkedBefore.current === 0 && lists.length > 0) setDividing(true);
+    linkedBefore.current = lists.length;
+  }, [loaded, lists.length]);
   // Many lists don't all show: the first few, the rest on asking (progressive
   // disclosure, as "More suggestions" below does). Lists with places that fit them come
   // first, so what there is to do is in view.
@@ -68,7 +79,6 @@ export function GoogleLists() {
           <span className="mt-2 block">{t.google.panelRich}</span>
         </InfoTip>
       </div>
-      <Division onChange={refresh} />
       {last && last.added > 0 && (
         <p className="px-1 text-[14px] font-semibold text-success">{t.google.added(last.added)}</p>
       )}
@@ -95,6 +105,7 @@ export function GoogleLists() {
               {t.google.live} · {t.google.synced(ago(newest, lang))}
               <RefreshCw className={clsx("size-3.5", syncing && "animate-spin")} aria-hidden />
             </button>
+            <DivisionChip onOpen={() => setDividing(true)} />
           </span>
           <Button
             variant="secondary"
@@ -106,15 +117,20 @@ export function GoogleLists() {
           </Button>
         </div>
       ) : (
-        <button
-          type="button"
-          onClick={() => setLinking((v) => !v)}
-          aria-expanded={linking}
-          className="flex min-h-32 w-full flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-hairline p-4 text-[15px] font-semibold text-secondary hover:border-accent hover:text-accent"
-        >
-          <Plus className="size-5" aria-hidden />
-          {t.google.addList}
-        </button>
+        <>
+          <div className="px-1">
+            <DivisionChip onOpen={() => setDividing(true)} />
+          </div>
+          <button
+            type="button"
+            onClick={() => setLinking((v) => !v)}
+            aria-expanded={linking}
+            className="flex min-h-32 w-full flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-hairline p-4 text-[15px] font-semibold text-secondary hover:border-accent hover:text-accent"
+          >
+            <Plus className="size-5" aria-hidden />
+            {t.google.addList}
+          </button>
+        </>
       )}
       {linking && <LinkListForm howOpen />}
       {lists.length > LISTS_SHOWN && (
@@ -163,7 +179,36 @@ export function GoogleLists() {
       )}
       <ListsToCreate lists={lists} />
       <ListSheet item={current} onClose={() => setOpen(null)} />
+      <Sheet
+        open={dividing}
+        onClose={() => setDividing(false)}
+        title={t.google.division.title}
+        closeLabel={t.guided.close}
+      >
+        <p className="mb-4 text-[15px] text-secondary">{t.google.division.intro}</p>
+        <Division onChange={refresh} />
+      </Sheet>
     </section>
+  );
+}
+
+/** How the lists are divided now, as a quiet chip beside the lists' own controls: a choice
+ * made once and rarely changed stays near what it shapes without standing above it
+ * (Apple's and Android's guidelines on settings). It opens the two questions. */
+function DivisionChip({ onOpen }: { onOpen: () => void }) {
+  const { t } = useI18n();
+  const prefs = usePreferences().data ?? DEFAULT_PREFERENCES;
+  const now = t.google.division.now(prefs.lists_by, prefs.kinds);
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={`${t.google.division.title}: ${now}`}
+      className="inline-flex items-center gap-2 rounded-full bg-surface px-3 py-1.5 text-[13px] font-semibold text-secondary ring-1 ring-hairline hover:text-ink"
+    >
+      <SlidersHorizontal className="size-3.5" aria-hidden />
+      {now}
+    </button>
   );
 }
 

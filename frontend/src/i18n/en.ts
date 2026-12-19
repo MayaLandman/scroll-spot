@@ -267,6 +267,13 @@ export const en: Strings = {
         both: "Like “Restaurants in Rome”. Lists to start follow it, and each list is offered places of its kind in its city.",
       },
     },
+    division: {
+      title: "How my lists are divided",
+      intro:
+        "This is how My lists are grouped, and which places are suggested for each of your Google Maps lists. Change it any time; nothing in Google Maps changes.",
+      now: (by, kinds) =>
+        `${{ kind: "By kind", place: "By city", both: "By kind and city" }[by]} · ${{ general: "general kinds", specific: "specific kinds" }[kinds]}`,
+    },
     kinds: {
       title: "Kinds of place in my lists",
       general: "General",
