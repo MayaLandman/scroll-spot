@@ -266,7 +266,13 @@ class NewPlace(PlaceFields):
             return self.google_place_id
         if self.lat is not None and self.lon is not None:
             return f"{self.lat:.4f},{self.lon:.4f}"
+        return _numbered_address(self.address)
+
+
+def _numbered_address(address: str | None) -> str | None:
+    if not address or not re.search(r"\b\d{1,5}\b", address):
         return None
+    return " ".join(re.findall(r"\w+", address.casefold()))
 
 
 FACTS_DAYS = 30
@@ -330,11 +336,12 @@ class SavedPlace(PlaceFields):
 
     def same_spot(self, new: NewPlace) -> bool:
         """Whether a place saved again by name is this one, not another branch: unless
-        Google's ids or the pins say they are apart, it is."""
+        Google ids, pins or explicit numbered addresses distinguish them, it is."""
         if self.google_place_id and new.google_place_id:
             return self.google_place_id == new.google_place_id
         if self.lat is None or self.lon is None or new.lat is None or new.lon is None:
-            return True
+            a, b = _numbered_address(self.address), _numbered_address(new.address)
+            return not (a and b and a != b)
         return metres((self.lat, self.lon), (new.lat, new.lon)) <= BRANCH_METRES
 
     def merged_with(self, new: NewPlace) -> SavedPlace:

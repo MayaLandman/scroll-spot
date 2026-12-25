@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Sequence
+from statistics import median
 from typing import Literal, cast
 
 from scrollspot.domain.covers import BY_HAND, COVER_RULE, SEASONAL, CoverName
@@ -38,11 +39,46 @@ class TripService:
         """A new trip starts with every saved place at its destination on the shortlist,
         and the map centred on the destination before any place is added."""
         saved = self.places.all(owner)
-        shortlist = [p.id for p in reversed(saved) if destination.includes(p)]
-        where = self._located(destination).with_known_names()
+        matches = [p for p in reversed(saved) if destination.includes(p)]
+        where = self._located(self._saved_city(destination, matches)).with_known_names()
+        codes = {p.country_code for p in matches if p.country_code}
+        if len(codes) > 1:
+            # Never merge homonymous cities when a free-text search is ambiguous.
+            matches = [
+                p for p in matches if where.country_code and p.country_code == where.country_code
+            ]
+        shortlist = [p.id for p in matches]
         trip = Trip(title=title, destination=where, **dates.model_dump())
         trip = trip.with_places(shortlist, day=None)
         return self.trips.save(self.with_cover(trip, saved), owner)
+
+    @staticmethod
+    def _saved_city(destination: Destination, matches: Sequence[SavedPlace]) -> Destination:
+        """Use a unique saved city before asking a global geocoder about a bare name."""
+        if destination.lat is not None or destination.region:
+            return destination
+        if not destination.city and destination.country_code:
+            return destination  # A whole country was selected.
+        city = destination.city or destination.label
+        by_city = Destination(label=city, city=city, country_code=destination.country_code)
+        cities = [p for p in matches if by_city.includes(p) and p.country_code]
+        if len({p.country_code for p in cities}) != 1:
+            return destination
+        names = dict(destination.names)
+        for lang in ("en", "he"):
+            for place in cities:
+                if name := place.city_in(lang):
+                    names.setdefault(lang, name)
+                    break
+        updates: dict[str, object] = {
+            "city": destination.city or cities[0].city or city,
+            "country_code": cities[0].country_code,
+            "names": names,
+        }
+        pins = [(p.lat, p.lon) for p in cities if p.lat is not None and p.lon is not None]
+        if pins:
+            updates.update(lat=median(x for x, _ in pins), lon=median(y for _, y in pins))
+        return destination.model_copy(update=updates)
 
     def get(self, trip_id: str, owner: str) -> Trip:
         trip = self.trips.get(trip_id, owner)
@@ -59,6 +95,8 @@ class TripService:
         if self.geocoder is None or destination.lat is not None:
             return destination
         query = destination.city or destination.label
+        if destination.city and destination.country_code:
+            query = f"{query}, {destination.country_code}"
         try:
             point = self.geocoder.locate_address(query)
         except Exception as e:

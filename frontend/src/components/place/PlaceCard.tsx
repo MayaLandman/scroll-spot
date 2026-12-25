@@ -1,3 +1,4 @@
+import { PhotoCredit } from "./PhotoCredit";
 import { clsx } from "clsx";
 import {
   CalendarCheck,
@@ -86,11 +87,12 @@ export function PlaceCard({
   const fresh = place.checkedAt != null && now - place.checkedAt < FRESH_DAYS * DAY_SECONDS;
   const details = usePlaceDetails(place.details, lang, !listed || (seen && !fresh));
   const d = details.data;
-  const about = usePlaceAbout(listed ? undefined : d, lang);
+  const lookup = seen && !place.photo && !d?.photo ? place.photoLookup : undefined;
+  const about = usePlaceAbout(listed ? lookup : d, listed ? "en" : lang);
   const loading = details.isLoading;
   const summary = listed ? null : (d?.summary ?? about.data?.summary);
   const summaryUrl = d?.summary ? d.summary_url : about.data?.summary_url;
-  const photo = d?.photo ?? about.data?.photo;
+  const photo = d?.photo ?? place.photo ?? about.data?.photo;
   const hours = d?.hours ?? place.hours;
   const rating = d?.rating ?? place.rating;
   const address = d?.address ?? place.address ?? place.city;
@@ -111,7 +113,7 @@ export function PlaceCard({
         "rounded-3xl bg-surface p-4 text-[15px] ring-1 ring-hairline",
         inline || listed
           ? "shadow-[var(--shadow-card)]"
-          : "max-h-[62dvh] overflow-y-auto shadow-[0_18px_40px_-18px_rgb(31_42_29_/_0.45)]",
+          : "max-h-[62dvh] overflow-y-auto shadow-[0_18px_40px_-18px_rgb(56_40_33_/_0.45)]",
       )}
     >
       <header className="flex gap-3">
@@ -273,7 +275,7 @@ export function PlaceCard({
         {tools && <span className="ms-auto flex items-center gap-2">{tools}</span>}
       </div>
 
-      {(pager || source) && (
+      {(pager || source || photo?.credit) && (
         <footer className="mt-3 flex items-center justify-between gap-3 text-[12px] text-tertiary">
           {pager ? (
             <span className="flex items-center gap-1">
@@ -302,21 +304,11 @@ export function PlaceCard({
           ) : (
             <span />
           )}
-          {source && (
+          {(source || photo?.credit) && (
             <span className="text-end">
-              {source === "google" ? t.place.sourceGoogle : t.place.sourceOsm}
-              {d?.photo?.credit && (
-                <>
-                  {" · "}
-                  {d.photo.credit_url ? (
-                    <a href={d.photo.credit_url} target="_blank" rel="noreferrer">
-                      {t.place.photoBy(d.photo.credit)}
-                    </a>
-                  ) : (
-                    t.place.photoBy(d.photo.credit)
-                  )}
-                </>
-              )}
+              {source && (source === "google" ? t.place.sourceGoogle : t.place.sourceOsm)}
+              {source && photo?.credit && " · "}
+              {photo && <PhotoCredit photo={photo} />}
             </span>
           )}
         </footer>

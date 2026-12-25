@@ -1,5 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-27 -27 54 54">
-  <!-- The ScrollSpot mark: a feed that winds down onto a map pin. Same drawing as src/app/Logo.tsx. -->
-  <path d="M-3.7 -22.8A24 24 0 0 1 20.2 1.2A21.5 21.5 0 0 1 -1.2 22.8A19 19 0 0 1 -20.2 3.8A16.5 16.5 0 0 1 -3.8 -12.8A14 14 0 0 1 10.2 1.2A11.5 11.5 0 0 1 -1.2 12.8" fill="none" stroke="#8FA67F" stroke-width="6" stroke-linecap="round"/>
-  <path d="M-2.5 8.5C-4.7 5.6 -7.1 3 -7.1 0.6A4.6 4.6 0 1 1 2.1 0.6C2.1 3 -0.3 5.6 -2.5 8.5ZM-2.5 -1.2A1.8 1.8 0 1 0 -2.5 2.4A1.8 1.8 0 1 0 -2.5 -1.2Z" fill="#4E6547" fill-rule="evenodd"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="512" height="512">
+  <title>ScrollSpot</title>
+  <!-- Cream road and ring with a terracotta destination. -->
+  <path fill="#faf8f4" d="M35 86L43 93C68 76 68 64 51 58C34 52 48 46 68 42C36 44 16 57 38 67C49 72 46 77 35 86Z"/>
+  <circle cx="50" cy="25" r="14.2" fill="#faf8f4"/>
+  <path fill="#382821" fill-rule="evenodd" d="M50 2C74 2 92 19 92 42C92 62 72 82 53 96Q50 99 47 96L43 93C68 76 68 64 51 58C34 52 48 46 68 42C36 44 16 57 38 67C49 72 46 77 35 86C21 73 8 57 8 42C8 19 26 2 50 2ZM50 11a14 14 0 1 0 0 28a14 14 0 1 0 0-28Z"/>
+  <circle cx="50" cy="25" r="8.3" fill="#ab4528"/>
 </svg>

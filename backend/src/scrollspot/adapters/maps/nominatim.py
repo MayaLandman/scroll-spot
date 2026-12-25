@@ -13,7 +13,10 @@ import httpx
 from scrollspot.adapters.maps.matching import (
     NOT_VENUES,
     VENUES,
+    branch_matches,
+    choose_branch,
     landmark_query,
+    numbered,
     place_search_url,
     queries,
     same_name,
@@ -25,6 +28,7 @@ from scrollspot.domain.hours import parse_osm_hours
 from scrollspot.domain.library import Locality, category_of
 from scrollspot.domain.models import GeoMatch, Place
 from scrollspot.domain.trips import Destination
+from scrollspot.domain.verify import haversine_km
 
 # Nominatim's special phrases for each kind: "[restaurant]" in a bounded box lists the
 # restaurants inside it.
@@ -76,9 +80,25 @@ def _first_of(tags: dict[str, str], *keys: str) -> str | None:
 
 def _plausible(place: Place, hit: dict[str, Any]) -> bool:
     """Whether a hit can be the place: the right kind of thing, by name."""
-    if place.category in VENUES and hit.get("category") in NOT_VENUES:
+    if (place.category in VENUES or (place.quote or "").startswith("@")) and hit.get(
+        "category"
+    ) in NOT_VENUES:
         return False
-    return same_name(place, hit.get("name"))
+    if place.name.startswith(("רחוב ", "סמטת ")) and hit.get("category") not in (
+        None,
+        "highway",
+        "place",
+    ):
+        return False
+    if place.name.startswith(("שוק ", "השוק ")) and hit.get("type") in (
+        "restaurant",
+        "cafe",
+        "fast_food",
+    ):
+        return False
+    return same_name(place, hit.get("name")) and branch_matches(
+        place, _name(hit), hit.get("display_name") or street_address(hit)
+    )
 
 
 def _ref(hit: dict[str, Any]) -> str:
@@ -245,8 +265,30 @@ class NominatimGeocoder:
 
     def locate(self, place: Place) -> GeoMatch | None:
         for query in queries(place):
-            hit = self._first(query)
-            if hit and _plausible(place, hit):
+            hits = self._get("search", q=query, limit=5)
+            valid = [h for h in hits if _plausible(place, h)]
+            # A global namesake cannot override explicit locality evidence.
+            if place.city and place.city not in query:
+                valid = [
+                    h
+                    for h in valid
+                    if place.city.casefold() in (h.get("display_name") or "").casefold()
+                ]
+            if len(valid) > 1 and (not place.city or place.name.startswith(("רחוב ", "סמטת "))):
+                first = valid[0]
+                radius = 1.5 if place.name.startswith(("רחוב ", "סמטת ")) else 30
+                if any(
+                    haversine_km(
+                        float(first["lat"]), float(first["lon"]), float(h["lat"]), float(h["lon"])
+                    )
+                    > radius
+                    for h in valid[1:]
+                ):
+                    return None
+            hit = choose_branch(place, valid, "display_name")
+            if valid and not hit:
+                return None
+            if hit:
                 return GeoMatch(
                     provider="nominatim",
                     name=hit.get("name") or place.name,
@@ -256,7 +298,7 @@ class NominatimGeocoder:
                     maps_url=place_search_url(place, street_address(hit)),
                     place_id=_ref(hit),
                 )
-        landmark = landmark_query(place)
+        landmark = None if numbered(place.address_hint) else landmark_query(place)
         hit = self._first(landmark) if landmark else None
         if hit:
             return GeoMatch(

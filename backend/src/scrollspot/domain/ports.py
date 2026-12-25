@@ -8,6 +8,7 @@ the composition root only (`scrollspot.bootstrap`).
 from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
+from datetime import datetime
 from pathlib import Path
 from typing import NamedTuple, Protocol
 
@@ -28,7 +29,7 @@ from scrollspot.domain.models import (
     Transcript,
 )
 from scrollspot.domain.preferences import Preferences
-from scrollspot.domain.trips import Destination, TravelMode, Trip
+from scrollspot.domain.trips import Destination, TravelMode, TravelTime, Trip
 from scrollspot.domain.users import Identity, User
 
 
@@ -175,6 +176,16 @@ class Router(Protocol):
         self, points: list[tuple[float, float]], mode: TravelMode
     ) -> list[tuple[float, float]] | None: ...
 
+    def timings(
+        self,
+        points: list[tuple[float, float]],
+        mode: TravelMode,
+    ) -> list[TravelTime]: ...
+
+    def transit(
+        self, origin: tuple[float, float], destination: tuple[float, float], departure: datetime
+    ) -> TravelTime | None: ...
+
 
 class Extractor(Protocol):
     """A model that reads a post (its text, speech and frames) for the places in it."""
@@ -233,13 +244,13 @@ class PipelineStages(Protocol):
         """The video's sound, ready to transcribe; None when it has none."""
         ...
 
-    def transcribe(self, audio: Path) -> Transcript: ...
+    def transcribe(self, audio: Path, *, hebrew_hint: bool = False) -> Transcript: ...
 
     def frames(self, video: Path | None, images: list[Path], workdir: Path) -> list[Frame]:
         """The frames worth reading in a video, and every picture of a carousel."""
         ...
 
-    def read_text(self, frames: list[Frame]) -> list[Frame]:
+    def read_text(self, frames: list[Frame], *, hebrew: bool = False) -> list[Frame]:
         """The frames with the text on them read (OCR)."""
         ...
 

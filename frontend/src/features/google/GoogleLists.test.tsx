@@ -118,6 +118,15 @@ describe("how lists are organised", () => {
     expect(preferences.set).toHaveBeenCalledWith({ kinds: "specific" }, expect.anything());
   });
 
+  it("shows one city list without an irrelevant kind selector", async () => {
+    const user = userEvent.setup();
+    show("place");
+    await user.click(screen.getByRole("button", { name: "How my lists are divided: By city" }));
+    expect(screen.queryByRole("group", { name: /Kinds of place/ })).toBeNull();
+    expect(screen.getByText(/One suggested list per city/)).toBeTruthy();
+    expect(screen.getAllByRole("radio")).toHaveLength(3);
+  });
+
   it("decides the lists suggested to start", () => {
     show("place");
     expect(screen.getByText(/Rome · 15 saved/)).toBeTruthy();

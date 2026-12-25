@@ -56,14 +56,44 @@ def load_wav(path: Path):
     return np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0
 
 
-def transcribe(audio: Path, model_name: str = "small", device: str | None = None) -> Transcript:
+def transcribe(
+    audio: Path, model_name: str = "small", device: str | None = None, *, hebrew_hint: bool = False
+) -> Transcript:
     if device is None:
         from scrollspot.core.config import get_settings
 
         device = get_settings().whisper_device
     model = _load_model(model_name, device)
     # VAD skips the music-only parts that make Whisper hallucinate lyrics.
-    segments, info = model.transcribe(load_wav(audio), vad_filter=True, beam_size=5)
+    samples = load_wav(audio)
+    segments, info = model.transcribe(
+        samples, vad_filter=True, beam_size=3, condition_on_previous_text=False
+    )
+    # Language identification is weak on short clips. Do not override confident foreign speech.
+    if hebrew_hint and info.language != "he" and info.language_probability < 0.65:
+        segments, info = model.transcribe(
+            samples, language="he", vad_filter=True, beam_size=3, condition_on_previous_text=False
+        )
+    segments = list(segments)
+    # Quiet narration can be lost to VAD. Retry only short Hebrew clips with
+    # detected speech, and never force the language on confident foreign audio.
+    if (
+        hebrew_hint
+        and info.language == "he"
+        and len(samples) <= 16000 * 180
+        and (not segments or all(s.no_speech_prob >= 0.8 for s in segments))
+        and getattr(info, "duration_after_vad", 0) >= 2
+    ):
+        retry, _ = model.transcribe(
+            samples,
+            language="he",
+            vad_filter=True,
+            vad_parameters={"threshold": 0.32},
+            beam_size=5,
+            condition_on_previous_text=False,
+            no_speech_threshold=0.5,
+        )
+        segments = [s for s in retry if s.avg_logprob > -0.85 and s.no_speech_prob < 0.5]
     result = Transcript(
         language=info.language,
         segments=[

@@ -93,6 +93,9 @@ class Pipeline:
 
         key = cache_key(
             url,
+            extraction_version=4,
+            whisper_model=self.settings.whisper_model if options.transcribe else None,
+            hebrew_ocr=bool(self.settings.hebrew_ocr_dir),
             language=self.settings.output_language,
             transcribe=options.transcribe,
             ocr=options.ocr,
@@ -197,7 +200,10 @@ class Pipeline:
         warnings: list[str],
     ) -> Extraction:
         try:
-            return extractor.extract(post, transcript, frames)
+            result = extractor.extract(post, transcript, frames)
+            if result.partial:
+                warnings.append("Incomplete model reply, only complete places retained")
+            return result
         except Exception as exc:
             if not draft.places:
                 raise
@@ -257,7 +263,16 @@ class Pipeline:
                 return None
             try:
                 audio = self.stages.audio(post.video_path, wd)
-                return None if audio is None else self.stages.transcribe(audio)
+                return (
+                    None
+                    if audio is None
+                    else self.stages.transcribe(
+                        audio,
+                        hebrew_hint=bool(
+                            re.search("[א-ת]", (post.title or "") + " " + post.description)
+                        ),
+                    )
+                )
             except Exception as exc:
                 warnings.append(f"transcription skipped: {exc}")
                 return None
@@ -267,7 +282,12 @@ class Pipeline:
             frames = self.stages.frames(post.video_path, post.image_paths, wd)
             if options.ocr and frames:
                 try:
-                    frames = self.stages.read_text(frames)
+                    frames = self.stages.read_text(
+                        frames,
+                        hebrew=bool(
+                            re.search("[א-ת]", (post.title or "") + " " + post.description)
+                        ),
+                    )
                 except Exception as exc:
                     warnings.append(f"OCR skipped: {exc}")
             return frames

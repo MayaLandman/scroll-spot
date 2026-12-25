@@ -2,6 +2,27 @@ import { X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
+// Only the top sheet handles focus and Escape (a place can open a video sheet).
+const panels: HTMLDivElement[] = [];
+let previousOverflow = "";
+
+function focusable(panel: HTMLDivElement): HTMLElement[] {
+  return Array.from(
+    panel.querySelectorAll<HTMLElement>(
+      "a[href], button, input, select, textarea, iframe, [tabindex]",
+    ),
+  ).filter((element) => {
+    if (element.tabIndex < 0 || element.matches(":disabled") || element.closest("[hidden], [inert]"))
+      return false;
+    for (let current: HTMLElement | null = element; current; current = current.parentElement) {
+      const style = getComputedStyle(current);
+      if (style.display === "none" || style.visibility === "hidden") return false;
+      if (current === panel) break;
+    }
+    return true;
+  });
+}
+
 /** A bottom sheet on phones, a centered panel on larger screens. Esc and the backdrop close it.
  * It is drawn at the end of the page's body, outside whatever opened it: inside a column
  * with its own layer (sticky, transformed), the page behind would show through it. A long
@@ -23,31 +44,66 @@ export function Sheet({
   children: ReactNode;
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const element = panel.current;
+    if (!open || !element) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (panels.length === 0) {
+      previousOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+    }
+    panels.push(element);
+    const isTop = () => panels.at(-1) === element;
+    const onKey = (event: KeyboardEvent) => {
+      if (!isTop() || event.defaultPrevented) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        close.current();
+      } else if (event.key === "Tab") {
+        const items = focusable(element);
+        const first = items[0] ?? element;
+        const last = items.at(-1) ?? element;
+        const active = document.activeElement;
+        if (
+          active === element ||
+          !element.contains(active) ||
+          (event.shiftKey ? active === first : active === last)
+        ) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
+      }
+    };
+    const onFocus = (event: FocusEvent) => {
+      if (isTop() && event.target instanceof Node && !element.contains(event.target))
+        element.focus();
+    };
     document.addEventListener("keydown", onKey);
-    // Focus comes into the sheet, unless a field in it took it already (autoFocus): this
-    // runs again whenever the opener re-renders, and must not pull focus off what is typed.
-    if (!panel.current?.contains(document.activeElement)) panel.current?.focus();
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-
-  useEffect(() => {
-    if (!open) return;
-    const { style } = document.body;
-    const before = style.overflow;
-    style.overflow = "hidden";
+    document.addEventListener("focusin", onFocus);
+    if (!element.contains(document.activeElement)) element.focus();
     return () => {
-      style.overflow = before;
+      const wasTop = isTop();
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("focusin", onFocus);
+      panels.splice(panels.indexOf(element), 1);
+      if (panels.length === 0) document.body.style.overflow = previousOverflow;
+      if (wasTop) {
+        const top = panels.at(-1);
+        if (opener?.isConnected && (!top || top.contains(opener))) opener.focus();
+        else top?.focus();
+      }
     };
   }, [open]);
 
   if (!open) return null;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
-      <div className="backdrop absolute inset-0 bg-black/35" onClick={onClose} aria-hidden />
+      <div className="backdrop absolute inset-0 bg-ink/35" onClick={onClose} aria-hidden />
       <div
         ref={panel}
         role="dialog"

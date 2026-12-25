@@ -1,4 +1,4 @@
-import { Paintbrush, Sparkles } from "lucide-react";
+import { Paintbrush, Square } from "lucide-react";
 import { useState } from "react";
 
 import { useTripChanges, type TripDetail } from "../../api/trips";
@@ -9,8 +9,7 @@ import { TripCover } from "./TripCover";
 
 const NAMES = Object.keys(ART) as CoverName[];
 
-/** The cover is chosen for the trip (its destination, and the season where that decides
- * it); this picks one by hand instead, kept as chosen, or gives the choice back. */
+/** An optional illustration chosen by the user. The default has no artwork. */
 export function CoverPicker({ trip }: { trip: TripDetail }) {
   const { t } = useI18n();
   const { patch } = useTripChanges(trip.id);
@@ -24,7 +23,7 @@ export function CoverPicker({ trip }: { trip: TripDetail }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="absolute end-3 top-3 z-10 inline-flex h-9 items-center gap-1.5 rounded-full bg-surface/90 px-3 text-[13px] font-semibold shadow-[var(--shadow-card)] backdrop-blur hover:bg-surface"
+        className="ms-auto inline-flex h-9 items-center gap-1.5 rounded-full px-2 text-[13px] font-semibold text-secondary hover:bg-soft"
       >
         <Paintbrush className="size-4" aria-hidden />
         {t.trips.changeCover}
@@ -42,7 +41,7 @@ export function CoverPicker({ trip }: { trip: TripDetail }) {
             aria-pressed={trip.cover_chosen_for !== "by hand"}
             className="flex w-full items-center gap-3 rounded-2xl bg-soft px-4 py-3 text-start font-semibold hover:bg-fill aria-pressed:ring-2 aria-pressed:ring-accent"
           >
-            <Sparkles className="size-5 shrink-0 text-accent" aria-hidden />
+            <Square className="size-5 shrink-0 text-accent" aria-hidden />
             {t.trips.coverAuto}
           </button>
           <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">

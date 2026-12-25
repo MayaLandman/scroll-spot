@@ -277,6 +277,9 @@ class TripStopRow(Base):
     position: Mapped[int] = mapped_column(Integer)
     place_id: Mapped[str] = mapped_column(Text)
     day: Mapped[int | None] = mapped_column(Integer)
+    visit_start: Mapped[int | None] = mapped_column(Integer)
+    visit_end: Mapped[int | None] = mapped_column(Integer)
+    incoming: Mapped[dict[str, Any] | None] = mapped_column(JsonType)
 
     __table_args__ = (
         CheckConstraint("position >= 0", name="position"),

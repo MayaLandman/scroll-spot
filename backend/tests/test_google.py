@@ -138,6 +138,47 @@ def test_reader_follows_the_share_link_and_reads_the_list() -> None:
     assert "placelists/list/LIST1?token=TOK" in unquote(str(calls[-1].url))
 
 
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://127.0.0.1/internal",
+        "https://evilgoogle.com/maps/placelists/list/LIST1",
+        "https://google.example/maps/placelists/list/LIST1",
+        "https://www.google.com@127.0.0.1/maps/placelists/list/LIST1",
+        "https://www.google.com:8443/maps/placelists/list/LIST1",
+    ],
+)
+def test_reader_rejects_untrusted_links_before_any_request(url: str) -> None:
+    calls = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(200)
+
+    reader = GoogleListReader(httpx.Client(transport=httpx.MockTransport(answer)))
+    with pytest.raises(ListUnavailable):
+        reader.read(url)
+    assert calls == []
+
+
+def test_reader_rejects_untrusted_redirects_even_with_an_auto_redirect_client() -> None:
+    calls = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(302, headers={"Location": "http://127.0.0.1/internal"})
+
+    reader = GoogleListReader(
+        httpx.Client(
+            transport=httpx.MockTransport(answer),
+            follow_redirects=True,
+        )
+    )
+    with pytest.raises(ListUnavailable):
+        reader.read("https://maps.app.goo.gl/abc")
+    assert len(calls) == 1
+
+
 def test_reader_fails_softly() -> None:
     def broken(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, text=")]}'\n[[]]")

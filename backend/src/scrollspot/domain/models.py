@@ -212,3 +212,4 @@ class Extraction:
     summary: str = ""
     places: list[Place] = field(default_factory=list)
     usage: LLMUsage | None = None
+    partial: bool = False

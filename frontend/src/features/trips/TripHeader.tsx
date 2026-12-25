@@ -13,6 +13,7 @@ import {
   dayColor,
   destinationName,
   formatRange,
+  hasCustomCover,
   shortDay,
   tripDays,
   tripTitle,
@@ -27,18 +28,23 @@ export function TripHeader({
   google,
   focusedDay,
   onDay,
+  editing,
+  onEdit,
+  preview,
 }: {
   trip: TripDetail;
   google?: ReactNode;
   focusedDay?: number | null;
   onDay?: (day: number) => void;
+  editing: boolean;
+  onEdit: (editing: boolean) => void;
+  preview: boolean;
 }) {
   const { t, lang } = useI18n();
   const { patch } = useTripChanges(trip.id);
   const places = usePlaces().data;
   const shown = tripTitle(trip, lang, places);
   const [title, setTitle] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
   const days = tripDays(trip);
 
   // The field shows the trip's name in the app's language until the user types one.
@@ -48,13 +54,14 @@ export function TripHeader({
     setTitle(null);
   };
 
+  const custom = hasCustomCover(trip);
   return (
-    <header className="space-y-0">
-      <TripCover trip={trip} className="h-44 sm:h-52">
-        <span className="sr-only">{destinationName(trip.destination, lang, places)}</span>
-        <CoverPicker trip={trip} />
-      </TripCover>
-      <div className="relative mx-4 -mt-20 space-y-4 rounded-3xl bg-surface p-5 shadow-[var(--shadow-card)] ring-1 ring-hairline sm:mx-6 sm:p-6">
+    <header>
+      <span className="sr-only">{destinationName(trip.destination, lang, places)}</span>
+      {custom && <TripCover trip={trip} className="h-36 sm:h-44" />}
+      <div
+        className={`relative mx-4 ${custom ? "-mt-10" : "mt-1"} space-y-2.5 rounded-3xl bg-surface p-4 shadow-[var(--shadow-card)] ring-1 ring-hairline sm:mx-6 sm:p-5`}
+      >
         <div className="flex items-center gap-3">
           {flag(trip.destination.country_code) && (
             <span aria-hidden className="text-[28px]">
@@ -63,18 +70,20 @@ export function TripHeader({
           )}
           <input
             value={title ?? shown}
+            readOnly={preview}
             onChange={(e) => setTitle(e.target.value)}
             onBlur={rename}
             onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
             aria-label={t.trips.title}
             maxLength={120}
-            className="min-w-0 flex-1 rounded-xl bg-transparent font-[family-name:var(--font-display)] text-[30px] font-semibold leading-tight outline-none focus:bg-soft sm:text-[36px]"
+            className="min-w-0 flex-1 rounded-xl bg-transparent font-sans text-[28px] font-bold leading-tight outline-none focus:bg-soft sm:text-[32px]"
           />
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[15px] text-secondary">
           <button
             type="button"
-            onClick={() => setEditing((v) => !v)}
+            disabled={preview}
+            onClick={() => onEdit(!editing)}
             aria-expanded={editing}
             className="flex items-center gap-1.5 rounded-full font-semibold text-ink hover:text-accent"
           >
@@ -85,9 +94,10 @@ export function TripHeader({
           </button>
           {days.length > 0 && <span>{t.trips.days(days.length)}</span>}
           <span>{t.trips.places(trip.stops.length)}</span>
+          {!preview && <CoverPicker trip={trip} />}
         </div>
-        {editing && <DatesForm trip={trip} onDone={() => setEditing(false)} />}
-        {google && <div className="flex flex-wrap gap-2">{google}</div>}
+        {editing && <DatesForm trip={trip} onDone={() => onEdit(false)} />}
+        {google && !preview && <div className="flex flex-wrap gap-2">{google}</div>}
         {days.length > 1 && (
           <nav className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5">
             {days.map((date, i) => (
@@ -120,7 +130,7 @@ function DatesForm({ trip, onDone }: { trip: TripDetail; onDone: () => void }) {
   const shorter = tripDays({ start_date: from || null, end_date: to || null }).length;
 
   return (
-    <div className="space-y-3 rounded-2xl bg-soft p-4">
+    <div id="trip-dates" className="space-y-3 rounded-2xl bg-soft p-3">
       <DateRangeField
         start={start}
         end={end}
@@ -131,6 +141,14 @@ function DatesForm({ trip, onDone }: { trip: TripDetail; onDone: () => void }) {
       />
       {trip.stops.some((s) => s.day !== null && s.day >= shorter) && (
         <p className="text-[14px] text-secondary">{t.trips.shorter}</p>
+      )}
+      {trip.start_date !== from && trip.stops.some((s) => s.visit) && (
+        <p className="text-sm text-secondary">{t.planner.dateWarning}</p>
+      )}
+      {dates.isError && (
+        <p role="alert" className="text-sm">
+          {t.errors.generic}
+        </p>
       )}
       <div className="flex flex-wrap gap-2">
         <Button disabled={!from || dates.isPending} onClick={() => save(from, to)}>

@@ -16,7 +16,10 @@ backend/examples/eval/synthetic/
 report.json
 
 # frontend
+/npm-cache/
 node_modules/
 frontend/dist/
 *.tsbuildinfo
 backend/src/scrollspot/api/web/
+
+/backend/.hebrew-ocr/

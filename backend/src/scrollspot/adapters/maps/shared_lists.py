@@ -12,7 +12,7 @@ import logging
 import re
 import secrets
 import unicodedata
-from urllib.parse import parse_qs, quote, unquote, urlencode, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlencode, urljoin, urlparse
 
 import httpx
 
@@ -31,12 +31,40 @@ BROWSER_UA = (
 )
 
 
+MAP_HOSTS = {
+    "google.com",
+    "www.google.com",
+    "maps.google.com",
+    "google.co.il",
+    "www.google.co.il",
+    "maps.google.co.il",
+}
+"""Supported Google Maps hosts. New regional domains need explicit review, never a
+pattern that also accepts an unrelated domain called 'google' under an arbitrary TLD."""
+
+
+def _allowed_url(url: str, *, consent: bool = False) -> bool:
+    try:
+        parts = urlparse(url)
+        if (
+            parts.scheme != "https"
+            or parts.username
+            or parts.password
+            or parts.port not in (None, 443)
+        ):
+            return False
+        host = parts.hostname or ""
+        return (
+            host in {"maps.app.goo.gl", "goo.gl"}
+            or (host in MAP_HOSTS and parts.path.startswith("/maps"))
+            or (consent and host == "consent.google.com")
+        )
+    except ValueError:
+        return False
+
+
 def is_maps_link(url: str) -> bool:
-    host = urlparse(url).hostname or ""
-    path = urlparse(url).path
-    return host in {"maps.app.goo.gl", "goo.gl"} or (
-        host.endswith("google.com") and path.startswith("/maps")
-    )
+    return _allowed_url(url)
 
 
 def list_id_of(url: str) -> tuple[str, str | None]:
@@ -142,14 +170,34 @@ class GoogleListReader:
         self.client = client or httpx.Client(timeout=20, follow_redirects=True)
 
     def _final_url(self, url: str) -> str:
+        if not is_maps_link(url):
+            raise ListUnavailable("not a Google Maps link")
         if "placelists/list/" in url or "!2s" in unquote(url):
             return url
-        resp = self.client.get(url, headers={"User-Agent": SHORT_LINK_UA})
+        resp = self._get(url, {"User-Agent": SHORT_LINK_UA})
         final = str(resp.url)
         # Europe sees a consent page first; the list is in its "continue" address.
         if urlparse(final).hostname == "consent.google.com":
             final = parse_qs(urlparse(final).query).get("continue", [final])[0]
+        if not is_maps_link(final):
+            raise ListUnavailable("not a Google Maps list")
         return final
+
+    def _get(self, url: str, headers: dict[str, str]) -> httpx.Response:
+        # Validate before every request, including redirects from trusted short links.
+        # Never inherit follow_redirects=True from an injected client.
+        for _ in range(6):
+            if not _allowed_url(url, consent=True):
+                raise ListUnavailable("Google Maps redirected outside the supported service")
+            response = self.client.get(url, headers=headers, follow_redirects=False)
+            if not response.is_redirect:
+                response.raise_for_status()
+                return response
+            location = response.headers.get("location")
+            if not location:
+                raise ListUnavailable("Google Maps returned an invalid redirect")
+            url = urljoin(url, location)
+        raise ListUnavailable("Google Maps returned too many redirects")
 
     def read(self, url: str) -> GoogleList:
         try:
@@ -163,9 +211,7 @@ class GoogleListReader:
                 "!16b1"
             )
             query = urlencode({"authuser": "0", "hl": "en", "gl": "il"})
-            resp = self.client.get(
-                f"{self.API_URL}?{query}&pb={pb}", headers={"User-Agent": BROWSER_UA}
-            )
+            resp = self._get(f"{self.API_URL}?{query}&pb={pb}", {"User-Agent": BROWSER_UA})
             resp.raise_for_status()
         except httpx.HTTPError as e:
             raise ListUnavailable("Google Maps did not answer") from e

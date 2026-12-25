@@ -3,9 +3,14 @@ import type { Stop, TripDetail } from "../api/trips";
 import { strings, type Lang } from "../i18n/strings";
 import { cityName, countryName } from "./localize";
 
+/** Only explicit choices override the plain default, including for older trips. */
+export function hasCustomCover(trip: Pick<TripDetail, "cover" | "cover_chosen_for">) {
+  return trip.cover_chosen_for === "by hand" && !!trip.cover;
+}
+
 /** One colour per day, as on the map: distinct, calm, and white text reads on each. */
-const DAY_COLORS = ["#4e6547", "#b5523b", "#3d6a9e", "#9a6a12", "#7a4f9a", "#2b7d76", "#a8436a"];
-export const SHORTLIST_COLOR = "#636b5e";
+const DAY_COLORS = ["#98452e", "#382821", "#64534d", "#895708", "#724968", "#485b72", "#9c364c"];
+export const SHORTLIST_COLOR = "#67564b";
 
 export function dayColor(day: number | null): string {
   return day === null ? SHORTLIST_COLOR : DAY_COLORS[day % DAY_COLORS.length];
@@ -83,19 +88,53 @@ export function legBetween(a: SavedPlace, b: SavedPlace): Leg | null {
   const h =
     Math.sin(dLat / 2) ** 2 +
     Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
-  const km = 2 * 6371 * Math.asin(Math.sqrt(h)) * 1.3;
+  const km = 2 * 6371 * Math.asin(Math.sqrt(Math.min(1, h))) * 1.3;
   const walk = km <= 2.5;
-  return { km, minutes: Math.max(1, Math.round((km / (walk ? 4.8 : 30)) * 60)), walk };
+  // Allow time for getting a car and parking, even on short rides.
+  return {
+    km,
+    minutes: Math.max(1, Math.round((km / (walk ? 4.8 : 30)) * 60)) + (walk ? 0 : 10),
+    walk,
+  };
+}
+
+/** Ignore a saved time after the two stops cease to be neighbours. */
+export function transfer(a: PlannedStop, b: PlannedStop) {
+  const leg = b.stop.visit?.incoming;
+  if (leg?.origin === a.stop.id)
+    return {
+      mode: leg.mode,
+      minutes: leg.minutes,
+      km: leg.meters == null ? null : leg.meters / 1000,
+      lines: leg.lines,
+      estimated: false,
+    };
+  const approx = legBetween(a.place, b.place);
+  return approx
+    ? {
+        mode: approx.walk ? ("walk" as const) : ("drive" as const),
+        minutes: approx.minutes,
+        km: approx.km,
+        lines: null,
+        estimated: true,
+      }
+    : null;
+}
+
+export function dayMode(stops: PlannedStop[]) {
+  const modes = stops.slice(1).map((s, i) => transfer(stops[i], s)?.mode);
+  if (modes.includes("transit")) return "transit";
+  return modes.includes("drive") ? "drive" : "walk";
 }
 
 /** Directions in Google Maps from one stop to the next. */
-export function legUrl(a: SavedPlace, b: SavedPlace, walk: boolean): string {
+export function legUrl(a: SavedPlace, b: SavedPlace, mode: "walk" | "drive" | "transit"): string {
   const where = (p: SavedPlace) => [p.name, p.address || p.city].filter(Boolean).join(", ");
   const params = new URLSearchParams({
     api: "1",
     origin: where(a),
     destination: where(b),
-    travelmode: walk ? "walking" : "driving",
+    travelmode: mode === "transit" ? "transit" : mode === "walk" ? "walking" : "driving",
   });
   return `https://www.google.com/maps/dir/?${params}`;
 }
@@ -120,10 +159,10 @@ export function destinationsOf(places: SavedPlace[], lang: string): DestinationO
   const countries = new Map<string, DestinationOption>();
   for (const p of places) {
     const city = cityName(p, lang);
-    // One city whatever it was saved as ("Roma", "Rome"): keyed by its English name.
+    // One city within its country, whatever it was saved as ("Roma", "Rome").
     const english = cityName(p, "en");
     if (city && english) {
-      const key = english.toLowerCase();
+      const key = `${p.country_code ?? ""}|${english.toLowerCase()}`;
       const hit = cities.get(key) ?? {
         label: city,
         city: english,
@@ -255,6 +294,13 @@ function cityNames(place: SavedPlace): string[] {
  * new trip's shortlist. */
 export function atDestination(place: SavedPlace, destination: TripDetail["destination"]): boolean {
   const cities = cityNames(place);
+  if (
+    destination.city &&
+    destination.country_code &&
+    place.country_code &&
+    !same(place.country_code, destination.country_code)
+  )
+    return false;
   if (destination.city) return cities.some((c) => same(c, destination.city));
   if (destination.country_code) return same(place.country_code, destination.country_code);
   const names = [destination.label, ...Object.values(destination.names)];
@@ -297,7 +343,11 @@ export function tripTitle(
 
 /** A day's stops as one route in Google Maps, in order: what Wanderlog's export does.
  * Google takes up to 9 stops between the first and the last. */
-export function dayRouteUrl(stops: SavedPlace[]): string | null {
+export function dayRouteUrl(
+  stops: SavedPlace[],
+  mode?: "walk" | "drive" | "transit",
+): string | null {
+  if (mode === "transit") return null;
   const route = stops.slice(0, 11);
   if (route.length < 2) return null;
   const where = (p: SavedPlace) => [p.name, p.address || p.city].filter(Boolean).join(", ");
@@ -306,7 +356,9 @@ export function dayRouteUrl(stops: SavedPlace[]): string | null {
     api: "1",
     origin: where(route[0]),
     destination: where(route.at(-1)!),
-    travelmode: legs.every((leg) => !leg || leg.walk) ? "walking" : "driving",
+    travelmode: (mode ? mode === "walk" : legs.every((leg) => !leg || leg.walk))
+      ? "walking"
+      : "driving",
   });
   const middle = route.slice(1, -1);
   if (middle.length) params.set("waypoints", middle.map(where).join("|"));

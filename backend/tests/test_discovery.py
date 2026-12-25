@@ -646,3 +646,74 @@ def test_a_saved_place_is_found_on_the_map_in_its_own_names_language(make_app) -
     asked.clear()
     client.get(f"/api/places/{saved['id']}/details", params={"lang": "en"})
     assert asked == [("google:G7", "en")]
+
+
+def test_timed_routes_require_valid_points_and_local_time(make_app) -> None:
+    from fastapi.testclient import TestClient
+
+    with TestClient(make_app(demo=False, transit_url=None)) as api:
+        body = {
+            "mode": "transit",
+            "points": [[41.9, 12.48], [41.89, 12.49]],
+            "zone": "Europe/Rome",
+            "departure": "2027-01-11T10:00:00",
+        }
+        for patch in [
+            {"points": [[91, 0], [0, 0]]},
+            {"mode": "walk", "points": [[0, 0]] * 9},
+            {"zone": "Unknown/City"},
+            {"departure": "2027-03-28T02:30:00"},
+            {"departure": "2027-10-31T02:30:00"},
+            {"departure": "2027-01-11T10:00:00Z"},
+        ]:
+            assert api.post("/api/routes/times", json={**body, **patch}).status_code == 422
+        assert api.post("/api/routes/times", json=body).status_code == 501
+
+
+def test_street_and_transit_times_use_real_legs_and_local_departure(make_app) -> None:
+    from fastapi.testclient import TestClient
+
+    app = make_app(transit_url="https://motis.example/api", routing_url="https://street.example")
+    calls = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url)
+        if request.url.host == "street.example":
+            return httpx.Response(
+                200, json={"routes": [{"legs": [{"duration": 61, "distance": 116.7}]}]}
+            )
+        trip = {
+            "startTime": "2027-01-11T09:05:00Z",
+            "endTime": "2027-01-11T09:25:00Z",
+            "legs": [{"mode": "WALK"}, {"tripId": "t", "routeShortName": "118"}],
+        }
+        cancelled = {
+            **trip,
+            "endTime": "2027-01-11T09:10:00Z",
+            "legs": [{"routeId": "bad", "cancelled": True}],
+        }
+        return httpx.Response(200, json={"itineraries": [cancelled, trip]})
+
+    container = app.state.container
+    container.routes.router = OsrmRouter(
+        container.settings, client=httpx.Client(transport=httpx.MockTransport(answer))
+    )
+    with TestClient(app) as api:
+        points = [[41.9, 12.48], [41.89, 12.49]]
+        for mode, profile in [("walk", "foot"), ("drive", "car")]:
+            res = api.post("/api/routes/times", json={"mode": mode, "points": points})
+            assert res.json() == [{"mode": mode, "minutes": 2, "meters": 117, "lines": None}]
+            assert calls[-1].path.startswith(
+                f"/routed-{profile}/route/v1/driving/12.480000,41.900000;"
+            )
+        res = api.post(
+            "/api/routes/times",
+            json={
+                "mode": "transit",
+                "points": points,
+                "zone": "Europe/Rome",
+                "departure": "2027-01-11T10:00:00",
+            },
+        )
+        assert res.json() == [{"mode": "transit", "minutes": 25, "lines": "118", "meters": None}]
+        assert calls[-1].params["time"] == "2027-01-11T09:00:00Z"

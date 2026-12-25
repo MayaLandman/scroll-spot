@@ -13,7 +13,7 @@ import uuid
 from datetime import date
 from typing import Literal
 
-from pydantic import Field, model_validator
+from pydantic import ConfigDict, Field, model_validator
 
 from scrollspot.domain.base import Schema
 from scrollspot.domain.covers import CoverName
@@ -64,6 +64,12 @@ class Destination(Schema):
     def includes(self, place: SavedPlace) -> bool:
         cities = {_norm(c) for c in place.city_names()}
         if self.city:
+            if (
+                self.country_code
+                and place.country_code
+                and _norm(self.country_code) != _norm(place.country_code)
+            ):
+                return False
             return _norm(self.city) in cities
         if self.country_code:
             return _norm(self.country_code) == _norm(place.country_code)
@@ -93,12 +99,41 @@ class Dates(Schema):
         return (self.end_date - self.start_date).days + 1
 
 
+class TravelTime(Schema):
+    """Door-to-door minutes including access and waiting, excluding the planner buffer."""
+
+    mode: Literal["walk", "drive", "transit"]
+    minutes: int = Field(ge=1, le=1440)
+    meters: int | None = Field(default=None, ge=0, le=10_000_000)
+    lines: str | None = Field(default=None, max_length=140)
+
+
+class Incoming(TravelTime):
+    origin: str = Field(min_length=1, max_length=128)
+
+
+class Visit(Schema):
+    """Minutes after midnight on the visit date, in the destination's local time."""
+
+    model_config = ConfigDict(json_schema_serialization_defaults_required=False)
+    incoming: Incoming | None = Field(default=None, exclude_if=lambda value: value is None)
+    start: int = Field(ge=0, lt=1440)
+    end: int = Field(gt=0, le=1440)
+
+    @model_validator(mode="after")
+    def _positive(self) -> Visit:
+        if self.end <= self.start:
+            raise ValueError("a visit must end after it starts")
+        return self
+
+
 class Stop(Schema):
     id: str = Field(default_factory=new_id)
     place_id: str
     day: int | None = Field(
         default=None, description="Day index from the start date; null: places to visit"
     )
+    visit: Visit | None = None
 
 
 class Layout(Schema):
@@ -106,6 +141,10 @@ class Layout(Schema):
 
     places: list[str] = Field(default_factory=list)
     days: list[list[str]] = Field(default_factory=list)
+    visits: dict[str, Visit] | None = Field(
+        default=None, description="Times by stop ID. Omit for a manual move."
+    )
+    expected_updated_at: float | None = None
 
 
 class Trip(Dates):
@@ -133,10 +172,13 @@ class Trip(Dates):
     def rescheduled(self, dates: Dates) -> Trip:
         """New dates. Stops on days the trip no longer has go back to the shortlist."""
         days = dates.day_count
-        stops = [
-            s if s.day is None or s.day < days else s.model_copy(update={"day": None})
-            for s in self.stops
-        ]
+        stops = []
+        for stop in self.stops:
+            if stop.day is not None and stop.day >= days:
+                stop = stop.model_copy(update={"day": None, "visit": None})
+            elif dates.start_date != self.start_date:
+                stop = stop.model_copy(update={"visit": None})
+            stops.append(stop)
         return self.touched(**dates.model_dump(), stops=stops)
 
     def with_places(self, place_ids: list[str], day: int | None) -> Trip:
@@ -151,19 +193,40 @@ class Trip(Dates):
         ]
         return self.touched(stops=[*self.stops, *new])
 
+    @staticmethod
+    def _connected(stops: list[Stop]) -> list[Stop]:
+        # After deletion a duration to a different neighbour must never survive.
+        previous: dict[int | None, str] = {}
+        result = []
+        for stop in stops:
+            visit = stop.visit
+            if visit and visit.incoming and visit.incoming.origin != previous.get(stop.day):
+                stop = stop.model_copy(
+                    update={"visit": visit.model_copy(update={"incoming": None})}
+                )
+            previous[stop.day] = stop.id
+            result.append(stop)
+        return result
+
     def keeping(self, place_ids: set[str]) -> Trip:
         """Its stops whose places are still saved. Housekeeping, so not a change to the
         trip's own time (its place among the trips stays)."""
-        return self.model_copy(update={"stops": [s for s in self.stops if s.place_id in place_ids]})
+        return self.model_copy(
+            update={"stops": self._connected([s for s in self.stops if s.place_id in place_ids])}
+        )
 
     def without(self, stop_id: str) -> Trip:
         stops = [s for s in self.stops if s.id != stop_id]
         if len(stops) == len(self.stops):
             raise KeyError(stop_id)
-        return self.touched(stops=stops)
+        return self.touched(stops=self._connected(stops))
 
     def arranged(self, layout: Layout) -> Trip:
         """Reorder and move stops. The layout must name every stop exactly once."""
+        if layout.expected_updated_at is not None and (
+            abs(layout.expected_updated_at - self.updated_at) > 0.000001
+        ):
+            raise ValueError("the trip has changed since the preview")
         if len(layout.days) > self.day_count:
             raise ValueError(f"this trip has {self.day_count} days")
         order = [(sid, None) for sid in layout.places] + [
@@ -172,7 +235,36 @@ class Trip(Dates):
         by_id = {s.id: s for s in self.stops}
         if sorted(sid for sid, _ in order) != sorted(by_id):
             raise ValueError("the layout must list every stop of the trip once")
-        stops = [by_id[sid].model_copy(update={"day": day}) for sid, day in order]
+        visits = layout.visits
+        if visits is None:
+            # Dragging invalidates times only in days whose order actually changed.
+            visits = {}
+            for day, ids in enumerate(layout.days):
+                if ids == [s.id for s in self.stops if s.day == day]:
+                    visits.update({sid: v for sid in ids if (v := by_id[sid].visit)})
+        if visits.keys() - {sid for ids in layout.days for sid in ids}:
+            raise ValueError("a visit must belong to a stop on a day")
+        for ids in layout.days:
+            previous = 0
+            for i, sid in enumerate(ids):
+                visit = visits.get(sid)
+                if visit and visit.incoming:
+                    leg = visit.incoming
+                    if (
+                        not i
+                        or leg.origin != ids[i - 1]
+                        or not visits.get(ids[i - 1])
+                        or previous + leg.minutes > visit.start
+                    ):
+                        raise ValueError("travel must fit between adjacent visits")
+                if visit:
+                    if visit.start < previous:
+                        raise ValueError("visits on a day must be in order and cannot overlap")
+                    previous = visit.end
+        stops = [
+            by_id[sid].model_copy(update={"day": day, "visit": visits.get(sid)})
+            for sid, day in order
+        ]
         return self.touched(stops=stops)
 
     def _check_day(self, day: int | None) -> None:

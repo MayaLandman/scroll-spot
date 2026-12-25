@@ -26,8 +26,8 @@ Not a dish, a brand in general, or a whole city.
 accents included. OCR and speech recognition make mistakes: cross-check them against each \
 other and the images.
 - Never swap a name for a better-known place that looks or sounds similar. Small venues \
-often have unusual names: "Palazzo Talìa" must stay "Palazzo Talìa", not become "Palazzo \
-Italia". When the sources disagree on the spelling, trust on-screen text and signage over \
+often have unusual names. Preserve their original spelling. If there is no evidence for a \
+specific place, return an empty places array. When spellings disagree, trust signage over \
 speech, and lower the confidence instead of guessing.
 - Background mentions do not count (a chain store visible behind someone, a product).
 - If the post names a branch or a street, put it in address_hint.

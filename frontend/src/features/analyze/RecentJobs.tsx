@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Loader2, MapPinned } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, History } from "lucide-react";
 
 import type { JobSummary } from "../../api/client";
 import { Group } from "../../components/Group";
@@ -13,7 +13,7 @@ export function RecentJobs({ jobs, onOpen }: { jobs: JobSummary[]; onOpen: (id: 
   const Chevron = dir === "rtl" ? ChevronLeft : ChevronRight;
   if (jobs.length === 0) return null;
   return (
-    <Group title={t.recent.title} className="mx-auto max-w-2xl">
+    <Group title={t.recent.title} className="mx-auto max-w-3xl">
       {jobs.map((job) => {
         const status =
           job.status === "failed"
@@ -29,7 +29,7 @@ export function RecentJobs({ jobs, onOpen }: { jobs: JobSummary[]; onOpen: (id: 
               className="flex w-full items-center gap-3 rounded-2xl bg-surface px-4 py-3.5 text-start shadow-[var(--shadow-card)] ring-1 ring-hairline transition-colors hover:bg-soft"
             >
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
-                <MapPinned className="size-5" aria-hidden />
+                <History className="size-5" aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[15px] font-semibold">

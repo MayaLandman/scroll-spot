@@ -65,7 +65,7 @@ export function artFor(destination: {
 
 /** Grounds for places without art, each with its hill: the same for the same place. */
 const HORIZONS: [string, string][] = [
-  ["#8CB6A2", "#4E7F6A"],
+  ["#382821", "#64534d"],
   ["#E9A66B", "#B86A3C"],
   ["#9DB4DE", "#5875AE"],
   ["#E7C35A", "#A88A2E"],

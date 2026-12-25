@@ -24,8 +24,10 @@ import { toNewPlace } from "../../lib/places";
 import { SaveToGoogleButton } from "../google/SaveToGoogle";
 import { GuidedAdd, type GuidedItem } from "../guided/GuidedAdd";
 import { categoryLabel } from "../../lib/categories";
+import { AnalysisNotice } from "./AnalysisNotice";
 
-const key = (name: string, city?: string | null) => `${name}|${city ?? ""}`.toLowerCase();
+const key = (name: string, city?: string | null, address?: string | null) =>
+  [name, city, address].map((part) => part?.trim().toLowerCase() ?? "").join("|");
 
 export function ResultView({ job }: { job: Job }) {
   const { t, lang } = useI18n();
@@ -46,10 +48,10 @@ export function ResultView({ job }: { job: Job }) {
     );
 
   const savedKeys = useMemo(
-    () => new Set((saved.data ?? []).map((p) => key(p.name, p.city))),
+    () => new Set((saved.data ?? []).map((p) => key(p.name, p.city, p.address))),
     [saved.data],
   );
-  const allSaved = places.length > 0 && places.every((p) => savedKeys.has(key(p.name, p.city)));
+  const allSaved = places.length > 0 && places.every((p) => savedKeys.has(key(p.name, p.city, toNewPlace(p, job.url).address)));
   const city = places.find((p) => p.city_local || p.city);
 
   const points: MapPoint[] = useMemo(
@@ -82,13 +84,18 @@ export function ResultView({ job }: { job: Job }) {
   const guidedItems: GuidedItem[] = places.map((p, i) => ({
     key: String(i),
     name: p.name,
-    place: [categoryLabel(t.categories, p.category), cityName(p, lang)].filter(Boolean).join(", "),
+    place: [categoryLabel(t.categories, p.category), p.address_hint, cityName(p, lang)].filter(Boolean).join(", "),
     why: p.why,
     mapsUrl: p.maps_url,
   }));
 
   if (places.length === 0) {
-    return <p className="rounded-2xl bg-surface p-5 text-secondary">{t.result.none}</p>;
+    return (
+      <div className="space-y-3">
+        <AnalysisNotice warnings={result.warnings} complete={result.complete} />
+        <p className="rounded-2xl bg-surface p-5 text-secondary">{t.result.none}</p>
+      </div>
+    );
   }
 
   return (
@@ -103,6 +110,7 @@ export function ResultView({ job }: { job: Job }) {
         />
       </div>
       <div className="space-y-6 lg:order-1">
+        <AnalysisNotice warnings={result.warnings} complete={result.complete} />
         <header className="px-1">
           <p className="text-[15px] text-secondary">
             {t.result.count(places.length)}
@@ -158,7 +166,7 @@ export function ResultView({ job }: { job: Job }) {
 
         <Group>
           {places.map((place, i) => {
-            const isSaved = savedKeys.has(key(place.name, place.city));
+            const isSaved = savedKeys.has(key(place.name, place.city, toNewPlace(place, job.url).address));
             return (
               <PlaceRow
                 key={`${place.name}-${i}`}
@@ -166,7 +174,7 @@ export function ResultView({ job }: { job: Job }) {
                   id: String(i),
                   name: place.name,
                   category: place.category,
-                  place: place.venue || cityName(place, lang),
+                  place: place.address_hint || place.venue || cityName(place, lang),
                   why: place.why,
                   review: place.needs_review ? (place.review_reason ?? "check") : null,
                   webSource: place.web_source,

@@ -13,15 +13,15 @@ export const CATEGORY_COLORS: Record<Category, string> = {
   street_food: "#e0a43a",
   gelato: "#ec5f9c",
   pizzeria: "#e5533d",
-  sushi: "#2f6f62",
+  sushi: "#382821",
   attraction: "#2f7cf6",
   museum: "#5b62d6",
   shop: "#c948a6",
-  market: "#14a37a",
+  market: "#382821",
   hotel: "#3b8fb8",
   viewpoint: "#0d9fb0",
   beach: "#22a8d6",
-  park: "#3f9e47",
+  park: "#382821",
   other: "#8a89a0",
 };
 

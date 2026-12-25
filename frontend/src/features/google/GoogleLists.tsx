@@ -242,17 +242,23 @@ function Division({ onChange }: { onChange: () => void }) {
         current={prefs.lists_by}
         onPick={(by) => pick({ lists_by: by })}
       />
-      <Choice
-        title={t.google.kinds.title}
-        aside={<InfoTip about={t.google.kinds.title}>{t.google.kinds.hint}</InfoTip>}
-        options={KINDS.map((detail) => ({
-          value: detail,
-          label: t.google.kinds[detail],
-          example: t.google.kinds.example[detail],
-        }))}
-        current={prefs.kinds}
-        onPick={(detail) => pick({ kinds: detail })}
-      />
+      {prefs.lists_by === "place" ? (
+        <p className="px-1 text-[15px] leading-relaxed text-secondary">
+          {t.google.division.cityNote}
+        </p>
+      ) : (
+        <Choice
+          title={t.google.kinds.title}
+          aside={<InfoTip about={t.google.kinds.title}>{t.google.kinds.hint}</InfoTip>}
+          options={KINDS.map((detail) => ({
+            value: detail,
+            label: t.google.kinds[detail],
+            example: t.google.kinds.example[detail],
+          }))}
+          current={prefs.kinds}
+          onPick={(detail) => pick({ kinds: detail })}
+        />
+      )}
     </div>
   );
 }

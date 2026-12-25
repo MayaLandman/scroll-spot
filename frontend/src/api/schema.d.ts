@@ -439,6 +439,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/routes/times": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Street times for a day, or one scheduled transit connection */
+        post: operations["travel_times_api_routes_times_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/google": {
         parameters: {
             query?: never;
@@ -998,6 +1015,38 @@ export interface components {
              */
             google_maps: boolean;
         };
+        /** Incoming */
+        "Incoming-Input": {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "walk" | "drive" | "transit";
+            /** Minutes */
+            minutes: number;
+            /** Meters */
+            meters?: number | null;
+            /** Lines */
+            lines?: string | null;
+            /** Origin */
+            origin: string;
+        };
+        /** Incoming */
+        "Incoming-Output": {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "walk" | "drive" | "transit";
+            /** Minutes */
+            minutes: number;
+            /** Meters */
+            meters: number | null;
+            /** Lines */
+            lines: string | null;
+            /** Origin */
+            origin: string;
+        };
         /** Job */
         Job: {
             /** Id */
@@ -1192,6 +1241,15 @@ export interface components {
             places?: string[];
             /** Days */
             days?: string[][];
+            /**
+             * Visits
+             * @description Times by stop ID. Omit for a manual move.
+             */
+            visits?: {
+                [key: string]: components["schemas"]["Visit-Input"];
+            } | null;
+            /** Expected Updated At */
+            expected_updated_at?: number | null;
         };
         /** LinkRequest */
         LinkRequest: {
@@ -1904,6 +1962,24 @@ export interface components {
              * @description Day index from the start date; null: places to visit
              */
             day: number | null;
+            visit: components["schemas"]["Visit-Output"] | null;
+        };
+        /** TimingRequest */
+        TimingRequest: {
+            /** Points */
+            points: [
+                number,
+                number
+            ][];
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "walk" | "drive" | "transit";
+            /** Departure */
+            departure?: string | null;
+            /** Zone */
+            zone?: string | null;
         };
         /** Transcript */
         Transcript: {
@@ -1934,6 +2010,23 @@ export interface components {
             jobs: number;
             /** Trips */
             trips: number;
+        };
+        /**
+         * TravelTime
+         * @description Door-to-door minutes including access and waiting, excluding the planner buffer.
+         */
+        TravelTime: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "walk" | "drive" | "transit";
+            /** Minutes */
+            minutes: number;
+            /** Meters */
+            meters: number | null;
+            /** Lines */
+            lines: string | null;
         };
         /** Trip */
         Trip: {
@@ -2052,6 +2145,28 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * Visit
+         * @description Minutes after midnight on the visit date, in the destination's local time.
+         */
+        "Visit-Input": {
+            incoming?: components["schemas"]["Incoming-Input"] | null;
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+        };
+        /**
+         * Visit
+         * @description Minutes after midnight on the visit date, in the destination's local time.
+         */
+        "Visit-Output": {
+            incoming?: components["schemas"]["Incoming-Output"] | null;
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
         };
     };
     responses: never;
@@ -2998,6 +3113,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Route"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    travel_times_api_routes_times_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimingRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TravelTime"][];
                 };
             };
             /** @description Validation Error */

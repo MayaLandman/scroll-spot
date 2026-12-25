@@ -1513,6 +1513,51 @@
         }
       }
     },
+    "/api/routes/times": {
+      "post": {
+        "tags": [
+          "trips"
+        ],
+        "summary": "Street times for a day, or one scheduled transit connection",
+        "operationId": "travel_times_api_routes_times_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TravelTime"
+                  },
+                  "type": "array",
+                  "title": "Response Travel Times Api Routes Times Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/google": {
       "get": {
         "tags": [
@@ -2972,6 +3017,122 @@
         ],
         "title": "Health"
       },
+      "Incoming-Input": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "walk",
+              "drive",
+              "transit"
+            ],
+            "title": "Mode"
+          },
+          "minutes": {
+            "type": "integer",
+            "maximum": 1440.0,
+            "minimum": 1.0,
+            "title": "Minutes"
+          },
+          "meters": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meters"
+          },
+          "lines": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 140
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lines"
+          },
+          "origin": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Origin"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "minutes",
+          "origin"
+        ],
+        "title": "Incoming"
+      },
+      "Incoming-Output": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "walk",
+              "drive",
+              "transit"
+            ],
+            "title": "Mode"
+          },
+          "minutes": {
+            "type": "integer",
+            "maximum": 1440.0,
+            "minimum": 1.0,
+            "title": "Minutes"
+          },
+          "meters": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meters"
+          },
+          "lines": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 140
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lines"
+          },
+          "origin": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Origin"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "minutes",
+          "meters",
+          "lines",
+          "origin"
+        ],
+        "title": "Incoming"
+      },
       "Job": {
         "properties": {
           "id": {
@@ -3295,6 +3456,32 @@
             },
             "type": "array",
             "title": "Days"
+          },
+          "visits": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/Visit-Input"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visits",
+            "description": "Times by stop ID. Omit for a manual move."
+          },
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At"
           }
         },
         "type": "object",
@@ -5352,15 +5539,93 @@
             ],
             "title": "Day",
             "description": "Day index from the start date; null: places to visit"
+          },
+          "visit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Visit-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
           "id",
           "place_id",
-          "day"
+          "day",
+          "visit"
         ],
         "title": "Stop"
+      },
+      "TimingRequest": {
+        "properties": {
+          "points": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number",
+                  "maximum": 90.0,
+                  "minimum": -90.0
+                },
+                {
+                  "type": "number",
+                  "maximum": 180.0,
+                  "minimum": -180.0
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "maxItems": 8,
+            "minItems": 2,
+            "title": "Points"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "walk",
+              "drive",
+              "transit"
+            ],
+            "title": "Mode"
+          },
+          "departure": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Departure"
+          },
+          "zone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_+/-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone"
+          }
+        },
+        "type": "object",
+        "required": [
+          "points",
+          "mode"
+        ],
+        "title": "TimingRequest"
       },
       "Transcript": {
         "properties": {
@@ -5449,6 +5714,59 @@
           "trips"
         ],
         "title": "Translated"
+      },
+      "TravelTime": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "walk",
+              "drive",
+              "transit"
+            ],
+            "title": "Mode"
+          },
+          "minutes": {
+            "type": "integer",
+            "maximum": 1440.0,
+            "minimum": 1.0,
+            "title": "Minutes"
+          },
+          "meters": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meters"
+          },
+          "lines": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 140
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "minutes",
+          "meters",
+          "lines"
+        ],
+        "title": "TravelTime",
+        "description": "Door-to-door minutes including access and waiting, excluding the planner buffer."
       },
       "Trip": {
         "properties": {
@@ -5896,6 +6214,72 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "Visit-Input": {
+        "properties": {
+          "incoming": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Incoming-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "start": {
+            "type": "integer",
+            "exclusiveMaximum": 1440.0,
+            "minimum": 0.0,
+            "title": "Start"
+          },
+          "end": {
+            "type": "integer",
+            "maximum": 1440.0,
+            "exclusiveMinimum": 0.0,
+            "title": "End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "Visit",
+        "description": "Minutes after midnight on the visit date, in the destination's local time."
+      },
+      "Visit-Output": {
+        "properties": {
+          "incoming": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Incoming-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "start": {
+            "type": "integer",
+            "exclusiveMaximum": 1440.0,
+            "minimum": 0.0,
+            "title": "Start"
+          },
+          "end": {
+            "type": "integer",
+            "maximum": 1440.0,
+            "exclusiveMinimum": 0.0,
+            "title": "End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "Visit",
+        "description": "Minutes after midnight on the visit date, in the destination's local time."
       }
     }
   }

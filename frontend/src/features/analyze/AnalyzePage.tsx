@@ -8,7 +8,7 @@ import { Button } from "../../components/Button";
 import { useI18n } from "../../i18n/context";
 import { useOpenAccount } from "../account/openAccount";
 import { JobProgress } from "./JobProgress";
-import { LinkForm } from "./LinkForm";
+import { Welcome } from "./Welcome";
 import { RecentJobs } from "./RecentJobs";
 import { ResultView } from "./ResultView";
 
@@ -54,22 +54,11 @@ export function AnalyzePage() {
     );
   }, [current, lang, analyze, setParams]);
   return (
-    <div className="space-y-12 pb-10">
+    <div className="space-y-8 pb-10">
       {!jobId && (
-        <section className="mx-auto flex max-w-2xl flex-col items-center gap-7 pt-14 text-center sm:pt-24">
-          <div className="space-y-4">
-            <h1 className="text-[40px] font-semibold leading-[1.08] text-balance sm:text-[60px]">
-              {t.hero.title}
-            </h1>
-            <p className="mx-auto max-w-xl text-[19px] leading-relaxed text-secondary">
-              {t.hero.body}
-            </p>
-          </div>
-          <div className="w-full text-start">
-            <LinkForm onSubmit={start} busy={analyze.isPending} />
-          </div>
-          {analyze.isError && <p className="text-[15px] text-accent">{t.errors.generic}</p>}
-          {me && !me.user && (
+        <section className="space-y-6">
+          <Welcome onSubmit={start} busy={analyze.isPending} failed={analyze.isError} />
+          {me?.sign_in_enabled && !me.user && (
             <div className="flex w-full flex-col items-center gap-3 rounded-3xl bg-accent-soft px-5 py-5 sm:flex-row sm:justify-between sm:text-start">
               <p className="text-[15px] font-medium">{t.account.homePrompt}</p>
               <Button

@@ -96,6 +96,14 @@ def test_places_merge_sources_and_are_per_owner(engine: Engine) -> None:
     assert places.update("missing", in_google=True) is None
 
 
+def test_youtube_cache_keeps_distinct_videos_separate() -> None:
+    first = "https://www.youtube.com/watch?v=first&si=tracking&t=42"
+    second = "https://www.youtube.com/watch?v=second"
+    assert normalize_url(first) == "https://youtube.com/watch?v=first"
+    assert cache_key(first) != cache_key(second)
+    assert cache_key(first) == cache_key("https://m.youtube.com/watch?v=first")
+
+
 def test_url_normalization_and_cache(engine: Engine) -> None:
     a = "https://www.tiktok.com/@a/video/1?is_from_webapp=1&sender_device=pc"
     b = "https://tiktok.com/@a/video/1/"
@@ -276,7 +284,7 @@ def test_a_sqlite_file_is_copied_aside_before_it_is_migrated(tmp_path: Path) -> 
     engine = make_engine(f"sqlite:///{path}")
     _documents_at_0007(engine)
     migrate(engine)
-    copy = tmp_path / "app.db.before-0008"
+    copy = tmp_path / "app.db.before-0010"
     with sqlite3.connect(copy) as conn:
         assert conn.execute("SELECT version_num FROM alembic_version").fetchone() == ("0007",)
         assert conn.execute("SELECT count(*) FROM saved_places").fetchone() == (1,)

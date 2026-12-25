@@ -13,7 +13,10 @@ from typing import Any
 import httpx
 
 from scrollspot.adapters.maps.matching import (
+    branch_matches,
+    choose_branch,
     landmark_query,
+    numbered,
     place_search_url,
     queries,
     same_name,
@@ -190,8 +193,29 @@ class GooglePlacesGeocoder:
 
     def locate(self, place: Place) -> GeoMatch | None:
         for query in queries(place):
-            hit = self._first(query)
-            if hit and same_name(place, _text(hit.get("displayName"))):
+            hits = self._post(
+                "places:searchText",
+                {"textQuery": query, "languageCode": self.language, "pageSize": 5},
+                PIN_FIELDS,
+            )
+            valid = [
+                h
+                for h in hits
+                if _text(h.get("displayName"))
+                and same_name(place, _text(h.get("displayName")))
+                and branch_matches(place, _text(h.get("displayName")), h.get("formattedAddress"))
+                and all(k in (h.get("location") or {}) for k in ("latitude", "longitude"))
+            ]
+            if place.city and place.city not in query:
+                valid = [
+                    h
+                    for h in valid
+                    if place.city.casefold() in (h.get("formattedAddress") or "").casefold()
+                ]
+            hit = choose_branch(place, valid, "formattedAddress")
+            if valid and not hit:
+                return None
+            if hit:
                 loc = hit.get("location") or {}
                 return GeoMatch(
                     provider="google",
@@ -208,7 +232,7 @@ class GooglePlacesGeocoder:
                     ),
                     place_id=hit.get("id"),
                 )
-        landmark = landmark_query(place)
+        landmark = None if numbered(place.address_hint) else landmark_query(place)
         hit = self._first(landmark) if landmark else None
         if hit:
             loc = hit.get("location") or {}

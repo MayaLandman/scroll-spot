@@ -25,7 +25,17 @@ def to_model(row: TripRow) -> Trip:
             "cover": row.cover,
             "cover_chosen_for": row.cover_chosen_for,
             "notes": row.notes,
-            "stops": [{"id": st.id, "place_id": st.place_id, "day": st.day} for st in row.stops],
+            "stops": [
+                {
+                    "id": st.id,
+                    "place_id": st.place_id,
+                    "day": st.day,
+                    "visit": {"start": st.visit_start, "end": st.visit_end, "incoming": st.incoming}
+                    if st.visit_start is not None
+                    else None,
+                }
+                for st in row.stops
+            ],
             "start_date": row.start_date,
             "end_date": row.end_date,
             "created_at": _seconds(row.created_at),
@@ -48,7 +58,18 @@ def write(s: Session, row: TripRow, trip: Trip) -> TripRow:
         for language, name in trip.destination.names.items()
     ]
     row.stops = [
-        TripStopRow(trip_id=row.id, id=stop.id, position=i, place_id=stop.place_id, day=stop.day)
+        TripStopRow(
+            trip_id=row.id,
+            id=stop.id,
+            position=i,
+            place_id=stop.place_id,
+            day=stop.day,
+            visit_start=stop.visit.start if stop.visit else None,
+            visit_end=stop.visit.end if stop.visit else None,
+            incoming=stop.visit.incoming.model_dump()
+            if stop.visit and stop.visit.incoming
+            else None,
+        )
         for i, stop in enumerate(trip.stops)
     ]
     return row
