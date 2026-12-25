@@ -1,5 +1,18 @@
 import { clsx } from "clsx";
-import { Check, Link2, Map as MapIcon, MapPinned, Plus, Search, Trash2, X } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  LayoutGrid,
+  Link2,
+  List as ListIcon,
+  Luggage,
+  Map as MapIcon,
+  MapPinned,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
@@ -13,7 +26,13 @@ import { MapView } from "../../components/MapView";
 import { PlaceCard } from "../../components/place/PlaceCard";
 import { savedCard, type MapPoint } from "../../lib/cards";
 import { useI18n } from "../../i18n/context";
-import { groupByCity, groupByCountry, type CityGroup, type CountryGroup } from "../../lib/grouping";
+import {
+  cityKey,
+  groupByCity,
+  groupByCountry,
+  type CityGroup,
+  type CountryGroup,
+} from "../../lib/grouping";
 import { groupByKind, type Kind } from "../../lib/kinds";
 import { nameOf, whyOf } from "../../lib/localize";
 import { flag } from "../../lib/places";
@@ -31,6 +50,9 @@ import { InListsLine } from "../google/InListsLine";
 import { NoteMark } from "../google/NoteMark";
 import { categoryLabel } from "../../lib/categories";
 import { useKindOf } from "./useKindOf";
+import { QueryFeedback } from "../../components/QueryFeedback";
+import { Sheet } from "../../components/Sheet";
+import { LibraryCards } from "./LibraryCards";
 
 export function ListsPage() {
   const { t, lang } = useI18n();
@@ -38,11 +60,20 @@ export function ListsPage() {
   const guest = useMe().data?.guest ?? false;
   const [params, setParams] = useSearchParams();
   const q = params.get("q") ?? "";
+  const city = params.get("city") ?? "";
+  const requestedView = params.get("view");
+  const view = requestedView === "map" || requestedView === "cards" ? requestedView : "grouped";
+  const [detail, setDetail] = useState<string | null>(null);
+  const [googleOpen, setGoogleOpen] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   // A place just added by hand: its sections open and it is scrolled to, lit for a moment.
   const [reveal, setReveal] = useState<string | null>(null);
   const [lit, setLit] = useState<string | null>(null);
   const all = useMemo(() => places.data ?? [], [places.data]);
+  const cities = useMemo(
+    () => groupByCity(all, t.lists.unknownCity, lang),
+    [all, t.lists.unknownCity, lang],
+  );
   // Places by kind as the user's own Google Maps lists divide them ("יוגורט").
   const kindOf = useKindOf();
   const groups = useMemo(() => groupByKind(all, kindOf), [all, kindOf]);
@@ -50,14 +81,40 @@ export function ListsPage() {
   // Searching a kind's name ("שווקים", "יוגורט") filters by it, and its chip lights up.
   const named = kindNamed(q, kinds);
   const kind = named ?? kinds.find((k) => k.key === picked) ?? null;
-  const countries = useMemo(() => {
-    const visible = all.filter(
-      (p) => (!kind || kindOf(p).key === kind.key) && (named || placeMatches(p, q, lang)),
-    );
-    const cities = groupByCity(visible, t.lists.unknownCity, lang);
-    return groupByCountry(cities, lang, t.lists.unknownCountry);
-  }, [all, kind, kindOf, named, q, t, lang]);
-  const search = (value: string) => setParams(value ? { q: value } : {}, { replace: true });
+  const visible = useMemo(
+    () =>
+      all.filter(
+        (p) =>
+          (!kind || kindOf(p).key === kind.key) &&
+          (named || placeMatches(p, q, lang)) &&
+          (!city ||
+            (cityKey(p) ?? `${p.country_code ?? ""}|${t.lists.unknownCity.toLowerCase()}`) ===
+              city),
+      ),
+    [all, kind, kindOf, named, q, lang, city, t.lists.unknownCity],
+  );
+  const countries = useMemo(
+    () =>
+      groupByCountry(groupByCity(visible, t.lists.unknownCity, lang), lang, t.lists.unknownCountry),
+    [visible, lang, t],
+  );
+  const points: MapPoint[] = useMemo(
+    () =>
+      visible.flatMap((p) =>
+        p.lat != null && p.lon != null
+          ? [{ ...savedCard(p, lang), id: p.id, lat: p.lat, lon: p.lon }]
+          : [],
+      ),
+    [visible, lang],
+  );
+  const selected = all.find((p) => p.id === detail);
+  const filter = (key: string, value: string) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next, { replace: true });
+  };
+  const search = (value: string) => filter("q", value);
   // ?add=<name> opens adding a place by hand, with that name looked for (from the top bar).
   const adding = params.get("add");
   const addPlace = (
@@ -66,16 +123,27 @@ export function ListsPage() {
       initial={adding ?? ""}
       onClose={(saved) => {
         // A filter or a search could hide the place just added: they make way for it.
-        setParams(q && !saved ? { q } : {}, { replace: true });
+        const next = new URLSearchParams(params);
+        next.delete("add");
+        if (saved) {
+          next.delete("q");
+          next.delete("city");
+        }
+        setParams(next, { replace: true });
         if (saved) {
           setPicked(null);
           setReveal(saved);
           setLit(saved);
+          setDetail(saved);
         }
       }}
     />
   );
-  const startAdding = () => setParams({ ...(q ? { q } : {}), add: "" }, { replace: true });
+  const startAdding = () => {
+    const next = new URLSearchParams(params);
+    next.set("add", "");
+    setParams(next, { replace: true });
+  };
   const pick = (c: string | null) => {
     if (named) search("");
     setPicked(c);
@@ -90,7 +158,9 @@ export function ListsPage() {
     return () => clearTimeout(off);
   }, [lit, all]);
 
-  if (places.isLoading) return null;
+  if (places.isLoading) return <QueryFeedback />;
+  if (places.isError && !places.data)
+    return <QueryFeedback onRetry={() => void places.refetch()} />;
   if (all.length === 0) {
     return (
       <div className="mx-auto max-w-sm pt-24 text-center">
@@ -118,45 +188,90 @@ export function ListsPage() {
     );
   }
 
-  // Wide: My lists by country on the reading side, the Google Maps lists beside them, the
-  // page scrolling as one. On a phone: the header, the Google lists, then the countries.
+  // The collection comes first. Google Maps tools are secondary and disclose on demand.
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-8 pt-8 pb-10 lg:grid lg:grid-cols-[minmax(0,1fr)_21rem] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-10">
-      <header className="space-y-4 px-1 lg:col-start-1 lg:row-start-1">
+    <div className="mx-auto max-w-6xl space-y-7 pt-8 pb-10 sm:pt-12">
+      <header className="trip-banner rounded-[30px] px-5 py-6 text-ink sm:px-9 sm:py-9">
+        <p className="mb-4 text-[12px] font-bold tracking-widest uppercase text-accent">
+          {t.experience.libraryEyebrow}
+        </p>
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="text-[40px] font-semibold">{t.lists.title}</h1>
-            <p className="text-secondary">{t.lists.count(all.length)}</p>
+          <div className="relative max-w-2xl">
+            <h1 className="!font-sans text-balance text-[34px] font-bold leading-[1.1] tracking-tight sm:text-[48px]">
+              {t.experience.libraryTitle}
+            </h1>
+            <p className="mt-3 hidden max-w-xl text-[16px] leading-relaxed text-secondary sm:block">
+              {t.experience.libraryBody}
+            </p>
+            <p className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-1 text-[14px] font-semibold text-secondary">
+              <span>{t.lists.count(all.length)}</span>
+              <span>{t.experience.cities(cities.length)}</span>
+            </p>
           </div>
-          <Button
-            variant="secondary"
-            icon={<Plus className="size-4" aria-hidden />}
-            onClick={startAdding}
-          >
-            {t.addPlace.button}
-          </Button>
-        </div>
-        <label className="flex h-11 max-w-md items-center gap-2 rounded-full bg-surface px-4 ring-1 ring-hairline focus-within:ring-2 focus-within:ring-accent/40">
-          <Search className="size-4 shrink-0 text-tertiary" aria-hidden />
-          <input
-            type="search"
-            value={q}
-            onChange={(e) => search(e.target.value)}
-            aria-label={t.lists.search}
-            placeholder={t.lists.search}
-            className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-tertiary [&::-webkit-search-cancel-button]:hidden"
-          />
-          {q && (
+          <div className="relative flex flex-wrap gap-2">
+            <Link
+              to="/trips/new"
+              className="inline-flex h-11 items-center gap-2 rounded-full bg-accent px-4 text-[15px] font-bold text-accent-ink hover:brightness-105"
+            >
+              <Luggage className="size-4" aria-hidden />
+              {t.experience.makeTrip}
+            </Link>
             <button
               type="button"
-              onClick={() => search("")}
-              aria-label={t.lists.clear}
-              className="grid size-7 place-items-center rounded-full text-secondary hover:bg-soft"
+              onClick={startAdding}
+              className="inline-flex h-11 items-center gap-2 rounded-full border border-accent/50 text-accent px-4 text-[15px] font-bold hover:bg-surface"
             >
-              <X className="size-4" aria-hidden />
+              <Plus className="size-4" aria-hidden />
+              {t.addPlace.button}
             </button>
-          )}
-        </label>
+          </div>
+        </div>
+      </header>
+      <section className="space-y-4" aria-label={t.experience.viewLabel}>
+        <div className="flex items-center gap-2 sm:gap-3">
+          <label className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-2xl bg-surface px-4 ring-1 ring-hairline focus-within:ring-2 focus-within:ring-accent/40">
+            <Search className="size-4 shrink-0 text-tertiary" aria-hidden />
+            <input
+              type="search"
+              value={q}
+              onChange={(e) => search(e.target.value)}
+              aria-label={t.lists.search}
+              placeholder={t.lists.search}
+              className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-tertiary [&::-webkit-search-cancel-button]:hidden"
+            />
+            {q && (
+              <button
+                type="button"
+                onClick={() => search("")}
+                aria-label={t.lists.clear}
+                className="grid size-7 place-items-center rounded-full text-secondary hover:bg-soft"
+              >
+                <X className="size-4" aria-hidden />
+              </button>
+            )}
+          </label>
+          <div className="relative min-w-0 max-w-[45%] sm:max-w-64">
+            <select
+              aria-label={t.experience.cityLabel}
+              value={city}
+              onChange={(e) => filter("city", e.target.value)}
+              className="city-picker h-12 w-full min-w-28 cursor-pointer appearance-none truncate rounded-2xl bg-surface ps-3 pe-9 text-start text-[15px] font-semibold text-ink ring-1 ring-hairline hover:ring-brand"
+            >
+              <option value="">{t.experience.allCities}</option>
+              {cities.map((group) => (
+                <option key={group.key} value={group.key}>
+                  {[group.city, flag(group.countryCode), group.places.length]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              aria-hidden
+              className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-secondary"
+            />
+          </div>
+        </div>
         {kinds.length > 1 && (
           <div className="flex items-start gap-1">
             <KindChips
@@ -170,12 +285,42 @@ export function ListsPage() {
             </span>
           </div>
         )}
-      </header>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-4">
+          <div
+            className="inline-flex rounded-full border border-hairline bg-surface p-1"
+            role="group"
+            aria-label={t.experience.viewLabel}
+          >
+            {(
+              [
+                { key: "grouped", label: t.experience.grouped, icon: ListIcon },
+                { key: "map", label: t.experience.map, icon: MapIcon },
+                { key: "cards", label: t.experience.cards, icon: LayoutGrid },
+              ] as const
+            ).map(({ key, label, icon: Icon }) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={view === key}
+                onClick={() => filter("view", key)}
+                className={clsx(
+                  "inline-flex min-h-11 items-center gap-1.5 rounded-full px-2.5 text-[14px] font-semibold transition-colors sm:px-4",
+                  view === key ? "bg-accent text-accent-ink" : "text-secondary hover:bg-soft",
+                )}
+              >
+                <Icon className="hidden size-4 min-[440px]:block" aria-hidden />
+                {label}
+              </button>
+            ))}
+          </div>
+          <p aria-live="polite" className="ms-auto text-[14px] font-semibold text-secondary">
+            <span className="sm:hidden">{t.recent.places(visible.length)}</span>
+            <span className="hidden sm:inline">{t.experience.resultCount(visible.length)}</span>
+          </p>
+        </div>
+      </section>
       {addPlace}
-      <aside className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
-        <GoogleLists />
-      </aside>
-      <div className="min-w-0 space-y-8 lg:col-start-1 lg:row-start-2">
+      <div className="min-w-0 space-y-8">
         {guest && (
           <div className="rounded-3xl bg-accent-soft p-6">
             <SignInPanel onSignedIn={() => undefined} message={t.account.guestPrompt} />
@@ -192,17 +337,89 @@ export function ListsPage() {
             places={groups.find((g) => g.kind.key === kind.key)?.places ?? []}
           />
         )}
-        {countries.map((country) => (
-          // Keyed by the search too: a new search opens every section it found something in.
-          <CountrySection
-            key={`${country.key}|${q}|${reveal}`}
-            country={country}
-            open={!!q}
-            reveal={reveal}
-            lit={lit}
-          />
-        ))}
+        {visible.length === 0 && (
+          <div className="rounded-3xl border border-dashed border-hairline py-14 text-center">
+            <Search className="mx-auto mb-3 size-8 text-secondary" aria-hidden />
+            <p className="mb-4 text-secondary">{t.experience.filteredEmpty}</p>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setPicked(null);
+                const next = new URLSearchParams(params);
+                next.delete("q");
+                next.delete("city");
+                setParams(next, { replace: true });
+              }}
+            >
+              {t.experience.clearFilters}
+            </Button>
+          </div>
+        )}
+        {view === "cards" && <LibraryCards places={visible} onOpen={setDetail} />}
+        {view === "map" &&
+          (points.length > 0 ? (
+            <MapView
+              points={points}
+              className="!h-[65dvh] min-h-96"
+              renderCard={(point, close) => (
+                <PlaceCard
+                  place={point}
+                  onClose={close}
+                  action={
+                    <Button onClick={() => setDetail(point.id)}>{t.experience.details}</Button>
+                  }
+                />
+              )}
+            />
+          ) : (
+            visible.length > 0 && (
+              <p className="rounded-3xl bg-soft p-8 text-center text-secondary">
+                {t.experience.noPins}
+              </p>
+            )
+          ))}
+        {view === "grouped" &&
+          countries.map((country) => (
+            // Keyed by the search too: a new search opens every section it found something in.
+            <CountrySection
+              key={`${country.key}|${q}|${reveal}`}
+              country={country}
+              open={!!q}
+              reveal={reveal}
+              lit={lit}
+            />
+          ))}
       </div>
+      <aside className="rounded-3xl border border-hairline bg-surface px-5 py-3 sm:px-6">
+        <details
+          className="google-tools"
+          onToggle={(event) => setGoogleOpen(event.currentTarget.open)}
+        >
+          <summary className="cursor-pointer py-2 text-[17px] font-bold text-ink">
+            {t.experience.googleTitle}
+            <span className="mt-1 block text-[14px] font-normal text-secondary">
+              {t.experience.googleBody}
+            </span>
+          </summary>
+          {googleOpen && (
+            <div className="border-t border-hairline pt-5 pb-3">
+              <GoogleLists />
+            </div>
+          )}
+        </details>
+      </aside>
+      <Sheet
+        open={!!selected}
+        onClose={() => setDetail(null)}
+        title={selected ? nameOf(selected, lang) : ""}
+        closeLabel={t.place.close}
+      >
+        {selected && (
+          <ul>
+            <SavedRow place={selected} lit={false} />
+          </ul>
+        )}
+      </Sheet>
     </div>
   );
 }

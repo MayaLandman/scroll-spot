@@ -6,29 +6,46 @@
 @import "@fontsource/assistant/600.css";
 @import "@fontsource/assistant/700.css";
 
-/* ScrollSpot design tokens: light, warm and natural. Linen and cream grounds, a deep
-   sage for actions and pins' focus, green-black ink, a handwritten face for headings.
-   Every category keeps its own colour (lib/categories); a lighter sage draws
-   the logo's spiral. Every text pair here passes 4.5:1. One light theme, whatever the system's
-   setting: the warm palette is the app's look. */
+/* Warm neutrals for surfaces, terracotta for actions. */
 :root {
-  --canvas: #f7f2e9;
-  --soft: #efe8db;
-  --surface: #fffdf8;
-  --ink: #2d3a2f;
-  --secondary: #636b5e;
-  --tertiary: #a6ab9f;
-  --hairline: #e6dccb;
-  --fill: #ece5d7;
-  --tile: #f4ebe2;
-  --accent: #4e6547;
+  --ui-sans: "Assistant", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ui-display: "Playpen Sans Hebrew Variable", "Assistant", system-ui, sans-serif;
+  --canvas: #faf8f4;
+  --soft: #f3eee7;
+  --surface: #fffefd;
+  --ink: #382821;
+  --secondary: #685449;
+  --tertiary: #715e52;
+  --hairline: #e6ded4;
+  --fill: #e9dfd4;
+  --tile: #f3e6db;
+  --accent: #98452e;
   --accent-ink: #ffffff;
-  --accent-soft: #e9ecdf;
-  --success: #3f7a5c;
-  --warning: #c98a1e;
-  --warning-soft: #f8ecd2;
-  --brand: #8fa67f;
+  --accent-soft: #f7e8df;
+  --success: var(--ink);
+  --warning: #88420b;
+  --warning-soft: #fbefd9;
+  --brand: #bb7553;
+  --sand: #efe3d5;
   color-scheme: light;
+}
+
+/* Apple platforms select SF Hebrew through the native system font. */
+html:lang(he) {
+  --ui-sans: -apple-system, BlinkMacSystemFont, "SF Hebrew", "Assistant", system-ui, sans-serif;
+  --ui-display: var(--ui-sans);
+}
+
+.trip-banner {
+  background-color: var(--sand);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .city-tile,
+  .place-collection-card {
+    transition: none;
+    transform: none;
+  }
 }
 
 @theme inline {
@@ -44,6 +61,7 @@
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
   --color-accent-soft: var(--accent-soft);
+  --color-black: var(--ink);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
@@ -52,10 +70,13 @@
   --color-action: var(--accent);
   --color-action-ink: var(--accent-ink);
   --color-pin: var(--accent);
-  --font-sans: "Assistant", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Playpen Sans Hebrew Variable", "Assistant", system-ui, sans-serif;
+  --font-sans: var(--ui-sans);
+  --font-display: var(--ui-display);
   --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
-  --shadow-card: 0 1px 2px rgb(45 58 47 / 0.05), 0 10px 28px -16px rgb(45 58 47 / 0.35);
+  --shadow-sm: 0 1px 3px rgb(56 40 33 / 10%), 0 1px 2px -1px rgb(56 40 33 / 10%);
+  --shadow-lg: 0 10px 15px -3px rgb(56 40 33 / 10%), 0 4px 6px -4px rgb(56 40 33 / 10%);
+  --shadow-2xl: 0 25px 50px -12px rgb(56 40 33 / 25%);
+  --shadow-card: 0 1px 2px rgb(56 40 33 / 0.05), 0 8px 22px -16px rgb(56 40 33 / 0.2);
 }
 
 @layer base {
@@ -75,7 +96,7 @@
     letter-spacing: -0.01em;
   }
   :focus-visible {
-    outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    outline: 3px solid var(--accent);
     outline-offset: 2px;
     border-radius: 12px;
   }
@@ -153,8 +174,8 @@ details.fold[open] > summary .fold-chevron {
   border-radius: 9999px;
   background: #ffffff;
   box-shadow:
-    0 0 0 1px rgb(0 0 0 / 0.06),
-    0 2px 6px rgb(0 0 0 / 0.3);
+    0 0 0 1px rgb(56 40 33 / 0.06),
+    0 2px 6px rgb(56 40 33 / 0.3);
   font-size: 19px;
   line-height: 1;
 }
@@ -166,12 +187,12 @@ details.fold[open] > summary .fold-chevron {
   font: 700 15px/1 var(--font-sans);
   box-shadow:
     0 0 0 2px #ffffff,
-    0 2px 6px rgb(0 0 0 / 0.3);
+    0 2px 6px rgb(56 40 33 / 0.3);
 }
 .pin-flagged .pin-dot {
   box-shadow:
     0 0 0 3px var(--warning),
-    0 2px 6px rgb(0 0 0 / 0.3);
+    0 2px 6px rgb(56 40 33 / 0.3);
 }
 .pin-name {
   max-width: 150px;
@@ -180,7 +201,7 @@ details.fold[open] > summary .fold-chevron {
   white-space: nowrap;
   unicode-bidi: plaintext;
   font: 700 13px/1.2 var(--font-sans, system-ui);
-  color: #1b1a2e;
+  color: var(--ink);
   -webkit-text-stroke: 3px #ffffff;
   paint-order: stroke fill;
   text-shadow: 0 1px 2px rgb(255 255 255 / 0.9);
@@ -195,7 +216,7 @@ details.fold[open] > summary .fold-chevron {
   transform: scale(1.25);
   box-shadow:
     0 0 0 3px var(--ink),
-    0 4px 10px rgb(0 0 0 / 0.35);
+    0 4px 10px rgb(56 40 33 / 0.35);
 }
 .pin-dot {
   transition: transform 160ms var(--ease-spring);
@@ -215,7 +236,7 @@ details.fold[open] > summary .fold-chevron {
   cursor: pointer;
 }
 .pin-button:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline: 3px solid var(--accent);
   outline-offset: 4px;
   border-radius: 9999px;
 }
@@ -229,10 +250,10 @@ details.fold[open] > summary .fold-chevron {
   border: 3px solid #ffffff;
   box-shadow:
     0 0 0 8px rgb(47 124 246 / 0.18),
-    0 2px 6px rgb(0 0 0 / 0.25);
+    0 2px 6px rgb(56 40 33 / 0.25);
 }
 
-/* The trip calendar (react-day-picker) in the app's colours: sage ends, a soft sage band
+/* The trip calendar (react-day-picker) in the app's colours: terracotta ends, a warm band
    between them, no blue anywhere. */
 .scrollspot-calendar {
   --rdp-accent-color: var(--accent);
@@ -266,4 +287,45 @@ details.fold[open] > summary .fold-chevron {
 }
 .scrollspot-calendar .rdp-chevron {
   fill: var(--secondary);
+}
+
+@supports (appearance: base-select) {
+  .city-picker,
+  .city-picker::picker(select) {
+    appearance: base-select;
+  }
+  .city-picker {
+    align-items: center;
+  }
+  .city-picker::picker-icon {
+    display: none;
+  }
+  .city-picker::picker(select) {
+    margin-block: 6px;
+    padding: 5px;
+    min-inline-size: 10rem;
+    border: 1px solid var(--hairline);
+    border-radius: 16px;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 8px 24px rgb(56 40 33 / 12%);
+  }
+  .city-picker option {
+    min-height: 44px;
+    padding-inline: 12px;
+    border-radius: 11px;
+    gap: 8px;
+    cursor: pointer;
+  }
+  .city-picker option:checked {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .city-picker option:is(:hover, :focus-visible) {
+    background: var(--soft);
+  }
+  .city-picker:open + svg {
+    rotate: 180deg;
+  }
 }

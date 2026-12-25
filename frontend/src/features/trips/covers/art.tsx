@@ -32,9 +32,9 @@ export const ART = {
     draw: () => (
       <g transform="translate(0 10)">
         <path d="M168 18Q196 10 232 20" stroke="#6B4A2B" strokeWidth="3" fill="none" />
-        {leaf(196, 16, 34, 32, "#2F6B45")}
-        {leaf(206, 17, 30, -24, "#3F8656")}
-        {leaf(178, 17, 26, 58, "#3F8656")}
+        {leaf(196, 16, 34, 32, "#382821")}
+        {leaf(206, 17, 30, -24, "#382821")}
+        {leaf(178, 17, 26, 58, "#382821")}
         <g fill="#F8D648">
           <ellipse cx="183" cy="52" rx="19" ry="15" transform="rotate(-18 183 52)" />
           <circle cx="168" cy="60" r="4" />
@@ -91,8 +91,8 @@ export const ART = {
     ground: "#F5CC48",
     draw: () => (
       <>
-        {leaf(200, 22, 30, -40, "#2F7A47")}
-        {leaf(198, 24, 28, 200, "#3F8F57")}
+        {leaf(200, 22, 30, -40, "#382821")}
+        {leaf(198, 24, 28, 200, "#382821")}
         <circle cx="184" cy="56" r="20" fill="#EE7A2B" />
         <circle cx="219" cy="62" r="17" fill="#F28C36" />
         <circle cx="177" cy="49" r="5" fill="#F7A660" />
@@ -152,8 +152,8 @@ export const ART = {
           strokeWidth="2.5"
           fill="none"
         />
-        {leaf(236, 70, 20, -30, "#58804A")}
-        {leaf(234, 80, 18, 20, "#6E9A5A")}
+        {leaf(236, 70, 20, -30, "#382821")}
+        {leaf(234, 80, 18, 20, "#382821")}
       </>
     ),
   },
@@ -161,7 +161,7 @@ export const ART = {
     ground: "#F2B3C6",
     draw: () => (
       <>
-        <path d="M150 92Q200 108 250 92Q200 82 150 92Z" fill="#4E8F5E" />
+        <path d="M150 92Q200 108 250 92Q200 82 150 92Z" fill="#382821" />
         <path d="M200 20Q218 48 200 80Q182 48 200 20Z" fill="#FBEFF3" />
         <path d="M200 80Q176 70 168 38Q194 46 200 80Z" fill="#F7D9E2" />
         <path d="M200 80Q224 70 232 38Q206 46 200 80Z" fill="#F7D9E2" />
@@ -173,18 +173,18 @@ export const ART = {
   cactus: {
     ground: "#DE4279",
     draw: () => (
-      <g fill="#4FA56C">
+      <g fill="#382821">
         <rect x="190" y="22" width="20" height="80" rx="10" />
         <path
           d="M190 64H176Q168 64 168 56V40"
-          stroke="#4FA56C"
+          stroke="#382821"
           strokeWidth="14"
           strokeLinecap="round"
           fill="none"
         />
         <path
           d="M210 54H224Q232 54 232 46V32"
-          stroke="#4FA56C"
+          stroke="#382821"
           strokeWidth="14"
           strokeLinecap="round"
           fill="none"
@@ -232,7 +232,7 @@ export const ART = {
     ),
   },
   sun: {
-    ground: "#2E9D6A",
+    ground: "#382821",
     draw: () => (
       <g fill="#F7D33F">
         <circle cx="200" cy="52" r="20" />
@@ -258,7 +258,7 @@ export const ART = {
           />
         ))}
         <circle cx="200" cy="54" r="9" fill="#F6C64A" />
-        {leaf(236, 84, 28, -20, "#5E8E5C")}
+        {leaf(236, 84, 28, -20, "#382821")}
       </>
     ),
   },
@@ -267,7 +267,7 @@ export const ART = {
     draw: () => (
       <>
         <path d="M180 26Q180 12 200 12Q220 12 220 26V102H180Z" fill="#D5332C" />
-        <rect x="184" y="24" width="32" height="6" fill="#2B2B2B" />
+        <rect x="184" y="24" width="32" height="6" fill="#382821" />
         <g fill="#F7E9C9">
           {[36, 50, 64].flatMap((y) =>
             [186, 197, 208].map((x) => <rect key={`${x}-${y}`} x={x} y={y} width="7" height="9" />),
@@ -290,10 +290,10 @@ export const ART = {
     ),
   },
   pomegranate: {
-    ground: "#2E8A82",
+    ground: "#382821",
     draw: () => (
       <g transform="translate(0 8)">
-        {leaf(204, 22, 26, -50, "#8BC57A")}
+        {leaf(204, 22, 26, -50, "#64534d")}
         <circle cx="200" cy="58" r="26" fill="#D7363D" />
         <path d="M190 34L194 26L200 32L206 26L210 34Z" fill="#D7363D" />
         <circle cx="191" cy="50" r="6" fill="#E8636A" />
@@ -301,7 +301,7 @@ export const ART = {
     ),
   },
   hat: {
-    ground: "#3D9A6C",
+    ground: "#382821",
     draw: () => (
       <>
         <path d="M140 74Q200 4 260 74Q200 86 140 74Z" fill="#F2D598" />
@@ -358,12 +358,12 @@ export const ART = {
     draw: () => (
       <>
         <path d="M160 30Q200 44 242 76" stroke="#5B4632" strokeWidth="3" fill="none" />
-        {leaf(176, 36, 26, -30, "#2F6040")}
-        {leaf(196, 44, 26, 40, "#3E7A50")}
-        {leaf(214, 54, 26, -20, "#2F6040")}
-        {leaf(230, 66, 22, 50, "#3E7A50")}
-        <ellipse cx="190" cy="56" rx="7" ry="9" fill="#8DB05A" />
-        <ellipse cx="222" cy="74" rx="7" ry="9" fill="#8DB05A" />
+        {leaf(176, 36, 26, -30, "#382821")}
+        {leaf(196, 44, 26, 40, "#382821")}
+        {leaf(214, 54, 26, -20, "#382821")}
+        {leaf(230, 66, 22, 50, "#382821")}
+        <ellipse cx="190" cy="56" rx="7" ry="9" fill="#64534d" />
+        <ellipse cx="222" cy="74" rx="7" ry="9" fill="#64534d" />
       </>
     ),
   },
@@ -398,9 +398,9 @@ export const ART = {
     ground: "#6FA8C7",
     draw: () => (
       <>
-        <path d="M156 70Q200 86 244 70L236 80Q200 92 164 80Z" fill="#232B3A" />
-        <path d="M244 70L252 56" stroke="#232B3A" strokeWidth="3" />
-        <path d="M160 74L152 62" stroke="#232B3A" strokeWidth="3" />
+        <path d="M156 70Q200 86 244 70L236 80Q200 92 164 80Z" fill="#382821" />
+        <path d="M244 70L252 56" stroke="#382821" strokeWidth="3" />
+        <path d="M160 74L152 62" stroke="#382821" strokeWidth="3" />
         <path d="M212 76L232 30" stroke="#6B4A2B" strokeWidth="2.5" />
         <path d="M186 66V56H204V66Z" fill="#E8C979" />
       </>
@@ -443,7 +443,7 @@ export const ART = {
     draw: () => (
       <>
         <path d="M200 14Q204 22 200 28" stroke="#5B4632" strokeWidth="3" fill="none" />
-        {leaf(202, 22, 26, -20, "#7FA650")}
+        {leaf(202, 22, 26, -20, "#382821")}
         <g fill="#E2C3DE">
           {[
             [188, 34],

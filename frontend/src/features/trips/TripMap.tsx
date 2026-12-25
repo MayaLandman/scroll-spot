@@ -8,7 +8,7 @@ import { MapView, type MapRoute } from "../../components/MapView";
 import { PlaceCard } from "../../components/place/PlaceCard";
 import { useI18n } from "../../i18n/context";
 import { foundCard, savedCard, type MapPoint } from "../../lib/cards";
-import { dayColor, legBetween, pinsOf, type Plan, type SectionKey } from "../../lib/trips";
+import { dayColor, dayMode, pinsOf, type Plan, type SectionKey } from "../../lib/trips";
 import { AddToTrip } from "./AddToTrip";
 import { foundId, foundIndex, type Ranking } from "./explore/exploration";
 import type { SectionChoice } from "./PlanSection";
@@ -89,10 +89,11 @@ export function TripMap({
   const dayPoints = day.flatMap(({ place }) =>
     place.lat != null && place.lon != null ? [[place.lat, place.lon] as [number, number]] : [],
   );
-  const walk = day.every(
-    (s, i) => i === 0 || (legBetween(day[i - 1].place, s.place)?.walk ?? true),
+  const mode = dayMode(day);
+  const path = useRoute(
+    exploring || mode === "transit" ? [] : dayPoints,
+    mode === "drive" ? "drive" : "walk",
   );
-  const path = useRoute(exploring ? [] : dayPoints, walk ? "walk" : "drive");
   const route: MapRoute | null =
     path.data && focusedDay !== null
       ? { path: path.data.path, color: dayColor(focusedDay), dashed: !path.data.exact }

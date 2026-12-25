@@ -1,8 +1,8 @@
 import { clsx } from "clsx";
 import { Bookmark, Globe, Luggage, Search } from "lucide-react";
-import { NavLink, Outlet, useMatches } from "react-router";
+import { NavLink, Outlet, useLocation, useMatches, useNavigationType } from "react-router";
 
-import { useCallback, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 import { useHealth, useMe, usePlaces } from "../api/hooks";
 import { useTranslateSaved } from "../api/translate";
@@ -10,7 +10,7 @@ import { AccountSheet, Avatar } from "../features/account/AccountSheet";
 import { OpenAccountContext } from "../features/account/openAccount";
 import { SearchBar } from "../features/search/SearchBar";
 import { useI18n } from "../i18n/context";
-import { Logo } from "./Logo";
+import { Logo, Wordmark } from "./Logo";
 
 /** Pages that lay out the full window themselves (a list beside a map) say so in their
  * route's handle. */
@@ -29,6 +29,15 @@ export function Shell() {
   const count = usePlaces().data?.length ?? 0;
   const demo = useHealth().data?.demo ?? false;
   const me = useMe().data;
+  const location = useLocation();
+  const navigation = useNavigationType();
+  const previousPath = useRef(location.pathname);
+  // Open new pages above the fold. Keep the position when filtering or going back.
+  useLayoutEffect(() => {
+    if (navigation === "PUSH" && previousPath.current !== location.pathname) toTop();
+    previousPath.current = location.pathname;
+  }, [location.pathname, navigation]);
+  const home = location.pathname === "/" && !new URLSearchParams(location.search).has("job");
   const wide = useMatches().some((m) => (m.handle as RouteHandle | undefined)?.wide);
   const [account, setAccount] = useState(false);
   const openAccount = useCallback(() => setAccount(true), []);
@@ -44,11 +53,18 @@ export function Shell() {
         {/* One fixed layout in both languages, so switching language doesn't move the bar. */}
         <div dir="rtl" className="mx-auto flex h-16 max-w-6xl items-center gap-5 px-5">
           {/* The mark stands to the right of the name, at the bar's edge, in both languages. */}
-          <NavLink to="/" onClick={toTop} className="flex shrink-0 items-center gap-2">
-            <Logo className="size-8" />
-            <span className="font-[family-name:var(--font-display)] text-[22px] font-semibold tracking-tight">
-              {t.brand}
-            </span>
+          <NavLink
+            to="/"
+            onClick={toTop}
+            aria-label={t.brand}
+            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2"
+          >
+            <Logo className="size-9" />
+            {!home && (
+              <span className="text-[22px] tracking-tight">
+                <Wordmark name={t.brand} />
+              </span>
+            )}
           </NavLink>
           <nav className="hidden items-center gap-1 sm:flex">
             {tabs.map((tab) => (
@@ -60,7 +76,7 @@ export function Shell() {
                 className={({ isActive }) =>
                   clsx(
                     "flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[15px] font-semibold transition-colors",
-                    isActive ? "bg-soft text-ink" : "text-secondary hover:text-ink",
+                    isActive ? "bg-accent-soft text-accent" : "text-secondary hover:text-ink",
                   )
                 }
               >
@@ -74,7 +90,7 @@ export function Shell() {
             ))}
           </nav>
           <div className="ms-auto flex items-center gap-2">
-            <SearchBar className="hidden md:block md:w-72 lg:w-96" />
+            {!home && <SearchBar className="hidden lg:block lg:w-80" />}
             <button
               type="button"
               onClick={toggle}
@@ -83,7 +99,7 @@ export function Shell() {
               <Globe className="size-4" aria-hidden />
               {t.language}
             </button>
-            {me &&
+            {me?.sign_in_enabled &&
               (me.user ? (
                 <button
                   type="button"
@@ -132,7 +148,7 @@ export function Shell() {
               className={({ isActive }) =>
                 clsx(
                   "flex flex-col items-center gap-0.5 pb-1.5 pt-2 text-[12px] font-semibold",
-                  isActive ? "text-accent" : "text-tertiary",
+                  isActive ? "text-accent font-bold bg-accent-soft rounded-2xl" : "text-tertiary",
                 )
               }
             >

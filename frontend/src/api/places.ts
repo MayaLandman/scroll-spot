@@ -101,7 +101,10 @@ export function usePlaceDetails(key: DetailsKey | null, lang: "he" | "en", wante
 /** What a place the map doesn't describe is, from Wikipedia: asked once its details came
  * without a summary, as it takes longer (a translation, at times), so the card shows the
  * rest first. */
-export function usePlaceAbout(details: PlaceDetails | undefined, lang: "he" | "en") {
+export function usePlaceAbout(
+  details: Pick<PlaceDetails, "name" | "lat" | "lon" | "summary" | "wikipedia"> | undefined,
+  lang: "he" | "en",
+) {
   return useQuery({
     queryKey: ["place-about", details?.name, details?.lat, details?.lon, details?.wikipedia, lang],
     enabled: details !== undefined && !details.summary,

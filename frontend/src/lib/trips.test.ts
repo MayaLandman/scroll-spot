@@ -4,6 +4,7 @@ import type { SavedPlace } from "../api/client";
 import { arranged, type TripDetail } from "../api/trips";
 import { savedPlace } from "../test/savedPlace";
 import {
+  atDestination,
   dayRouteUrl,
   destinationName,
   destinationsOf,
@@ -47,15 +48,26 @@ const trip: TripDetail = {
   created_at: 1,
   updated_at: 1,
   stops: [
-    { id: "s1", place_id: "a", day: null },
-    { id: "s2", place_id: "b", day: 1 },
-    { id: "s3", place_id: "gone", day: 1 },
-    { id: "s4", place_id: "c", day: 1 },
+    { id: "s1", place_id: "a", day: null, visit: null },
+    { id: "s2", place_id: "b", day: 1, visit: null },
+    { id: "s3", place_id: "gone", day: 1, visit: null },
+    { id: "s4", place_id: "c", day: 1, visit: null },
   ],
   places: [place("a"), place("b"), place("c")],
 };
 
 describe("trips", () => {
+  it("keeps identically named cities in different countries as separate destinations", () => {
+    const italy = savedPlace({ id: "italy", city: "Rome", country_code: "IT" });
+    const usa = savedPlace({ id: "usa", city: "Rome", country_code: "US" });
+    const cities = destinationsOf([italy, usa], "en").filter((option) => option.city === "Rome");
+    expect(cities).toHaveLength(2);
+    expect(cities.map((option) => option.country_code).sort()).toEqual(["IT", "US"]);
+    expect(cities.map((option) => option.count)).toEqual([1, 1]);
+    expect(atDestination(italy, trip.destination)).toBe(true);
+    expect(atDestination(usa, trip.destination)).toBe(false);
+  });
+
   it("lists the days across a month end", () => {
     expect(tripDays(trip).map((d) => d.getDate())).toEqual([30, 31, 1]);
     expect(tripDays({ start_date: null, end_date: null })).toEqual([]);
@@ -85,6 +97,20 @@ describe("trips", () => {
     const far = legBetween(place("x"), place("y", "Rome", 41.8, 12.6));
     expect(far?.walk).toBe(false);
     expect(legBetween(place("x"), { ...place("y"), lat: null })).toBeNull();
+  });
+
+  it("clears stale visit times on the moved days only", () => {
+    const timed = {
+      ...trip,
+      stops: trip.stops.map((s) => ({
+        ...s,
+        visit: s.day === null ? null : { start: 540, end: 600 },
+      })),
+    };
+    const kept = arranged(timed, { places: [], days: [["s1"], ["s2", "s3", "s4"], []] });
+    expect(kept.stops[1].visit).toEqual({ start: 540, end: 600 });
+    const moved = arranged(timed, { places: ["s1"], days: [[], ["s4", "s3", "s2"], []] });
+    expect(moved.stops.every((s) => s.visit === null)).toBe(true);
   });
 
   it("offers saved cities, then countries, as destinations", () => {
@@ -164,10 +190,10 @@ describe("the trip's map", () => {
   const twice: TripDetail = {
     ...trip,
     stops: [
-      { id: "short-a", place_id: "a", day: null },
-      { id: "first-a", place_id: "a", day: 0 },
-      { id: "second-b", place_id: "b", day: 1 },
-      { id: "second-a", place_id: "a", day: 1 },
+      { id: "short-a", place_id: "a", day: null, visit: null },
+      { id: "first-a", place_id: "a", day: 0, visit: null },
+      { id: "second-b", place_id: "b", day: 1, visit: null },
+      { id: "second-a", place_id: "a", day: 1, visit: null },
     ],
   };
   const plan = planOf(twice);

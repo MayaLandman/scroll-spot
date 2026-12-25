@@ -74,6 +74,13 @@ export function useTripChanges(id: string) {
       ),
     onSuccess,
   });
+  // A proposed itinerary stays a preview until the server has accepted it.
+  const schedule = useMutation({
+    mutationFn: async (body: Layout) =>
+      unwrap(await api.PUT("/api/trips/{trip_id}/layout", { ...path, body })),
+    onSuccess,
+    onError: () => void client.invalidateQueries({ queryKey: tripKeys.trip(id) }),
+  });
   const arrange = useMutation({
     mutationFn: async (body: Layout) =>
       unwrap(await api.PUT("/api/trips/{trip_id}/layout", { ...path, body })),
@@ -87,7 +94,7 @@ export function useTripChanges(id: string) {
     onError: (_e, _v, context) => client.setQueryData(tripKeys.trip(id), context?.before),
     onSuccess,
   });
-  return { patch, dates, add, remove, arrange };
+  return { patch, dates, add, remove, arrange, schedule };
 }
 
 export function useDeleteTrip() {
@@ -106,6 +113,10 @@ export function useDeleteTrip() {
 /** The trip as the server will store it after this layout. */
 export function arranged(trip: TripDetail, layout: Layout): TripDetail {
   const byId = new Map(trip.stops.map((s) => [s.id, s]));
+  const unchanged = (layout.days ?? []).map((ids, day) => {
+    const previous = trip.stops.filter((s) => s.day === day);
+    return previous.length === ids.length && previous.every((s, i) => s.id === ids[i]);
+  });
   const order = [
     ...(layout.places ?? []).map((id) => ({ id, day: null as number | null })),
     ...(layout.days ?? []).flatMap((ids, day) => ids.map((id) => ({ id, day }))),
@@ -114,7 +125,21 @@ export function arranged(trip: TripDetail, layout: Layout): TripDetail {
     ...trip,
     stops: order.flatMap(({ id, day }) => {
       const stop = byId.get(id);
-      return stop ? [{ ...stop, day }] : [];
+      if (!stop) return [];
+      const visit =
+        layout.visits != null
+          ? layout.visits[id]
+            ? {
+                ...layout.visits[id],
+                incoming: layout.visits[id].incoming
+                  ? { meters: null, lines: null, ...layout.visits[id].incoming }
+                  : null,
+              }
+            : null
+          : day !== null && unchanged[day]
+            ? stop.visit
+            : null;
+      return [{ ...stop, day, visit }];
     }),
   };
 }

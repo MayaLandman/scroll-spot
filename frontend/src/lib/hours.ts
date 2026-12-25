@@ -20,6 +20,44 @@ const minutes = (clock: string) => {
   return h * 60 + m;
 };
 
+export function clock(minute: number): string {
+  return [Math.floor(minute / 60), minute % 60].map((n) => String(n).padStart(2, "0")).join(":");
+}
+
+export interface Window {
+  start: number;
+  end: number;
+}
+
+/** Local openings clipped to this calendar date. Null means unknown, [] means closed.
+ * Include spillover from yesterday, even across Saturday/Sunday, and join touching spans. */
+export function openingWindows(
+  hours: OpeningHours | null | undefined,
+  day: Weekday,
+): Window[] | null {
+  if (hours?.always_open) return [{ start: 0, end: DAY }];
+  if (!hours?.periods.length) return null;
+  const spans: Window[] = [];
+  for (const p of hours.periods) {
+    if (p.day !== day && (p.day + 1) % 7 !== day) continue;
+    if (![p.opens, p.closes].every((v) => /^(?:[01]?\d|2[0-3]):[0-5]\d$|^24:00$/.test(v)))
+      return null;
+    const start = minutes(p.opens);
+    let end = minutes(p.closes);
+    if (end <= start) end += DAY;
+    const offset = p.day === day ? 0 : DAY;
+    const span = { start: Math.max(0, start - offset), end: Math.min(DAY, end - offset) };
+    if (span.start < span.end) spans.push(span);
+  }
+  const result: Window[] = [];
+  for (const span of spans.sort((a, b) => a.start - b.start)) {
+    const last = result.at(-1);
+    if (last && last.end >= span.start) last.end = Math.max(last.end, span.end);
+    else result.push(span);
+  }
+  return result;
+}
+
 /** Now at the place (its own offset when known, the visitor's clock otherwise). */
 function placeNow(hours: OpeningHours, now: Date): { day: Weekday; minute: number } {
   if (hours.utc_offset_minutes == null) {

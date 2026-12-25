@@ -2,7 +2,7 @@ import { Search } from "lucide-react";
 import type { FormEvent } from "react";
 
 /** A search field with its button inside, sent on Enter or the button (not on every
- * letter). The button shows once there is something to look for, in the app's green. The
+ * letter). The button shows once there is something to look for, in the accent colour. The
  * ring is drawn inside the field, so a scrolling sheet around it never cuts it off. */
 export function SearchField({
   value,

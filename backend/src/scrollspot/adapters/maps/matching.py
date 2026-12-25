@@ -3,6 +3,8 @@ that place, and the Google Maps links built from what was found."""
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from urllib.parse import quote_plus
 
 from scrollspot.domain.models import Place
@@ -37,6 +39,10 @@ def queries(place: Place) -> list[str]:
         [place.name, place.city, place.country],
         [place.name, place.country],
     ]
+    if place.name.startswith(("רחוב ", "סמטת ", "בית הכנסת ", "כנסיית ")):
+        parts.insert(
+            1, [place.name.split(" ", 1)[1].removeprefix("הכנסת "), place.city, place.country]
+        )
     seen: list[str] = []
     for p in parts:
         q = ", ".join(x for x in p if x)
@@ -76,3 +82,76 @@ def place_search_url(place: Place, street_address: str | None = None) -> str:
     address a map service confirmed for the same name."""
     where = street_address or ", ".join(x for x in (place.address_hint, place.city) if x)
     return search_url(place.name, where)
+
+
+def _normalized(value: str) -> str:
+    value = "".join(
+        ch
+        for ch in unicodedata.normalize("NFKD", value.casefold())
+        if not unicodedata.combining(ch)
+    )
+    return (
+        " ".join(re.findall(r"[^\W_]+", value)).replace("תקוה", "תקווה").replace("אילון", "איילון")
+    )
+
+
+def _street(value: str) -> str:
+    value = re.sub(r"\b(?:רחוב|רח)\s+", "", _normalized(value))
+    aliases = {
+        "st": "street",
+        "ave": "avenue",
+        "rd": "road",
+        "blvd": "boulevard",
+        "e": "east",
+        "w": "west",
+        "s": "south",
+        "n": "north",
+    }
+    return " ".join(aliases.get(w, w) for w in value.split())
+
+
+def numbered(value: str | None) -> bool:
+    return bool(re.search(r"(?:^\d{1,5}\w?\s|\s\d{1,5}\w?$)", _street(value or "")))
+
+
+def branch_matches(place: Place, name: str | None, address: str | None) -> bool:
+    """Match the street and number together, not a number anywhere in the result."""
+    target = _street(place.address_hint or "")
+    actual = _street(address or "")
+    if numbered(target):
+        words = target.split()
+        number = words.pop(0 if words[0][0].isdigit() else -1)
+        street = " ".join(words)
+        if not any(f" {s} " in f" {actual} " for s in (f"{number} {street}", f"{street} {number}")):
+            return False
+    if (
+        target.startswith(("קניון ", "מרכז מסחרי ", "mall "))
+        and f" {target} " not in f" {_street(name or '')} {actual} "
+    ):
+        return False
+    city = _normalized((place.city or "").split(",")[0])
+    if city and re.search("[א-ת]", city) and re.search("[א-ת]", actual):
+        return f" {city} " in f" {actual} "
+    if (
+        city
+        and re.search("[a-z]", city)
+        and re.search("[a-z]", actual)
+        and (numbered(target) or "סניף" in (place.quote or ""))
+    ):
+        city = city.removesuffix(" city")
+        if f" {city} " not in f" {actual} ":
+            return False
+    return True
+
+
+def choose_branch(place: Place, matches: list[dict], address_field: str) -> dict | None:
+    """Never break a tie between distinct same-name branches using provider order."""
+    if not matches:
+        return None
+    if len(matches) > 1 and (
+        place.category in VENUES or place.address_hint or "סניף" in (place.quote or "")
+    ):
+        addresses = {_normalized(hit.get(address_field) or "") for hit in matches}
+        if len(addresses) != 1 or "" in addresses:
+            return None
+    return matches[0]

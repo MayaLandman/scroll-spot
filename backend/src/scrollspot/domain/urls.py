@@ -4,15 +4,19 @@ from __future__ import annotations
 
 import hashlib
 import json
-from urllib.parse import quote, quote_plus, urlsplit, urlunsplit
+from urllib.parse import parse_qs, quote, quote_plus, urlencode, urlsplit, urlunsplit
 
 
 def normalize_url(url: str) -> str:
-    """Drop tracking query strings, fragments, `www.`/`m.` and trailing slashes
-    (`?is_from_webapp=1&sender_device=pc`, `?igsh=...`)."""
+    """Drop tracking parameters while retaining YouTube's video identity."""
     parts = urlsplit(url.strip())
     host = parts.netloc.lower().removeprefix("www.").removeprefix("m.")
-    return urlunsplit((parts.scheme.lower(), host, parts.path.rstrip("/"), "", ""))
+    query = ""
+    if host == "youtube.com" and parts.path.rstrip("/") == "/watch":
+        video = parse_qs(parts.query).get("v", [])
+        if video:
+            query = urlencode({"v": video[0]})
+    return urlunsplit((parts.scheme.lower(), host, parts.path.rstrip("/"), query, ""))
 
 
 def cache_key(url: str, **options: object) -> str:

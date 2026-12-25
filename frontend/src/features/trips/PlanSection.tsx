@@ -2,7 +2,7 @@ import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { clsx } from "clsx";
-import { Car, Clock, Footprints, GripVertical, Plus, Trash2 } from "lucide-react";
+import { Bus, Car, Clock, Footprints, GripVertical, Plus, Trash2 } from "lucide-react";
 
 import type { ReactNode } from "react";
 
@@ -10,11 +10,12 @@ import { CategoryBadge } from "../../components/CategoryIcon";
 import { Fold } from "../../components/Fold";
 import { Rating } from "../../components/place/Rating";
 import { useI18n } from "../../i18n/context";
-import { hoursOn } from "../../lib/hours";
+import { clock, openingWindows } from "../../lib/hours";
+import { visitStatus } from "../../lib/itinerary";
 import { cityName, nameOf, whyOf } from "../../lib/localize";
 import {
   dayColor,
-  legBetween,
+  transfer,
   legUrl,
   sectionId,
   type PlannedStop,
@@ -152,7 +153,10 @@ function StopRow({
   const city = cityName(place, lang);
   // Google's rating and the hours on the stop's day, kept on the place, as Wanderlog shows.
   const facts = place.facts;
-  const openings = facts?.hours && date ? hoursOn(facts.hours, date.getDay()) : null;
+  const openings = date
+    ? openingWindows(facts?.hours, date.getDay())?.map((s) => clock(s.start) + "–" + clock(s.end))
+    : null;
+  const status = stop.visit && date ? visitStatus(planned, date) : null;
 
   return (
     <li
@@ -195,7 +199,21 @@ function StopRow({
           onClick={() => onSelect(stop.id)}
           className="min-w-0 flex-1 space-y-0.5 text-start"
         >
-          <span className="block truncate text-[17px] font-semibold">{nameOf(place, lang)}</span>
+          {stop.visit && date && (
+            <span className="block text-base font-bold tabular-nums text-ink">
+              <bdi dir="ltr">
+                {clock(stop.visit.start)}–{clock(stop.visit.end)}
+              </bdi>
+            </span>
+          )}
+          <span className="block text-[17px] font-bold leading-tight [overflow-wrap:anywhere]">
+            <bdi>{nameOf(place, lang)}</bdi>
+          </span>
+          {(status === "unknown" || (status === "conflict" && !!openings?.length)) && (
+            <span className="inline-block rounded-md bg-warning-soft px-1.5 text-xs font-semibold">
+              {status === "unknown" ? t.planner.pending : t.planner.conflict}
+            </span>
+          )}
           <span className="block text-[14px] text-secondary">
             {[categoryLabel(t.categories, place.category), city].filter(Boolean).join(" · ")}
           </span>
@@ -232,7 +250,7 @@ function StopRow({
                 onChange={(e) =>
                   onMove(stop.id, e.target.value === "short" ? "short" : Number(e.target.value))
                 }
-                className="h-8 max-w-28 appearance-none truncate rounded-full bg-soft px-3 text-[13px] font-semibold text-secondary outline-none hover:bg-fill focus-visible:ring-2 focus-visible:ring-accent/40"
+                className="h-8 max-w-16 appearance-none truncate rounded-full bg-soft px-2 text-[13px] font-semibold text-secondary outline-none hover:bg-fill focus-visible:ring-2 focus-visible:ring-accent/40 sm:max-w-28"
               >
                 {choices.map((choice) => (
                   <option key={String(choice.key)} value={String(choice.key)}>
@@ -261,18 +279,32 @@ function StopRow({
 /** How far the next stop is, roughly, and a link to the real directions. */
 function Leg({ from, to }: { from: PlannedStop; to: PlannedStop }) {
   const { t } = useI18n();
-  const leg = legBetween(from.place, to.place);
+  const leg = transfer(from, to);
   if (!leg) return <div className="ms-[3.25rem] h-3 border-s-2 border-dotted border-hairline" />;
-  const Icon = leg.walk ? Footprints : Car;
+  const Icon = leg.mode === "transit" ? Bus : leg.mode === "walk" ? Footprints : Car;
   return (
     <div className="ms-[3.25rem] flex items-center gap-2 border-s-2 border-dotted border-hairline py-1.5 ps-4 text-[13px] text-secondary">
       <Icon className="size-3.5" aria-hidden />
       <span>
-        {t.trips.minutes(leg.minutes)} {leg.walk ? t.trips.walk : t.trips.drive} ·{" "}
-        {t.trips.km(leg.km)}
+        {t.trips.minutes(leg.minutes)} {t.planner[leg.mode]} {leg.lines && <bdi>{leg.lines}</bdi>}{" "}
+        {leg.km !== null && <> · {t.trips.km(leg.km)}</>} ·{" "}
+        {leg.estimated ? (
+          t.planner.estimated
+        ) : leg.mode === "transit" ? (
+          <a
+            href="https://transitous.org/sources/"
+            target="_blank"
+            rel="noreferrer"
+            className="underline"
+          >
+            {t.planner.transitous}
+          </a>
+        ) : (
+          t.planner.osrm
+        )}
       </span>
       <a
-        href={legUrl(from.place, to.place, leg.walk)}
+        href={legUrl(from.place, to.place, leg.mode)}
         target="_blank"
         rel="noreferrer"
         className="font-semibold text-accent hover:underline"

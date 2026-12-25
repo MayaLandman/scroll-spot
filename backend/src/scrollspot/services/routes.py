@@ -5,11 +5,13 @@ looked at far more often than it changes."""
 from __future__ import annotations
 
 import logging
+from datetime import datetime
+from typing import Literal
 
 import httpx
 
 from scrollspot.domain.ports import Router
-from scrollspot.domain.trips import Route, TravelMode
+from scrollspot.domain.trips import Route, TravelMode, TravelTime
 
 log = logging.getLogger(__name__)
 
@@ -44,4 +46,30 @@ class Routes:
             return self.router.route(points, mode)
         except httpx.HTTPError as e:
             log.warning("routing unavailable", extra={"error": str(e)})
+            return None
+
+    def times(
+        self,
+        points: list[tuple[float, float]],
+        mode: Literal["walk", "drive", "transit"],
+        departure: datetime | None,
+    ) -> list[TravelTime] | None:
+        if not self.router:
+            return None
+        try:
+            if mode == "transit":
+                if not departure:
+                    return None
+                leg = self.router.transit(points[0], points[1], departure)
+                return [leg] if leg else []
+            return self.router.timings(points, mode)
+        except (
+            httpx.HTTPError,
+            ValueError,
+            KeyError,
+            IndexError,
+            TypeError,
+            OverflowError,
+            AttributeError,
+        ):
             return None

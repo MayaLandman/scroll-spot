@@ -49,11 +49,16 @@ class Stages:
             return None
         return ffmpeg.extract_audio(video, workdir / "audio.wav")
 
-    def transcribe(self, audio: Path) -> Transcript:
+    def transcribe(self, audio: Path, *, hebrew_hint: bool = False) -> Transcript:
         if self._transcriber is None:
             from scrollspot.adapters.media.transcribe import transcribe
 
-            self._transcriber = transcribe
+            return transcribe(
+                audio,
+                self.settings.whisper_model,
+                self.settings.whisper_device,
+                hebrew_hint=hebrew_hint,
+            )
         return self._transcriber(audio, self.settings.whisper_model)
 
     def frames(self, video: Path | None, images: list[Path], workdir: Path) -> list[Frame]:
@@ -69,12 +74,17 @@ class Stages:
             )
         return frames + frames_from_images(images)
 
-    def read_text(self, frames: list[Frame]) -> list[Frame]:
+    def read_text(self, frames: list[Frame], *, hebrew: bool = False) -> list[Frame]:
         if self._ocr is None:
             from scrollspot.adapters.media.ocr import ocr_frames
 
             self._ocr = ocr_frames
-        return self._ocr(frames)
+        frames = self._ocr(frames)
+        if hebrew and self.settings.hebrew_ocr_dir:
+            from scrollspot.adapters.media.hebrew import enrich_hebrew
+
+            enrich_hebrew(frames, self.settings.hebrew_ocr_dir)
+        return frames
 
     @property
     def extractor(self) -> Extractor:

@@ -47,6 +47,7 @@ class Settings(BaseSettings):
     ollama_url: str = "http://localhost:11434"
     ollama_max_images: int = 6
     max_images: int = Field(default=20, description="Frames sent to the LLM as images.")
+    hebrew_ocr_dir: Path | None = None
     output_language: str = Field(default="en", description="Language for the 'why' field.")
 
     # --- Media processing ---
@@ -72,6 +73,8 @@ class Settings(BaseSettings):
     wikipedia: bool = Field(
         default=True, description="Describe places from Wikipedia where the map has no summary"
     )
+    # MOTIS v5 base. The community service is only enabled by default for the demo.
+    transit_url: str | None = None
     routing_url: str = Field(
         default="https://routing.openstreetmap.de",
         description="OSRM servers for the routes drawn between a day's stops",

@@ -13,7 +13,8 @@ from collections.abc import Sequence
 
 import httpx
 
-from scrollspot.adapters.llm.base import LANGUAGE_NAMES, encode_image, parse_json_object
+from scrollspot.adapters.llm import grounded
+from scrollspot.adapters.llm.base import LANGUAGE_NAMES, encode_image
 from scrollspot.adapters.llm.prompts import REPORT_TOOL, SYSTEM_PROMPT, build_evidence_text
 from scrollspot.domain.models import Extraction, Frame, LLMUsage, Place, Post, Transcript
 
@@ -61,10 +62,12 @@ class OllamaExtractor:
             "Report the result by calling the report_places tool exactly once.",
             "Answer with one JSON object that matches the requested schema.",
         )
+        if not images:
+            system = grounded.instructions(self.language)
         body = {
             "model": self.model,
             "stream": False,
-            "format": REPORT_TOOL["input_schema"],
+            "format": REPORT_TOOL["input_schema"] if images else grounded.TEXT_SCHEMA,
             "options": {"temperature": 0},
             "messages": [
                 {"role": "system", "content": system},
@@ -94,7 +97,7 @@ class OllamaExtractor:
             )
         resp.raise_for_status()
         reply = resp.json()
-        data = parse_json_object(reply.get("message", {}).get("content", ""))
+        data = grounded.decode(reply.get("message", {}).get("content", ""))
         usage = LLMUsage(
             backend="ollama",
             model=self.model,
@@ -110,4 +113,13 @@ class OllamaExtractor:
                 places.append(Place.model_validate(raw))
             except ValueError as exc:
                 log.warning("dropping malformed place %r: %s", raw, exc)
-        return Extraction(summary=data.get("summary", ""), places=places, usage=usage)
+        if not images:
+            places = grounded.grounded(places, post, transcript, frames)
+        if data.get("partial"):
+            log.warning("Incomplete model response: only complete records retained")
+        return Extraction(
+            summary=data.get("summary", ""),
+            places=places,
+            usage=usage,
+            partial=bool(data.get("partial")),
+        )

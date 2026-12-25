@@ -14,7 +14,7 @@ def _place(name: str, city: str, code: str) -> dict:
 
 class Geo:
     def locate_address(self, address: str):
-        return (41.9, 12.5) if address in {"Rome", "tel aviv"} else None
+        return (41.9, 12.5) if address in {"Rome, IT", "Tel Aviv, IL"} else None
 
 
 @pytest.fixture
@@ -42,6 +42,34 @@ def _new(client: TestClient, **body) -> dict:
 def _names(trip: dict, day: int | None) -> list[str]:
     names = {p["id"]: p["name"] for p in trip["places"]}
     return [names[s["place_id"]] for s in trip["stops"] if s["day"] == day]
+
+
+def test_a_trip_does_not_include_a_city_with_the_same_name_in_another_country(client) -> None:
+    client.post("/api/places", json={"places": [_place("American cafe", "Rome", "US")]})
+    italian = _new(client)
+    assert _names(italian, None) == ["Roscioli", "Giolitti"]
+    american = _new(
+        client, destination={"label": "Rome, Georgia", "city": "Rome", "country_code": "US"}
+    )
+    assert _names(american, None) == ["American cafe"]
+
+
+def test_typed_rome_uses_the_saved_italian_city_and_its_pin(client) -> None:
+    pin = {**_place("Forum", "Rome", "IT"), "lat": 41.89, "lon": 12.49, "city_local": "רומא"}
+    client.post("/api/places", json={"places": [pin]})
+    trip = _new(client, destination={"label": "Rome"})
+    where = trip["destination"]
+    assert (where["country_code"], where["lat"], where["lon"]) == ("IT", 41.89, 12.49)
+    assert where["names"]["he"] == "רומא"
+    assert len(trip["stops"]) == 3
+    us = _new(client, destination={"label": "Rome", "city": "Rome", "country_code": "US"})
+    assert us["destination"]["country_code"] == "US" and not us["stops"]
+
+
+def test_ambiguous_typed_city_does_not_mix_countries(client) -> None:
+    client.post("/api/places", json={"places": [_place("American cafe", "Rome", "US")]})
+    trip = _new(client, destination={"label": "Rome"})
+    assert not trip["stops"]
 
 
 def test_a_new_trip_starts_with_the_saved_places_at_its_destination(client) -> None:
@@ -104,6 +132,45 @@ def test_plan_days_move_stops_and_change_dates(client) -> None:
     trip = client.delete(f"{url}/stops/{roscioli}").json()
     assert _names(trip, 0) == []
     assert client.delete(f"{url}/stops/{roscioli}").status_code == 404
+
+
+def test_visit_times_round_trip_and_follow_manual_changes(client) -> None:
+    trip = _new(client, start_date="2027-01-04", end_date="2027-01-05")
+    url = f"/api/trips/{trip['id']}"
+    a, b = (stop["id"] for stop in trip["stops"])
+    morning = {"start": 540, "end": 600}
+    noon = {"start": 720, "end": 780}
+    layout = {"days": [[a], [b]], "visits": {a: morning, b: noon}}
+    response = client.put(
+        f"{url}/layout", json={**layout, "expected_updated_at": trip["updated_at"]}
+    )
+    assert response.status_code == 200
+    assert [s["visit"] for s in client.get(url).json()["stops"]] == [morning, noon]
+    assert client.put(f"{url}/layout", json={**layout, "expected_updated_at": 1}).status_code == 422
+    # Moving one stop to the shortlist leaves the untouched day's times intact.
+    moved = client.put(f"{url}/layout", json={"places": [a], "days": [[], [b]]}).json()
+    assert [s["visit"] for s in moved["stops"]] == [None, noon]
+    shifted = {"start_date": "2027-01-05", "end_date": "2027-01-06"}
+    changed = client.put(f"{url}/dates", json=shifted).json()
+    assert all(s["visit"] is None for s in changed["stops"])
+
+
+def test_invalid_schedules_leave_the_trip_untouched(client) -> None:
+    trip = _new(client, start_date="2027-01-04", end_date="2027-01-04")
+    url = f"/api/trips/{trip['id']}"
+    a, b = (stop["id"] for stop in trip["stops"])
+    visit = {"start": 540, "end": 600}
+    for times in [
+        {a: visit, b: visit},
+        {"unknown": visit},
+        {a: {"start": 600, "end": 540}},
+        {a: {"start": 540, "end": 1441}},
+    ]:
+        bad = {"days": [[a, b]], "visits": times}
+        assert client.put(f"{url}/layout", json=bad).status_code == 422
+    bad = {"places": [a], "days": [[b]], "visits": {a: visit}}
+    assert client.put(f"{url}/layout", json=bad).status_code == 422
+    assert client.get(url).json()["stops"] == trip["stops"]
 
 
 def test_a_place_removed_from_the_lists_leaves_the_plan(client) -> None:
@@ -546,3 +613,19 @@ def test_upkeep_clears_stops_left_by_places_removed_before(make_app) -> None:
     after = client.get(f"/api/trips/{trip['id']}").json()
     assert after["stops"] == []
     assert after["updated_at"] == before  # housekeeping, not a change of the trip's own
+
+
+def test_saved_transfer_is_bound_to_the_previous_visit(client) -> None:
+    trip = _new(client, start_date="2027-01-11", end_date="2027-01-11")
+    url = f"/api/trips/{trip['id']}"
+    a, b = (s["id"] for s in trip["stops"])
+    leg = {"origin": a, "mode": "transit", "minutes": 25, "lines": "118", "meters": None}
+    visits = {a: {"start": 540, "end": 580}, b: {"start": 610, "end": 650, "incoming": leg}}
+    layout = {"days": [[a, b]], "visits": visits}
+    assert client.put(f"{url}/layout", json=layout).status_code == 200
+    assert client.get(url).json()["stops"][1]["visit"]["incoming"] == leg
+    visits[b]["start"] = 600
+    assert client.put(f"{url}/layout", json=layout).status_code == 422
+    assert client.delete(f"{url}/stops/{a}").status_code == 200
+    remaining = client.get(url).json()["stops"][0]
+    assert not (remaining["visit"] or {}).get("incoming")

@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { SavedPlace } from "../../api/client";
 import { I18nProvider } from "../../i18n/I18n";
@@ -15,6 +15,8 @@ const place = (id: string, category: string, city: string, country_code: string)
     category: category as SavedPlace["category"],
     city,
     country_code,
+    lat: city === "Rome" ? 41.9 : 32.08,
+    lon: city === "Rome" ? 12.48 : 34.78,
     maps_url: "m",
   });
 const places = [
@@ -25,8 +27,13 @@ const places = [
 ];
 
 const remove = vi.hoisted(() => vi.fn());
+const query = vi.hoisted(() => ({ isLoading: false, isError: false, refetch: vi.fn() }));
+afterEach(() => {
+  query.isLoading = query.isError = false;
+  query.refetch.mockReset();
+});
 vi.mock("../../api/hooks", () => ({
-  usePlaces: () => ({ data: places, isLoading: false }),
+  usePlaces: () => ({ data: query.isError ? undefined : places, ...query }),
   useMe: () => ({ data: { guest: false } }),
   useDeletePlace: () => ({ mutate: remove, isPending: false }),
   useUpdatePlace: () => ({ mutateAsync: vi.fn() }),
@@ -47,6 +54,16 @@ vi.mock("../../components/place/PlaceCard", () => ({
     </article>
   ),
 }));
+vi.mock("../../components/MapView", () => ({
+  MapView: ({ points }: { points: { id: string; name: string }[] }) => (
+    <div role="region" aria-label="Collection map">
+      {points.map((point) => (
+        <span key={point.id}>{point.name}</span>
+      ))}
+    </div>
+  ),
+}));
+vi.mock("../../api/places", () => ({ usePlaceDetails: () => ({}), usePlaceAbout: () => ({}) }));
 const preferences = vi.hoisted(() => ({ kinds: "general" }));
 vi.mock("../../api/preferences", () => ({
   DEFAULT_PREFERENCES: { lists_by: "kind", kinds: "general" },
@@ -71,11 +88,70 @@ vi.mock("../google/SaveToGoogle", () => ({
 
 const { ListsPage } = await import("./ListsPage");
 
+describe("collection-first library", () => {
+  const show = () =>
+    render(
+      <MemoryRouter initialEntries={["/lists"]}>
+        <I18nProvider lang="en">
+          <ListsPage />
+        </I18nProvider>
+      </MemoryRouter>,
+    );
+
+  it("opens grouped by default and lets users switch to cards and see details", async () => {
+    const user = userEvent.setup();
+    show();
+    expect(screen.getByRole("button", { name: "Grouped", pressed: true })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cards" }));
+    expect(screen.getByRole("button", { name: "Cards", pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Details about Roscioli" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Details about Roscioli" }));
+    expect(screen.getByRole("dialog", { name: "Roscioli" })).toBeInTheDocument();
+    expect(screen.getByRole("article", { name: "Roscioli" })).toBeInTheDocument();
+  });
+
+  it("keeps city and search filters when switching views and can clear them", async () => {
+    const user = userEvent.setup();
+    show();
+    await user.click(screen.getByRole("button", { name: "Cards" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Filter by city" }), "IT|rome");
+    expect(
+      screen.queryByRole("button", { name: "Details about Manta Ray" }),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Map" }));
+    expect(screen.getByRole("region", { name: "Collection map" })).toHaveTextContent("Roscioli");
+    expect(screen.getByRole("combobox", { name: "Filter by city" })).toHaveValue("IT|rome");
+    await user.type(screen.getByRole("searchbox"), "not-present");
+    expect(screen.getByText("Nothing matches these filters just yet.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Show all places" }));
+    expect(screen.getByRole("combobox", { name: "Filter by city" })).toHaveValue("");
+    await user.click(screen.getByRole("button", { name: "Cards" }));
+    expect(screen.getByRole("button", { name: "Details about Manta Ray" })).toBeInTheDocument();
+  });
+});
+
+describe("loading saved places", () => {
+  it("does not call the library empty when its request failed", async () => {
+    query.isError = true;
+    render(
+      <MemoryRouter initialEntries={["/lists?view=grouped"]}>
+        <I18nProvider lang="en">
+          <ListsPage />
+        </I18nProvider>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
+    expect(screen.queryByText("No places yet")).not.toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }));
+    expect(query.refetch).toHaveBeenCalledOnce();
+  });
+});
+
 describe("saving a kind of place as a Google Maps list", () => {
   it("is offered for the kind picked, with its places from every list", async () => {
     const user = userEvent.setup();
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={["/lists?view=grouped"]}>
         <I18nProvider lang="en">
           <ListsPage />
         </I18nProvider>
@@ -96,7 +172,7 @@ describe("saving a kind of place as a Google Maps list", () => {
 describe("saving each kind of place in a city", () => {
   it("is offered for each kind where a city has several, and not where it has one", () => {
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={["/lists?view=grouped"]}>
         <I18nProvider lang="en">
           <ListsPage />
         </I18nProvider>
@@ -114,7 +190,7 @@ describe("removing a saved place", () => {
   it("asks with the first tap and removes with the second", async () => {
     const user = userEvent.setup();
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={["/lists?view=grouped"]}>
         <I18nProvider lang="en">
           <ListsPage />
         </I18nProvider>
@@ -135,7 +211,7 @@ describe("a saved place", () => {
   it("shows its whole card, always: nothing to open", async () => {
     const user = userEvent.setup();
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={["/lists?view=grouped"]}>
         <I18nProvider lang="en">
           <ListsPage />
         </I18nProvider>
@@ -184,7 +260,7 @@ describe("the user's own lists divide places", () => {
       linked("yogurt", "Frozen yogurt", "🍨", "own"),
     ];
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={["/lists?view=grouped"]}>
         <I18nProvider lang="en">
           <ListsPage />
         </I18nProvider>
@@ -216,7 +292,7 @@ describe("the user's own lists divide places", () => {
 describe("kinds divided generally or specifically", () => {
   const show = () =>
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={["/lists?view=grouped"]}>
         <I18nProvider lang="en">
           <ListsPage />
         </I18nProvider>

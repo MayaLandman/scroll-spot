@@ -5,7 +5,7 @@ type Variant = "primary" | "secondary" | "plain" | "quiet";
 
 const styles: Record<Variant, string> = {
   primary:
-    "bg-accent text-accent-ink font-semibold shadow-[0_6px_16px_-6px_var(--accent)] hover:brightness-105 active:brightness-95",
+    "bg-accent text-accent-ink font-semibold shadow-sm hover:brightness-105 active:brightness-95",
   secondary: "bg-surface text-ink font-semibold ring-1 ring-hairline hover:bg-soft active:bg-fill",
   plain: "text-accent font-semibold hover:opacity-80",
   // An action allowed but not advised ("save anyway"): no container, the quietest text, so
@@ -17,7 +17,7 @@ interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
   icon?: ReactNode;
   size?: "md" | "lg";
-  /** Finished state: disabled, but shown as a quiet green confirmation rather than faded. */
+  /** Finished state: disabled, but shown as a high-contrast confirmation. */
   done?: boolean;
 }
 

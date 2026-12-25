@@ -99,7 +99,30 @@ def extract_frames(
     frames = [
         Frame(path=p, timestamp=times[i] if i < len(times) else None) for i, p in enumerate(paths)
     ]
-    return spread(dedupe(frames), max_frames)
+    return scene_spread(dedupe(frames), max_frames)
+
+
+def scene_spread(frames: list[Frame], limit: int) -> list[Frame]:
+    """Keep cuts across the timeline, reserving space for closing address cards."""
+    if limit < 3 or len(frames) <= limit or not frames[-1].timestamp:
+        return spread(frames, limit)
+    buckets: dict[int, tuple[float, Frame]] = {}
+    previous = None
+    for f in frames:
+        with Image.open(f.path) as img:
+            sig = signature(img)
+        score = changed_fraction(previous, sig) if previous is not None else 0.0
+        previous = sig
+        if f is frames[0] or f is frames[-1]:
+            continue
+        index = min(limit - 3, int((f.timestamp or 0) / frames[-1].timestamp * (limit - 2)))
+        if index not in buckets or score > buckets[index][0]:
+            buckets[index] = (score, f)
+    chosen = [frames[0], *(pair[1] for pair in buckets.values()), frames[-1]]
+    remaining = [f for f in frames if f not in chosen]
+    if len(chosen) < limit:
+        chosen.extend(spread(remaining, limit - len(chosen)))
+    return sorted(chosen, key=lambda f: f.timestamp or 0)
 
 
 def frames_from_images(images: Sequence[Path]) -> list[Frame]:

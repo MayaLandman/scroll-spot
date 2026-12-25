@@ -1,7 +1,7 @@
 import { MapPinned, Route } from "lucide-react";
 
 import { useI18n } from "../../i18n/context";
-import { dayRouteUrl, type PlannedStop } from "../../lib/trips";
+import { dayMode, dayRouteUrl, type PlannedStop } from "../../lib/trips";
 import { SaveToGoogleButton } from "../google/SaveToGoogle";
 
 const action =
@@ -11,7 +11,10 @@ const action =
  * and save its places as a Google Maps list. */
 export function DayInGoogle({ stops, onShow }: { stops: PlannedStop[]; onShow: () => void }) {
   const { t } = useI18n();
-  const route = dayRouteUrl(stops.map((s) => s.place));
+  const route = dayRouteUrl(
+    stops.map((s) => s.place),
+    dayMode(stops),
+  );
   if (!stops.length) return null;
   return (
     <>

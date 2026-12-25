@@ -1,0 +1,183 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { api } from "../../api/client";
+import { arranged, useTrip, tripKeys, type TripDetail, type Layout } from "../../api/trips";
+import { I18nProvider } from "../../i18n/I18n";
+import { propose, type Preferences } from "../../lib/itinerary";
+import { savedPlace } from "../../test/savedPlace";
+import { RouteBuilder } from "./RouteBuilder";
+
+const trip: TripDetail = {
+  id: "rome",
+  title: "Rome",
+  notes: "",
+  created_at: 1,
+  updated_at: 1,
+  destination: {
+    label: "Rome",
+    city: "Rome",
+    country_code: "IT",
+    region: null,
+    lat: null,
+    lon: null,
+    names: {},
+  },
+  cover: null,
+  cover_chosen_for: null,
+  start_date: "2027-01-11",
+  end_date: "2027-01-11",
+  places: [savedPlace({ id: "cafe", name: "Coffee", lat: 41.9, lon: 12.48 })],
+  stops: [{ id: "s1", day: null, place_id: "cafe", visit: null }],
+};
+const dates = vi.fn(),
+  add = vi.fn(),
+  map = vi.fn();
+
+function Host() {
+  const { data } = useTrip(trip.id);
+  const [settings, setSettings] = useState<Preferences | null>(null);
+  return (
+    <RouteBuilder
+      trip={data!}
+      settings={settings}
+      onChange={setSettings}
+      proposal={settings && settings.start < settings.end ? propose(data!, settings) : null}
+      onDates={dates}
+      onAdd={add}
+      onMap={map}
+      focusedDay={null}
+    />
+  );
+}
+
+function show(data = trip) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+  });
+  client.setQueryData(tripKeys.trip(trip.id), data);
+  render(
+    <QueryClientProvider client={client}>
+      <I18nProvider lang="en">
+        <Host />
+      </I18nProvider>
+    </QueryClientProvider>,
+  );
+  return userEvent.setup();
+}
+const button = (name: string) => screen.getByRole("button", { name });
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+});
+
+describe("suggested itinerary", () => {
+  it("offers dates or a place when a trip isn't ready", async () => {
+    const user = show({ ...trip, start_date: null, end_date: null });
+    await user.click(button("Choose dates"));
+    expect(dates).toHaveBeenCalledOnce();
+  });
+
+  it("lets you add the first place from the empty trip", async () => {
+    const user = show({ ...trip, stops: [], places: [] });
+    await user.click(button("Add a place"));
+    expect(add).toHaveBeenCalledOnce();
+  });
+
+  it("supports keyboard selection and dismisses uncommitted time changes", async () => {
+    const user = show();
+    await user.click(button("Build my itinerary"));
+    const start = screen.getByRole("combobox", { name: "Start of day" });
+    await user.click(start);
+    expect(screen.getByRole("option", { selected: true })).toHaveTextContent("09:00");
+    await user.keyboard("{ArrowDown}{Escape}");
+    expect(start).toHaveTextContent("09:00");
+    expect(screen.queryByRole("listbox")).toBeNull();
+    const end = screen.getByRole("combobox", { name: "End of day" });
+    await user.click(end);
+    await user.keyboard("{End}{Enter}");
+    expect(end).toHaveTextContent("24:00");
+  });
+
+  it("does not mutate the trip while changing options, viewing the map or discarding", async () => {
+    const put = vi.spyOn(api, "PUT");
+    const get = vi.spyOn(api, "GET");
+    const user = show();
+    await user.click(button("Build my itinerary"));
+    expect(screen.getByText("09:00–09:40")).toBeVisible();
+    await user.click(button("Map"));
+    expect(map).toHaveBeenCalledWith(0);
+    await user.click(screen.getByRole("combobox", { name: "Start of day" }));
+    await user.click(screen.getByRole("option", { name: "10:00" }));
+    expect(screen.getByText("10:00–10:40")).toBeVisible();
+    await user.click(screen.getByRole("checkbox", { name: /Include places/ }));
+    expect(screen.getByText("Opening hours unknown")).toBeVisible();
+    expect(button("Save itinerary")).toBeDisabled();
+    await user.click(screen.getByRole("combobox", { name: "End of day" }));
+    await user.click(screen.getByRole("option", { name: "09:30" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("end time");
+    expect(button("Save itinerary")).toBeDisabled();
+    await user.click(screen.getByText("Discard preview"));
+    expect(button("Build my itinerary")).toBeVisible();
+    expect(put).not.toHaveBeenCalled();
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it("saves once on approval, then restores the exact original layout on undo", async () => {
+    const layouts: Layout[] = [];
+    vi.spyOn(api, "PUT").mockImplementation(async (_path, params) => {
+      const layout = (params as { body: Layout }).body;
+      layouts.push(layout);
+      return {
+        data: { ...arranged(trip, layout), updated_at: layout.expected_updated_at! + 1 },
+        response: new Response(),
+      };
+    });
+    const user = show();
+    await user.click(button("Build my itinerary"));
+    await user.click(button("Save itinerary"));
+    expect(await screen.findByText("Itinerary saved to your trip")).toBeVisible();
+    expect(layouts[0]).toEqual({
+      places: [],
+      days: [["s1"]],
+      visits: { s1: { start: 540, end: 580 } },
+      expected_updated_at: 1,
+    });
+    await user.click(button("Undo"));
+    expect(await screen.findByText("Previous itinerary restored")).toBeVisible();
+    expect(layouts[1]).toEqual({
+      places: ["s1"],
+      days: [[]],
+      visits: {},
+      expected_updated_at: 2,
+    });
+  });
+
+  it("keeps the preview available for retry if the server rejects the save", async () => {
+    vi.spyOn(api, "PUT").mockRejectedValue(new Error("stale"));
+    vi.spyOn(api, "GET").mockResolvedValue({ data: trip, response: new Response() });
+    const user = show();
+    await user.click(button("Build my itinerary"));
+    await user.click(button("Save itinerary"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t save");
+    expect(button("Save itinerary")).toBeEnabled();
+    expect(screen.getByText("09:00–09:40")).toBeVisible();
+  });
+
+  it("handles a failed hours lookup without inventing opening times", async () => {
+    const get = vi
+      .spyOn(api, "GET")
+      .mockRejectedValueOnce(new Error("no match"))
+      .mockResolvedValue({ data: trip, response: new Response() });
+    const user = show();
+    await user.click(button("Build my itinerary"));
+    await user.click(button("Look up hours for 1 place"));
+    expect(await screen.findByText("Found hours for 0 of 1 checked.")).toBeVisible();
+    expect(get.mock.calls[0][0]).toBe("/api/places/{place_id}/details");
+    expect(screen.getByText("Verify hours")).toBeVisible();
+    expect(button("Save itinerary")).toBeEnabled();
+  });
+});

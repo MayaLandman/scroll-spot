@@ -1,6 +1,7 @@
 import { Link, useParams } from "react-router";
 
 import { useTrip } from "../../api/trips";
+import { QueryFeedback } from "../../components/QueryFeedback";
 import { useI18n } from "../../i18n/context";
 import { Planner } from "./Planner";
 
@@ -9,7 +10,7 @@ export function TripPage() {
   const { id = "" } = useParams();
   const { t } = useI18n();
   const trip = useTrip(id);
-  if (trip.isLoading) return null;
+  if (trip.isLoading) return <QueryFeedback />;
   if (!trip.data) {
     return (
       <p className="pt-24 text-center text-secondary">
@@ -20,5 +21,5 @@ export function TripPage() {
       </p>
     );
   }
-  return <Planner trip={trip.data} />;
+  return <Planner key={trip.data.id} trip={trip.data} />;
 }

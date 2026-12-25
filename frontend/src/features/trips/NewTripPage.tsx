@@ -64,6 +64,7 @@ export function NewTripPage() {
     e.preventDefault();
     const label = where.trim();
     if (!label) return;
+    const preview = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "auto";
     // One date given means a one-day trip; the server needs both or neither.
     const [from, to] = [start || end, end || start].sort();
     create.mutate(
@@ -83,7 +84,10 @@ export function NewTripPage() {
         start_date: from || null,
         end_date: to || null,
       },
-      { onSuccess: (trip) => navigate(`/trips/${trip.id}`, { replace: true }) },
+      {
+        onSuccess: (trip) =>
+          navigate(`/trips/${trip.id}${preview ? "?plan=auto" : ""}`, { replace: true }),
+      },
     );
   };
 
@@ -91,7 +95,10 @@ export function NewTripPage() {
     "rounded-2xl bg-surface ring-1 ring-hairline focus-within:ring-2 focus-within:ring-accent/40";
   return (
     <form onSubmit={submit} className="mx-auto max-w-xl space-y-4 pt-14 pb-10">
-      <h1 className="pb-4 text-center text-[40px] font-semibold">{t.trips.createTitle}</h1>
+      <header className="pb-3 text-center">
+        <h1 className="font-sans text-[38px] font-bold">{t.trips.createTitle}</h1>
+        <p className="mx-auto mt-2 max-w-sm text-secondary">{t.planner.datesHelp}</p>
+      </header>
 
       <div className="relative">
         <label className={clsx(field, "flex h-14 items-center gap-3 px-5")}>
@@ -135,7 +142,9 @@ export function NewTripPage() {
                 <span className="flex-1 font-semibold">{option.label}</span>
                 <span className="text-[14px] text-secondary">
                   {option.count > 0
-                    ? t.trips.saved(option.count)
+                    ? [t.trips.saved(option.count), countryName(option.country_code, lang)]
+                        .filter(Boolean)
+                        .join(" · ")
                     : option.city
                       ? // The region tells two towns of one name apart (Cervino, Campania).
                         [option.region, countryName(option.country_code, lang)]
@@ -162,9 +171,15 @@ export function NewTripPage() {
       </div>
 
       {create.isError && <p className="text-center text-[15px] text-pin">{t.errors.generic}</p>}
-      <div className="flex justify-center pt-4">
+      <div className="flex flex-wrap justify-center gap-3 pt-4">
+        {(start || end) && !!picked?.count && (
+          <Button type="submit" value="auto" size="lg" disabled={create.isPending}>
+            {t.planner.build}
+          </Button>
+        )}
         <Button
           type="submit"
+          variant={(start || end) && !!picked?.count ? "secondary" : "primary"}
           size="lg"
           disabled={create.isPending || !where.trim()}
           className="min-w-56"

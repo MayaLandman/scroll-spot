@@ -4,7 +4,21 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Fixed
+- A typed city matching saved places in a single country uses their location and translated city name. Ambiguous matches across countries no longer combine different cities on a single shortlist.
+- Trips and destination suggestions distinguish cities with the same name in different countries, so Rome in Georgia does not pick up saved places from Rome in Italy.
+- YouTube watch links retain their video ID in cache keys, so different videos cannot reuse each other's results.
+- Google Maps list imports validate HTTPS service addresses before every request and redirect, rejecting unrelated hosts, credentials in URLs and custom ports.
+- Sheets keep keyboard focus inside the topmost sheet, restore focus on close, and keep the page locked while nested sheets are open.
+- Results explain when optional analysis stages failed, including results with no places, without displaying internal server errors.
+- Saved places and trips show loading feedback and a retry action on initial request failures instead of a blank screen or an incorrect empty state.
+- Sign-in invitations are hidden when Google sign-in is not configured.
+
 ### Added
+- Automatic trip previews distribute saved stops over dated days using weekly opening windows, category-based visit durations, distances and estimated travel. Pick a daily time range and pace, look up missing hours on demand, review the map for each day, and save or undo. Existing appointments stay fixed unless replanning is selected. Migration 0009 adds nullable local visit times to trip stops. Manual reordering clears times on affected days and moving the start date clears outdated times.
+- A single home field accepts video links or searches saved places. Recent videos and city shortcuts follow the main action. The original Playpen Sans wordmark, terracotta actions, cream backdrop and sand panels are restored. Map routes keep distinct colours for each day. Following a link to a new page now starts at the top while filters keep the scroll position.
+- The library opens in grouped view. Place cards, city filters and map views share the same search state. Google Maps tools expand below the collection.
+- Per-day walking and driving times use OSRM routes. Optional transit uses MOTIS v5 schedules at the local departure time, including waiting and walking. Configure SCROLLSPOT_TRANSIT_URL outside the demo. Migration 0010 stores incoming connections with visit times.
 - **Every backend test runs on Postgres 18 too**, not only the storage tests: CI runs the whole suite a second time on a Postgres service, and `make test-pg` does the same on this machine, with `make db` starting Postgres 18 in Docker. A test database is emptied before each test, and only one whose name ends in `_test` (`scrollspot_test`, made beside the app's own on the volume's first start), so a mistyped URL can never empty a real database. The first step of moving the app onto Postgres, where it will run in every environment.
 - **"Kinds of place in my lists: General / Specific"**, beside how lists are organised. Generally, pizzerias and sushi places are restaurants, in My lists and in the lists and places suggested; specifically, each kind apart. General by default: the level people name things at first (Rosch's basic level), the subordinate one being an expert's. A specific kind the user keeps a list of ("סושי") stands apart either way; nothing in Google Maps changes. Both questions are a statement in the user's words with an example under each choice ("General “Restaurants”", "Specific “Sushi”, “Pizzerias”"), as no choice should be vague; a shared `Choice` control. Preferences set one at a time keep the rest.
 - **Finding a linked list by name**: past six lists, a field over them finds the lists whose title, in either language, holds what is typed ("איטל" and "ital" both find "מסעדות איטלקיות"), folded or not.

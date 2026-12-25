@@ -15,6 +15,13 @@ log = logging.getLogger(__name__)
 Publish = Callable[[ExtractionResult], None]
 
 
+def _identity(p: ResolvedPlace) -> tuple[str, ...]:
+    return (
+        place_key(p.name),
+        *(x.strip().casefold() for x in (p.city or "", p.country or "", p.address_hint or "")),
+    )
+
+
 class Draft:
     def __init__(self, post: Post, publish: Publish | None = None) -> None:
         self.post = post
@@ -27,8 +34,8 @@ class Draft:
         """Add places found early (in the description), skipping any already there.
         Returns the ones added."""
         with self._lock:
-            known = {place_key(p.name) for p in self.places}
-            new = [p for p in places if place_key(p.name) not in known]
+            known = {_identity(p) for p in self.places}
+            new = [p for p in places if _identity(p) not in known]
             self.places.extend(new)
         self.publish()
         return new
@@ -37,10 +44,10 @@ class Draft:
         """The full analysis has the final word: its places, in its order. A place found
         and pinned earlier keeps its pin. Returns the places that still need one."""
         with self._lock:
-            earlier = {place_key(p.name): p for p in self.places}
+            earlier = {_identity(p): p for p in self.places}
             unpinned = []
             for place in places:
-                seen = earlier.get(place_key(place.name))
+                seen = earlier.get(_identity(place))
                 if seen is not None and seen.geo is not None:
                     place.geo, place.match_score = seen.geo, seen.match_score
                 else:

@@ -1,3 +1,4 @@
+import { localPhoto, type PlacePhoto } from "./placePhotos";
 import type { FoundPlace, OpeningHours, ResolvedPlace, SavedPlace } from "../api/client";
 import type { DetailsKey } from "../api/places";
 import { addressOf, cityName, nameOf, whyOf } from "./localize";
@@ -7,6 +8,8 @@ import { videosOf } from "./places";
 /** Everything a place's card shows, whichever way the place came: saved in the lists,
  * found in a video, or found on the map. */
 export interface CardPlace {
+  photo?: PlacePhoto;
+  photoLookup?: { name: string; lat: number; lon: number; wikipedia: null; summary: null };
   name: string;
   category: string;
   /** Where its photo, rating and hours come from; null when no map knows it. */
@@ -56,6 +59,11 @@ export function savedCard(place: SavedPlace, lang: string): CardPlace {
     name,
     category: place.category,
     details: { savedId: place.id },
+    photo: localPhoto(place),
+    photoLookup:
+      place.lat != null && place.lon != null
+        ? { name: place.name, lat: place.lat, lon: place.lon, wikipedia: null, summary: null }
+        : undefined,
     address,
     city: cityName(place, lang),
     why: whyOf(place, lang) || null,
