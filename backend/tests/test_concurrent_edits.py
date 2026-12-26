@@ -107,6 +107,21 @@ def test_a_place_declined_while_the_model_judges_stays_declined(make_app) -> Non
     assert kept.declined == [saved] and kept.fits == {saved: True}
 
 
+def test_a_list_linked_again_keeps_what_was_declined(make_app) -> None:
+    app = make_app()
+    client, saved = _linked(app)
+    client.post("/api/google/lists/L1/decline", json={"place_id": saved})
+
+    class Reader:
+        def read(self, url):
+            return GoogleList(id="L1", title="Coffee", url=url)
+
+    app.state.container.google.reader = Reader()
+    client.post("/api/google/lists", json={"url": "https://maps.app.goo.gl/x"})
+    [kept] = app.state.container.google_lists.all()
+    assert kept.title == "Coffee" and kept.declined == [saved]
+
+
 def test_a_list_unlinked_while_it_is_read_stays_unlinked(make_app) -> None:
     app = make_app()
     client, _ = _linked(app)

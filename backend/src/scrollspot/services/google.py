@@ -450,7 +450,13 @@ class GoogleService:
         a long one comes in. `ListUnavailable` if it can't be read."""
         lst = self._with_titles(self._with_kinds([self.reader.read(url)]))[0]
         added = self._import(owner, lst)
-        self.lists.save(lst.with_imported(lst.places), owner)
+        lst = lst.with_imported(lst.places)
+
+        def linked_again(kept: GoogleList) -> GoogleList:
+            return lst.model_copy(update={"declined": kept.declined, "fits": kept.fits})
+
+        if self.lists.change(lst.id, owner, linked_again) is None:
+            self.lists.save(lst, owner)
         self._fill_gaps(owner)
         self._notes(owner)
         self._judge(owner)
@@ -690,8 +696,8 @@ class GoogleService:
         lists = self.lists.all(owner)
         for before, after in zip(lists, self._with_titles(self._with_kinds(lists)), strict=True):
             if after is not before:
-                fields = ("kind", "own_kind", "read_title", "titles")
-                self._learn(owner, after.id, **{f: getattr(after, f) for f in fields})
+                learned = {f: v for f, v in after if v != getattr(before, f)}
+                self._learn(owner, after.id, **learned)
 
     def _with_kinds(self, lists: list[GoogleList]) -> list[GoogleList]:
         """The lists read by the fast model, from their title, emoji and places, once per

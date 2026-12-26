@@ -283,8 +283,7 @@ class TripService:
                 def without(now: Trip, gone: set[str] = gone) -> Trip:
                     return now.keeping({s.place_id for s in now.stops} - gone)
 
-                self.trips.change(trip.id, owner, without)
-                changed += 1
+                changed += self.trips.change(trip.id, owner, without) is not None
         return changed
 
     def remove(self, trip_id: str, owner: str, stop_id: str) -> Trip:

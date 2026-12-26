@@ -71,7 +71,8 @@ class TripRepository(Protocol):
     def save(self, trip: Trip, owner: str = "local") -> Trip: ...
     def change(self, trip_id: str, owner: str, change: Callable[[Trip], Trip]) -> Trip | None:
         """Changes the trip as it is now, in one step. A change made from an earlier read,
-        and kept with `save`, would undo what was kept in between."""
+        and kept with `save`, would undo what was kept in between. The trip is held while
+        `change` runs, so it never asks a model or the network."""
         ...
 
     def delete(self, trip_id: str, owner: str = "local") -> bool: ...
