@@ -4,6 +4,8 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
+import { OFFLINE_PLACES } from "./src/api/offline.ts";
+
 export default defineConfig({
   plugins: [
     react(),
@@ -42,7 +44,7 @@ export default defineConfig({
             // copy from before the save, and a new place didn't show until reloaded.
             urlPattern: ({ url }) => url.pathname === "/api/places",
             handler: "NetworkFirst",
-            options: { cacheName: "places" },
+            options: { cacheName: OFFLINE_PLACES },
           },
         ],
       },
