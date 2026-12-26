@@ -1,5 +1,5 @@
 import { clsx } from "clsx";
-import { lazy, Suspense, useState, type ComponentProps } from "react";
+import { lazy, Suspense, type ComponentProps } from "react";
 
 import type * as Loaded from "./MapView";
 
@@ -20,24 +20,18 @@ function Frame({ points, center, fill, className }: Props) {
   );
 }
 
-/** The map's code is more than half of the app's, and most screens open without a map. When
- * it can't be fetched, the page around it still works and the next map asks for it again. */
-function fetchedMap() {
-  return lazy(() =>
-    import("./MapView").then(
-      ({ MapView }) => ({ default: MapView }),
-      () => {
-        latest = fetchedMap();
-        return { default: Frame };
-      },
-    ),
-  );
-}
-let latest = fetchedMap();
+// The map's code is more than half of the app's, and most screens open without a map. When it
+// can't be fetched, the page around it still works; the map comes back with a reload, since
+// Chrome keeps a failed import for as long as the page is open.
+const LoadedMap = lazy(() =>
+  import("./MapView").then(
+    ({ MapView }) => ({ default: MapView }),
+    () => ({ default: Frame }),
+  ),
+);
 
 /** `MapView`, fetched the first time a screen shows a map. */
 export function MapView(props: Props) {
-  const [LoadedMap] = useState(() => latest);
   return (
     <Suspense fallback={<Frame {...props} />}>
       <LoadedMap {...props} />

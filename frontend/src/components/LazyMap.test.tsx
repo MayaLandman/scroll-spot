@@ -22,13 +22,11 @@ describe("the map, fetched when a screen shows one", () => {
     expect(await screen.findByText("the map")).toBeVisible();
   });
 
-  it("leaves the rest of the page when it can't be fetched, and asks again next time", async () => {
-    let online = false;
+  it("leaves the rest of the page when it can't be fetched", async () => {
     const MapView = await visit(() => {
-      if (!online) throw new Error("Failed to fetch dynamically imported module");
-      return { MapView: () => <p>the map</p> };
+      throw new Error("Failed to fetch dynamically imported module");
     });
-    const { container, unmount } = render(
+    const { container } = render(
       <>
         <p>the places</p>
         <MapView points={[point]} />
@@ -38,10 +36,5 @@ describe("the map, fetched when a screen shows one", () => {
     await act(async () => new Promise((done) => setTimeout(done, 50)));
     expect(screen.getByText("the places")).toBeVisible();
     expect(container.querySelector(".bg-fill")).toBeInTheDocument();
-
-    unmount();
-    online = true;
-    render(<MapView points={[point]} />);
-    expect(await screen.findByText("the map")).toBeVisible();
   });
 });
