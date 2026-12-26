@@ -16,6 +16,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - The address in a Hebrew video picks the branch of a chain on a map that answers in English, and the other way round: streets are compared by sound, and house numbers must agree. Before, any branch in the city could be pinned ([decision 0003](docs/decisions/0003-verify-geocoding.md)).
 - A place is found on OpenStreetMap by any of its names ("Spanish Steps" for "Scalinata di Trinità dei Monti"), and a different place whose main name is in another script is no longer taken for it.
 - The branches of a chain named in one long video stay separate places, and so do Hebrew names that share a number ("כיכר 44", "בר 44"). A Hebrew name written without its geresh is the same name ("גירף", "ג'ירף"). Videos analysed before are read again.
+- Hebrew text on the screen is read line by line, without the picture behind it: 78 of 100 test titles, where 12 were read before. It stays optional and its setup is now in the README. Videos analysed before are read again.
 - "Add a place" stays available once a trip has places, beside the itinerary action and in the unsaved itinerary draft. A place added from the draft is planned into it and its opening hours are checked.
 - Downgrading migration 0011 maps manual Statue of Liberty artwork to the previous skyline artwork and clears automatic Liberty selections so the earlier app can still read every trip.
 - Places are pinned again where the map lookup had become too strict: a chain with several branches in the city, a venue OpenStreetMap holds twice, a city the map names in its own language ("Roma" for Rome), and an address the map writes in another script. The address in the video still picks the branch, and a branch the map does not know is pinned at its address, marked as approximate.
@@ -34,6 +35,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ### Added
 - `scrollspot eval` measures whether each place was pinned at the right branch, not only named: labels can hold a verified pin and names in other scripts. Results come by language, with 95% intervals and the wrong pins that were not marked for review. Web research stays off unless `--research` is given, since it costs more.
+- `SCROLLSPOT_HEBREW_WHISPER_MODEL`, an optional free model for Hebrew speech only. On 50 recordings ivrit.ai's Whisper got 23% of the words wrong, and `small` 53%.
 - Multi-destination trips, city and category bulk selection, illustrated trip cards and automatic opening-hour checks with save actions at both ends of the preview.
 - A local per-owner SQLite report for repeated analyses and video mentions.
 - **`docs/features.md`**, everything the app does today in one place, and a way of working for AI agents: each change is a pull request that the other agent reviews strictly, with suggestions for better and more efficient code, and again after every fix. `@claude review` in a pull request asks Claude for one (`.github/workflows/claude.yml`).

@@ -16,3 +16,6 @@ Collect every source and let the model cross-check them:
 - Each place records which sources support it, so a place seen in two sources is more trustworthy than one seen in a single source.
 - Media processing is the slowest stage, so transcription and frames + OCR run in parallel, and each one is optional and fails soft.
 - More evidence means more tokens. Frame deduplication and novelty ranking keep the image count low.
+
+## Hebrew (2026-12)
+The general readers are weak in Hebrew, so it has its own, both optional and free: a Whisper model trained on Hebrew, used once the general one has told the language, and Tesseract for the text on the screen. The primary OCR finds the lines and Tesseract reads them one by one, as reading whole frames it took the picture for letters. The measurements are in the README, under "Hebrew videos".

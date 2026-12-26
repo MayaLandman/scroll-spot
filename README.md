@@ -245,6 +245,8 @@ All settings are environment variables, which can also go in `backend/.env`:
 | `SCROLLSPOT_MODEL` | `claude-sonnet-5-5` | LLM used for extraction |
 | `SCROLLSPOT_OUTPUT_LANGUAGE` | `en` | Language of the "why" text |
 | `SCROLLSPOT_WHISPER_MODEL` | `small` | `tiny` … `large-v3`: trades speed for accuracy |
+| `SCROLLSPOT_HEBREW_WHISPER_MODEL` | none | A model for Hebrew speech only, see [Hebrew videos](#hebrew-videos) |
+| `SCROLLSPOT_HEBREW_OCR_DIR` | none | Folder of the Hebrew text reader, see [Hebrew videos](#hebrew-videos) |
 | `SCROLLSPOT_MAX_IMAGES` | `20` | Frames sent to the LLM per call |
 | `SCROLLSPOT_MAX_FRAMES` | `60` | Frames kept for OCR after dedupe |
 | `SCROLLSPOT_FRAME_INTERVAL` | `2.0` | Maximum seconds between sampled frames |
@@ -264,6 +266,31 @@ All settings are environment variables, which can also go in `backend/.env`:
 | `SCROLLSPOT_DEMO` | `false` | Sample results for any link (same as `serve --demo`) |
 | `SCROLLSPOT_WHISPER_DEVICE` | `auto` | `cpu`, `cuda`, or `mps` on Apple Silicon (falls back to CPU) |
 | `SCROLLSPOT_LOG_FORMAT` | `text` | `json` for structured logs |
+
+### Hebrew videos
+
+Out of the box, Hebrew speech is transcribed poorly and Hebrew text on the screen is not read as text. Two free additions, which run on this machine, change that:
+
+```bash
+# Text on the screen: Tesseract with its Hebrew data (needs Node)
+mkdir -p ~/.local/share/scrollspot/hebrew && cd ~/.local/share/scrollspot/hebrew
+npm init -y && npm install tesseract.js@7.0.0
+curl -fLO https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/heb.traineddata
+```
+
+```bash
+# backend/.env
+SCROLLSPOT_HEBREW_OCR_DIR=~/.local/share/scrollspot/hebrew
+# Speech: Whisper trained on Hebrew by ivrit.ai (Apache 2.0), a 1.6 GB download on first use
+SCROLLSPOT_HEBREW_WHISPER_MODEL=ivrit-ai/whisper-large-v3-turbo-ct2
+```
+
+| Measured | Default | With the additions |
+|---|---|---|
+| Words wrong in Hebrew speech (50 FLEURS recordings, 791 words) | 53% | 23% |
+| Hebrew titles read (100 names of Israeli venues, drawn over noise in 5 styles) | 0 | 78 |
+
+The recordings are clean read sentences and the titles are generated, so real videos will differ. The Hebrew model is slower: about 1.5 times the length of the audio on 4 CPU cores, against 0.6 for `small`. Both models stay in memory once used.
 
 ## Project layout
 

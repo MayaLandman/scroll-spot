@@ -93,8 +93,9 @@ class Pipeline:
 
         key = cache_key(
             url,
-            extraction_version=6,
+            extraction_version=7,
             whisper_model=self.settings.whisper_model if options.transcribe else None,
+            hebrew_whisper=self.settings.hebrew_whisper_model if options.transcribe else None,
             hebrew_ocr=bool(self.settings.hebrew_ocr_dir),
             language=self.settings.output_language,
             transcribe=options.transcribe,
