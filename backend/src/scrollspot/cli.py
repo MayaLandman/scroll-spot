@@ -187,13 +187,18 @@ def worker(
     """Process jobs from Redis (when SCROLLSPOT_QUEUE=redis). Run as many as you need."""
     from redis import Redis
     from rq import Queue, Worker
+    from rq.utils import import_attribute
 
-    from scrollspot.adapters.queue import QUEUE_NAME
+    from scrollspot.adapters.queue import ABANDONED_FUNCTION, QUEUE_NAME
 
     setup_logging(fmt="json" if json_logs else None)
     settings = get_settings()
     connection = Redis.from_url(settings.redis_url)
-    Worker([Queue(QUEUE_NAME, connection=connection)], connection=connection).work(burst=burst)
+    Worker(
+        [Queue(QUEUE_NAME, connection=connection)],
+        connection=connection,
+        work_horse_killed_handler=import_attribute(ABANDONED_FUNCTION),
+    ).work(burst=burst)
 
 
 @app.command()
