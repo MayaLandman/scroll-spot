@@ -10,7 +10,7 @@ Code: `features/analyze`, `services/pipeline.py`, `adapters/llm`, `adapters/medi
 - **What is read.** The caption, hashtags and location tag, the speech (Whisper), the text on screen (OCR, with optional Hebrew) and selected frames. A language model turns them into places: name, kind, city, a hint of the address, why it is recommended, and the words that name it.
 - **Live progress.** Places from the caption show first, and each one is pinned as soon as it is found.
 - **Pinning.** The map is asked by name, address and city, from specific to loose. An address in the video picks the right branch of a chain. When the name is not on the map, the pin goes to the address or landmark the video gave, marked as approximate.
-- **Web research.** For places still without an exact pin (a seasonal market, a pop-up, a misheard name), Claude searches the web for the venue and its address, up to 8 a video, and the source page is kept. It needs the Claude API or Claude Code, so it does not run with the local model.
+- **Web research.** For places still without an exact pin (a seasonal market, a pop-up, a misheard name), Claude searches the web for the venue and its address, up to 12 a video, and the source page is kept. It needs the Claude API or Claude Code, so it does not run with the local model.
 - **Checks.** A place is marked for review when the name found differs, the pin is over 50 km from the others, the pin is approximate, nothing was found, or the model was unsure. Paid posts are labelled, and a notice says when part of the analysis failed.
 - **Results.** A map beside the list, each place with its card, the moment in the video, and saving one or all. Results download as CSV, KML, GeoJSON or JSON. The same link is answered from a cache for 30 days.
 
@@ -56,7 +56,7 @@ Code: `features/account`, `i18n`, `services/accounts.py`, `services/translations
 
 - **REST API** with docs at `/docs`, and a typed client generated from it.
 - **Command line**: `scrollspot extract`, `serve`, `worker`, `eval`, `migrate`, `google-check`, `reset-account`.
-- **Models**: the Claude API, Claude Code or a free local model through Ollama, chosen by configuration.
+- **Models**: the Claude API, Claude Code or a free local model through Ollama, chosen by configuration. What a post says is treated as data, never as instructions, and Claude Code can open only the images of the video it reads.
 - **Demo mode** (`make demo`) runs the whole app on sample results, with no keys.
 
 ## Where data is kept
