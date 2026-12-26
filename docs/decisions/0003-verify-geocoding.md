@@ -16,7 +16,7 @@ Queries go from specific to loose (name + street + city, then name + city, then 
 ### Two scripts (2026-12)
 A Hebrew video is often answered by a map in English, or the other way round. There, a name or a street used to get no verdict, which let any branch through.
 - **Street and house number.** "דיזנגוף 99" and "Dizengoff St 99" are reduced to consonants and compared (`domain/transliteration.py`). Another number, or a street that sounds different, is another branch.
-- **Every name OpenStreetMap has** for a place is compared, so "Spanish Steps" is found where the main name is Italian.
+- **Every name OpenStreetMap has** for a place is compared, so "Spanish Steps" is found where the main name is Italian. A place the map names in one script only still gets no verdict from its name.
 - **A name that only sounds different is not rejected**, only tried last: "שוק הכרמל" is "Carmel Market".
 
 Measured on open map data (Overture 2026-12-16; streets and names from OpenStreetMap, venues from Meta):
@@ -25,7 +25,8 @@ Measured on open map data (Overture 2026-12-16; streets and names from OpenStree
 |---|---|---|
 | Right branch chosen, Hebrew address against addresses in English (75 branches, 34 chains) | 49% | 100% |
 | A street and its own name in the other script kept as the same (7,686 held-out streets) | no verdict | 97.7% |
-| Random different places in Israel let through, English name (4,999 pairs) | 97.6% | 0.2% |
+| Different street, picked at random, taken for the same (when its house number agrees too) | no verdict | 26% |
+| Random different places let through, English name (4,999 pairs of OpenStreetMap sites in Israel named in both languages) | 97.6% | 0.2% |
 
 This tests the checks, not the app: the search answers were simulated, and the streets are ones whose Latin spelling matched OpenStreetMap's. End-to-end accuracy needs labelled videos (`backend/examples/eval`).
 

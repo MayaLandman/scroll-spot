@@ -25,7 +25,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - Sign-in invitations are hidden when Google sign-in is not configured.
 
 ### Added
-- `scrollspot eval` measures whether each place was pinned at the right branch, not only named: labels can hold a verified pin and names in other scripts. Results come by language, with 95% intervals and the wrong pins that were not marked for review.
+- `scrollspot eval` measures whether each place was pinned at the right branch, not only named: labels can hold a verified pin and names in other scripts. Results come by language, with 95% intervals and the wrong pins that were not marked for review. Web research stays off unless `--research` is given, since it costs more.
 - Multi-destination trips, city and category bulk selection, illustrated trip cards and automatic opening-hour checks with save actions at both ends of the preview.
 - A local per-owner SQLite report for repeated analyses and video mentions.
 - **`docs/features.md`**, everything the app does today in one place, and a way of working for AI agents: each change is a pull request that the other agent reviews strictly, with suggestions for better and more efficient code, and again after every fix. `@claude review` in a pull request asks Claude for one (`.github/workflows/claude.yml`).

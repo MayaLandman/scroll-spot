@@ -176,24 +176,23 @@ class ItemScore:
 def match(
     expected: Sequence[Expected], predicted: Sequence[Predicted], threshold: float = 0.8
 ) -> ItemScore:
-    """Greedy one-to-one matching on name similarity, best pairs first. Between branches of
-    one name, the one pinned right."""
+    """Greedy one-to-one matching of the names alike enough: the places pinned right first, as
+    a chain's branches share a name, then the most alike."""
 
     def alike(e: Expected, p: Predicted) -> float:
         return max(similarity(name, p.name) for name in (e.name, *e.aliases))
 
     pairs = sorted(
         (
-            (alike(e, p), pinned(e, p), i, j)
+            (pinned(e, p), score, i, j)
             for i, e in enumerate(expected)
             for j, p in enumerate(predicted)
+            if (score := alike(e, p)) >= threshold
         ),
         reverse=True,
     )
     used: dict[int, int] = {}
-    for score, _, i, j in pairs:
-        if score < threshold:
-            break
+    for _, _, i, j in pairs:
         if i not in used and j not in used.values():
             used[i] = j
     found = [(expected[i], predicted[j]) for i, j in used.items()]

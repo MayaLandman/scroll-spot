@@ -121,6 +121,18 @@ def test_a_place_counts_as_the_right_branch_only_when_pinned_there() -> None:
     assert score.unflagged == ["Bean"]  # the approximate one was marked for review
 
 
+def test_a_branch_pinned_right_is_matched_before_a_closer_name() -> None:
+    at = {"lon": 34.77, "verified": "https://example.org"}
+    score = match(
+        [Expected(name="Bean Dizengoff", lat=32.08, **at), Expected(name="Bean", lat=32.09, **at)],
+        [
+            Predicted(name="Bean", lat=32.08, lon=34.77),
+            Predicted(name="Bean Dizengoff", lat=32.09, lon=34.77),
+        ],
+    )
+    assert score.pinned == 2
+
+
 def test_a_share_comes_with_how_sure_it_is() -> None:
     low, high = interval(19, 20)
     assert low == pytest.approx(0.764, abs=0.001) and high == pytest.approx(0.991, abs=0.001)

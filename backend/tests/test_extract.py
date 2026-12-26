@@ -129,6 +129,7 @@ def test_merge_keeps_the_branches_of_a_chain_apart() -> None:
     assert len(merge_places([[at("ליד הים")], [at("דיזנגוף 99")]])) == 1
     # A number is not all there is to a Hebrew name.
     assert len(merge_places([[at(None, name="כיכר 44")], [at(None, name="בר 44")]])) == 2
+    assert len(merge_places([[at(None, name="Bar 44")], [at(None, name="44 Bar")]])) == 1
 
 
 def test_merge_keeps_unique_places(place) -> None:

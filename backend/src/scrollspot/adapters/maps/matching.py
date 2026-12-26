@@ -13,7 +13,7 @@ from scrollspot.domain.geo import metres
 from scrollspot.domain.library import has_hebrew
 from scrollspot.domain.models import Place
 from scrollspot.domain.transliteration import sounds_like
-from scrollspot.domain.verify import MISMATCH_BELOW, name_similarity, sound_alike
+from scrollspot.domain.verify import MISMATCH_BELOW, SOUNDS_ALIKE, name_similarity, sound_alike
 
 # A venue is never a street, a square or a district. Without this, OpenStreetMap answers
 # a cafe called "כיכר 44" with a square ("כיכר" means square), and a Hebrew name can't
@@ -40,8 +40,11 @@ TOWN_METRES = 30_000.0
 
 OTHER_STREET_BELOW = 0.4
 """How little a street must sound like the video's to be another one, in another script.
-On 7,686 Israeli streets named in both, 97.7% of the pairs score above it."""
-_STREET_WORDS = re.compile(r"(?<!\w)(?:street|avenue|road|boulevard|sderot|derech|שדרות|דרך)(?!\w)")
+On 7,686 Israeli streets named in both, 97.7% of the pairs score above it, and so do
+26% of different streets, which must then share the house number to be taken for it."""
+_STREET_WORDS = re.compile(
+    r"(?<!\w)(?:street|avenue|road|route|highway|boulevard|sderot|derech|שדרות|דרך|כביש)(?!\w)"
+)
 
 Point = tuple[float, float]
 Hit = TypeVar("Hit")
@@ -165,18 +168,22 @@ def _sounds_elsewhere(street: str, number: str, address: str) -> bool:
     """`other_address` for a street written in one script and an address in another."""
     # OpenStreetMap gives the number a part of its own: "99, Dizengoff Street, ...".
     parts = re.sub(r"(^|,)\s*(\d{1,4}\w?),", r"\1 \2", address).split(",")
-    # A part that opens with four digits or more is a postcode and its town.
-    streets = [p for p in map(_street, parts) if _numbered(p) and not re.match(r"\d{4}", p)]
-    if not streets:
-        return False
-    same_number = [p for p in streets if number in re.findall(r"\d+", p)]
-    if not same_number:
-        return True
     name = _STREET_WORDS.sub("", street)
-    scores = [
-        sounds_like(name, re.sub(r"\d+\w?", "", _STREET_WORDS.sub("", p))) for p in same_number
-    ]
-    return all(s is not None and s < OTHER_STREET_BELOW for s in scores)
+
+    def alike(part: str) -> float | None:
+        return sounds_like(name, re.sub(r"\d+\w?", "", _STREET_WORDS.sub("", part)))
+
+    # A part that opens with four digits or more is a postcode and its town.
+    parts = [p for p in map(_street, parts) if not re.match(r"\d{4}", p)]
+    numbered = [p for p in parts if _numbered(p)]
+    same_number = [p for p in numbered if number in re.findall(r"\d+", p)]
+    if same_number:
+        scores = [alike(p) for p in same_number]
+        return all(s is not None and s < OTHER_STREET_BELOW for s in scores)
+    # The number may be a floor's ("Floor 2, Dizengoff St"), with none for the street.
+    return bool(numbered) and not any(
+        (alike(p) or 0) >= SOUNDS_ALIKE for p in parts if p not in numbered
+    )
 
 
 def branch_matches(place: Place, name: str | None, address: str | None) -> bool:
