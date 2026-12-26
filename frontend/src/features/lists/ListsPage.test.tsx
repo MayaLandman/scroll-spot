@@ -137,17 +137,18 @@ describe("collection-first library", () => {
     const user = userEvent.setup();
     show();
     await user.click(screen.getByRole("button", { name: "Cards" }));
-    await user.selectOptions(screen.getByRole("combobox", { name: "Filter by city" }), "IT|rome");
+    await user.click(screen.getByRole("combobox", { name: "Filter by city" }));
+    await user.click(screen.getByRole("option", { name: /Rome/ }));
     expect(
       screen.queryByRole("button", { name: "Details about Manta Ray" }),
     ).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Map" }));
     expect(screen.getByRole("region", { name: "Collection map" })).toHaveTextContent("Roscioli");
-    expect(screen.getByRole("combobox", { name: "Filter by city" })).toHaveValue("IT|rome");
+    expect(screen.getByRole("combobox", { name: "Filter by city" })).toHaveTextContent("Rome");
     await user.type(screen.getByRole("searchbox"), "not-present");
     expect(screen.getByText("Nothing matches these filters just yet.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Show all places" }));
-    expect(screen.getByRole("combobox", { name: "Filter by city" })).toHaveValue("");
+    expect(screen.getByRole("combobox", { name: "Filter by city" })).toHaveTextContent("Everywhere");
     await user.click(screen.getByRole("button", { name: "Cards" }));
     expect(screen.getByRole("button", { name: "Details about Manta Ray" })).toBeInTheDocument();
   });
