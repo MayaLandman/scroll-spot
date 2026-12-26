@@ -56,7 +56,7 @@ vi.mock("../../components/place/PlaceCard", () => ({
     </article>
   ),
 }));
-vi.mock("../../components/MapView", () => ({
+vi.mock("../../components/LazyMap", () => ({
   MapView: ({ points }: { points: { id: string; name: string }[] }) => (
     <div role="region" aria-label="Collection map">
       {points.map((point) => (

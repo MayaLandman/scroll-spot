@@ -88,7 +88,10 @@ def test_serves_the_built_web_app(make_app, tmp_path: Path) -> None:
     client = TestClient(make_app(web_dist=dist))
     assert "ScrollSpot app" in client.get("/").text
     assert "ScrollSpot app" in client.get("/lists").text  # client-side route
-    assert client.get("/assets/app.js").text == "console.log(1)"
+    script = client.get("/assets/app.js")
+    assert script.text == "console.log(1)"
+    assert "immutable" in script.headers["cache-control"]  # its name changes with its content
+    assert client.get("/lists").headers["cache-control"] == "no-cache"
     assert client.get("/manifest.webmanifest").text == "{}"
     assert client.get("/../../etc/passwd").status_code in (200, 404)
     assert "root:" not in client.get("/..%2F..%2Fetc%2Fpasswd").text

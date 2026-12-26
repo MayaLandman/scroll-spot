@@ -74,6 +74,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - The latest videos show each video once, by its newest search.
 - Explanations and the Google Maps tools open from the same chevron as every other section, and links inside the app no longer carry the diagonal arrow that means "opens another site".
 - Each page names its browser tab.
+- The app opens faster: the map's code, more than half of the whole, is fetched the first time a screen shows a map, and scripts, styles and fonts are kept by the browser until they change. The first script went from 538 kB to 236 kB compressed.
 - The Google Maps lists heading uses the terracotta accent. A compact library header shows place and city counts above two centered, equal-width actions. Search keeps the navigation in place. Library cards reserve consistent photo space and older trips can recover a missing flag from unambiguous stops.
 - Opening the preview replaces the manual hours button with a bounded background check.
 - **How the lists are divided moved off the top of "My lists in Google Maps"** into a sheet behind a quiet chip beside the lists ("By kind · general kinds"), and is asked once by itself when the first list is linked, the moment it starts to matter. A choice made once and rarely changed stays near what it shapes without standing above the lists, as Apple's and Android's guidelines advise for settings; the chip says what is chosen now.

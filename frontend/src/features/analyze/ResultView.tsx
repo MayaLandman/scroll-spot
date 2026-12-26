@@ -12,7 +12,7 @@ import type { Job, ResolvedPlace } from "../../api/client";
 import { usePlaces, useSavePlaces, useUpdatePlace } from "../../api/hooks";
 import { Button, LinkButton } from "../../components/Button";
 import { Group } from "../../components/Group";
-import { MapView } from "../../components/MapView";
+import { MapView } from "../../components/LazyMap";
 import { PlaceCard } from "../../components/place/PlaceCard";
 import { PlaceRow } from "../../components/PlaceRow";
 import { useGoogleEnabled } from "../../api/google";
