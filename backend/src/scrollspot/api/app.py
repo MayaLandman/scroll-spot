@@ -11,11 +11,12 @@ import logging
 import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Any
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -107,6 +108,16 @@ def create_app(
     return app
 
 
+class _BuiltFiles(StaticFiles):
+    """The web app's scripts, styles and fonts. A file's name changes with its content, so
+    a browser that has one never needs to ask again."""
+
+    def file_response(self, *args: Any, **kwargs: Any) -> Response:
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
+
+
 def _mount_web(app: FastAPI, dist: Path) -> None:
     """Serve the single-page app: real files when they exist, index.html for any other
     path so client-side routes (/lists, /share) work on reload."""
@@ -124,7 +135,7 @@ def _mount_web(app: FastAPI, dist: Path) -> None:
         return
 
     if (dist / "assets").exists():
-        app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
+        app.mount("/assets", _BuiltFiles(directory=dist / "assets"), name="assets")
 
     @app.get("/{path:path}", include_in_schema=False)
     def spa(path: str) -> FileResponse:

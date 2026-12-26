@@ -43,6 +43,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - **A place's summary copies as it reads**: why it was saved, then "Saved from the video: vt.tiktok.com/…" and "Saved from the list “…” in Google Maps", lines of words with the link only on the link, and no "Watch the video" button among them. A list's sheet shows it under each place it offers, outside the button that opens the place, to copy into the note in Google Maps.
 
 ### Changed
+- The app opens faster: the map's code, more than half of the whole, is fetched the first time a screen shows a map, and scripts, styles and fonts are kept by the browser until they change. The first script went from 538 kB to 236 kB compressed.
 - The Google Maps lists heading uses the terracotta accent. A compact library header shows place and city counts above two centered, equal-width actions. Search keeps the navigation in place. Library cards reserve consistent photo space and older trips can recover a missing flag from unambiguous stops.
 - Opening the preview replaces the manual hours button with a bounded background check.
 - **How the lists are divided moved off the top of "My lists in Google Maps"** into a sheet behind a quiet chip beside the lists ("By kind · general kinds"), and is asked once by itself when the first list is linked, the moment it starts to matter. A choice made once and rarely changed stays near what it shapes without standing above the lists, as Apple's and Android's guidelines advise for settings; the chip says what is chosen now.
