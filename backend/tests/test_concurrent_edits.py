@@ -55,21 +55,19 @@ def test_a_cover_chosen_for_earlier_dates_is_not_kept(make_app) -> None:
 
 
 def test_changes_made_to_a_trip_at_once_wait_for_each_other(make_app) -> None:
-    app = make_app()
-    ids = _save(TestClient(app), *(f"Place {i}" for i in range(6)))
-    trips = app.state.container.trips
+    trips = make_app().state.container.trips
     trip = trips.save(Trip(destination=Destination(label="Oslo")))
 
-    def add(place_id: str) -> None:
+    def note(word: str) -> None:
         def change(now: Trip) -> Trip:
             time.sleep(0.02)  # long enough for the others to read the trip, if they could
-            return now.with_places([place_id], None)
+            return now.touched(notes=now.notes + word)
 
         trips.change(trip.id, "local", change)
 
     with ThreadPoolExecutor(6) as pool:
-        list(pool.map(add, ids))
-    assert sorted(s.place_id for s in trips.get(trip.id).stops) == sorted(ids)
+        list(pool.map(note, "abcdef"))
+    assert sorted(trips.get(trip.id).notes) == list("abcdef")
 
 
 def test_two_facts_of_a_place_changed_at_once_are_both_kept(make_app) -> None:
