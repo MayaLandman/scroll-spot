@@ -27,6 +27,10 @@ services:
     <<: *app
     ports:
       - "8000:8000"
+    volumes:
+      # The key that signs session cookies, when .env sets none. Without it `make down` signed
+      # everyone out, and guests, who are known only by their cookie, lost their lists.
+      - app-data:/data
 
   worker:
     <<: *app
@@ -62,4 +66,5 @@ services:
       retries: 10
 
 volumes:
+  app-data:
   pg-data:

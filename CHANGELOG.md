@@ -11,6 +11,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - Signing out removes the account's places, trips and history from the device, with the copy kept for opening offline. Before, the next person on the device could still see them when it was offline.
 
 ### Fixed
+- With Docker Compose, `make down` and a new start no longer sign everyone out or cut guests off from their lists: the generated session key is kept in a volume. The key's file is private from the moment it is written.
 - "Add a place" stays available once a trip has places, beside the itinerary action and in the unsaved itinerary draft. A place added from the draft is planned into it and its opening hours are checked.
 - Downgrading migration 0011 maps manual Statue of Liberty artwork to the previous skyline artwork and clears automatic Liberty selections so the earlier app can still read every trip.
 - Places are pinned again where the map lookup had become too strict: a chain with several branches in the city, a venue OpenStreetMap holds twice, a city the map names in its own language ("Roma" for Rome), and an address the map writes in another script. The address in the video still picks the branch, and a branch the map does not know is pinned at its address, marked as approximate.
