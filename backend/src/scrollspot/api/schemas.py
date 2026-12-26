@@ -51,6 +51,7 @@ class NewTrip(Dates):
         default=None, max_length=120, description="Leave out to name it after the destination"
     )
     destination: Destination
+    additional_destinations: list[Destination] = Field(default_factory=list, max_length=19)
 
 
 class TripPatch(Schema):
@@ -64,7 +65,7 @@ class TripPatch(Schema):
 
 
 class AddStops(Schema):
-    place_ids: list[str] = Field(min_length=1, max_length=200)
+    place_ids: list[str] = Field(min_length=1, max_length=1000)
     day: int | None = Field(default=None, description="Day index; null adds to places to visit")
 
 

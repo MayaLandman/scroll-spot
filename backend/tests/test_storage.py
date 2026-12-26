@@ -284,7 +284,7 @@ def test_a_sqlite_file_is_copied_aside_before_it_is_migrated(tmp_path: Path) -> 
     engine = make_engine(f"sqlite:///{path}")
     _documents_at_0007(engine)
     migrate(engine)
-    copy = tmp_path / "app.db.before-0010"
+    copy = tmp_path / "app.db.before-0011"
     with sqlite3.connect(copy) as conn:
         assert conn.execute("SELECT version_num FROM alembic_version").fetchone() == ("0007",)
         assert conn.execute("SELECT count(*) FROM saved_places").fetchone() == (1,)

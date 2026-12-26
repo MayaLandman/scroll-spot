@@ -1,0 +1,40 @@
+"""Exercise the standalone SQLite diagnostics against two synthetic owners."""
+
+import json
+import runpy
+import sqlite3
+from pathlib import Path
+
+
+def test_local_report_is_scoped_and_counts_distinct_videos() -> None:
+    render = runpy.run_path(str(Path(__file__).parents[2] / "docs/monitor.py"))["render"]
+    db = sqlite3.connect(":memory:")
+    db.executescript("""
+        CREATE TABLE saved_places(owner_id,id,city,country_code,lat,lon);
+        CREATE TABLE saved_place_sources(owner_id,place_id);
+        CREATE TABLE trips(id,owner_id,destination_country_code);
+        CREATE TABLE trip_stops(place_id,trip_id);
+        CREATE TABLE extraction_jobs(owner,status,result,created_at);
+        CREATE TABLE catalog(id,data);
+        INSERT INTO trips VALUES (1,'alice','IT');
+    """)
+    for i in (1, 1, 2, 3, 4):
+        post = {"platform": "tiktok", "id": str(i), "url": f"private-{i}"}
+        db.execute(
+            "INSERT INTO extraction_jobs VALUES (?, 'done', ?, datetime('now'))",
+            ("alice" if i < 4 else "bob", json.dumps({"post": post})),
+        )
+    for n, ids in enumerate(((1, 1, 2, 3), (4,))):
+        mentions = [{"video": f"private-{i}", "author": str(i)} for i in ids]
+        db.execute(
+            "INSERT INTO catalog VALUES (?,?)",
+            (n, json.dumps({"name": "<Cafe>" if n == 0 else "Other", "mentions": mentions})),
+        )
+    db.commit()
+    a, b = render(db, "alice"), render(db, "bob")
+    assert "&lt;Cafe&gt;" in a and "Other" not in a
+    assert "Other" in b and "Cafe" not in b
+    assert "private-" not in a + b
+    assert "<td>3</td><td>3</td><td>3</td>" in a
+    assert "<strong>4</strong>" in a and "<strong>4</strong>" not in b
+    db.close()

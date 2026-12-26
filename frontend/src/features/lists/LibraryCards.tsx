@@ -35,12 +35,12 @@ export function LibraryCards({
               type="button"
               onClick={() => onOpen(place.id)}
               aria-label={t.experience.openPlace(name)}
-              className="flex flex-1 flex-col text-start"
+              className="flex min-w-0 flex-1 flex-col text-start"
             >
               <span className="mx-5 mt-5 rounded-full bg-soft px-3 py-1 text-[13px] font-semibold text-secondary">
                 {categoryLabel(t.categories, place.category)}
               </span>
-              <div className="w-full flex-1 px-5 pt-4 pb-3">
+              <div className="flex w-full flex-1 flex-col px-5 pt-4 pb-3 [overflow-wrap:anywhere]">
                 <p className="mb-1 flex items-center gap-1 text-[13px] font-semibold text-secondary">
                   <MapPin className="size-3.5" aria-hidden />
                   {cityName(place, lang)}
@@ -51,7 +51,7 @@ export function LibraryCards({
                 <p className="mt-3 line-clamp-2 min-h-11 text-[15px] leading-snug text-secondary">
                   <bdi>{why || t.experience.noNote}</bdi>
                 </p>
-                <p className="mt-4 flex items-center gap-1.5 text-[12px] font-semibold text-accent">
+                <p className="mt-auto flex items-center gap-1.5 pt-4 text-[12px] font-semibold text-accent">
                   {video ? (
                     <Play className="size-3" aria-hidden />
                   ) : (

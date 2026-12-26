@@ -1,3 +1,4 @@
+import { cityAliases } from "../../../i18n/he";
 import type { ArtName } from "./art";
 
 /** Cities with art of their own, by their English or local name. A destination's English
@@ -6,7 +7,7 @@ const CITIES: [ArtName, string[]][] = [
   ["colosseum", ["rome", "roma"]],
   ["sagrada", ["barcelona"]],
   ["phonebox", ["london"]],
-  ["skyline", ["new york", "new york city", "nyc"]],
+  ["liberty", ["new york", "new york city", "nyc"]],
   ["houses", ["amsterdam"]],
   ["canal", ["venice", "venezia"]],
   ["fuji", ["tokyo", "kyoto", "osaka"]],
@@ -46,10 +47,16 @@ const COUNTRIES: Record<string, ArtName> = Object.fromEntries(
   ).flatMap(([art, codes]) => codes.split(" ").map((code) => [code, art])),
 );
 
-const norm = (text: string) => text.normalize("NFKC").toLocaleLowerCase().trim();
+const norm = (text: string) =>
+  text
+    .normalize("NFKC")
+    .toLowerCase()
+    .split(",")[0]
+    .replace(/[-־\s]+/g, " ")
+    .trim();
 
 /** The art for a destination: its city's own, its country's, or none (the horizon). */
-export function artFor(destination: {
+export function landmarkFor(destination: {
   city?: string | null;
   label: string;
   names?: Record<string, string>;
@@ -57,9 +64,15 @@ export function artFor(destination: {
 }): ArtName | null {
   const names = [destination.city, destination.label, ...Object.values(destination.names ?? {})]
     .filter((n): n is string => !!n)
-    .map(norm);
+    .map(norm)
+    .map((n) => cityAliases[n] ?? n);
   const city = CITIES.find(([, known]) => known.some((k) => names.includes(k)));
-  if (city) return city[0];
+  return city?.[0] ?? null;
+}
+
+export function artFor(destination: Parameters<typeof landmarkFor>[0]): ArtName | null {
+  const landmark = landmarkFor(destination);
+  if (landmark) return landmark;
   return COUNTRIES[destination.country_code?.toUpperCase() ?? ""] ?? null;
 }
 

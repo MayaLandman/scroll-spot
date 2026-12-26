@@ -17,6 +17,7 @@ const trip: TripDetail = {
   notes: "",
   created_at: 1,
   updated_at: 1,
+  additional_destinations: [],
   destination: {
     label: "Rome",
     city: "Rome",
@@ -104,9 +105,12 @@ describe("suggested itinerary", () => {
 
   it("does not mutate the trip while changing options, viewing the map or discarding", async () => {
     const put = vi.spyOn(api, "PUT");
-    const get = vi.spyOn(api, "GET");
+    const get = vi.spyOn(api, "GET").mockRejectedValue(new Error("no hours"));
     const user = show();
     await user.click(button("Build my itinerary"));
+    expect(button("Save itinerary")).toBeVisible();
+    await user.click(screen.getByText("How is the order chosen?"));
+    expect(screen.getByText(/Ratings and video counts/)).toBeVisible();
     expect(screen.getByText("09:00–09:40")).toBeVisible();
     await user.click(button("Map"));
     expect(map).toHaveBeenCalledWith(0);
@@ -123,7 +127,7 @@ describe("suggested itinerary", () => {
     await user.click(screen.getByText("Discard preview"));
     expect(button("Build my itinerary")).toBeVisible();
     expect(put).not.toHaveBeenCalled();
-    expect(get).not.toHaveBeenCalled();
+    expect(get).toHaveBeenCalledTimes(1);
   });
 
   it("saves once on approval, then restores the exact original layout on undo", async () => {
@@ -174,8 +178,7 @@ describe("suggested itinerary", () => {
       .mockResolvedValue({ data: trip, response: new Response() });
     const user = show();
     await user.click(button("Build my itinerary"));
-    await user.click(button("Look up hours for 1 place"));
-    expect(await screen.findByText("Found hours for 0 of 1 checked.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Look up hours/ })).toBeNull();
     expect(get.mock.calls[0][0]).toBe("/api/places/{place_id}/details");
     expect(screen.getByText("Verify hours")).toBeVisible();
     expect(button("Save itinerary")).toBeEnabled();

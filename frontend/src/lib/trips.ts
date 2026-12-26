@@ -1,10 +1,11 @@
+import { cityAliases } from "../i18n/he";
 import type { SavedPlace } from "../api/client";
 import type { Stop, TripDetail } from "../api/trips";
 import { strings, type Lang } from "../i18n/strings";
 import { kmBetween } from "./geo";
 import { cityName, countryName } from "./localize";
 
-/** Only explicit choices override the plain default, including for older trips. */
+/** Only explicit choices override automatic artwork, including for older trips. */
 export function hasCustomCover(trip: Pick<TripDetail, "cover" | "cover_chosen_for">) {
   return trip.cover_chosen_for === "by hand" && !!trip.cover;
 }
@@ -287,6 +288,31 @@ function cityNames(place: SavedPlace): string[] {
 
 /** Is a saved place at the trip's destination? The same rule the server uses to fill a
  * new trip's shortlist. */
+export function tripCountry(
+  trip: Pick<TripDetail, "destination" | "stops">,
+  places: SavedPlace[] = [],
+) {
+  const d = trip.destination;
+  if (d.country_code) return d.country_code;
+  const ids = new Set(trip.stops.map((s) => s.place_id));
+  const labels = [d.city, d.label, ...Object.values(d.names)]
+    .filter((v): v is string => !!v)
+    .map((n) => cityAliases[n] ?? n);
+  const codes = new Set(
+    places
+      .filter(
+        (p) =>
+          ids.has(p.id) &&
+          p.country_code &&
+          cityNames(p).some((city) =>
+            labels.some((label) => same(label, cityAliases[city] ?? city)),
+          ),
+      )
+      .map((p) => p.country_code),
+  );
+  return codes.size === 1 ? [...codes][0] : null;
+}
+
 export function atDestination(place: SavedPlace, destination: TripDetail["destination"]): boolean {
   const cities = cityNames(place);
   if (
@@ -320,11 +346,15 @@ export function destinationName(
 /** The trip's name: the one the user gave it, or "Trip to <destination>" in the app's
  * language (a name made that way in either language counts as not given). */
 export function tripTitle(
-  trip: Pick<TripDetail, "title" | "destination">,
+  trip: Pick<TripDetail, "title" | "destination"> &
+    Partial<Pick<TripDetail, "additional_destinations">>,
   lang: Lang,
   places: SavedPlace[] = [],
+  style: "full" | "compact" = "full",
 ): string {
-  const here = destinationName(trip.destination, lang, places);
+  const here = [trip.destination, ...(trip.additional_destinations ?? [])]
+    .map((d) => destinationName(d, lang, places))
+    .join(" · ");
   const names = [
     trip.destination.label,
     ...Object.values(trip.destination.names),
@@ -333,7 +363,8 @@ export function tripTitle(
   const made = new Set(
     names.flatMap((n) => [strings.he.trips.titleFor(n), strings.en.trips.titleFor(n)]),
   );
-  return !trip.title || made.has(trip.title) ? strings[lang].trips.titleFor(here) : trip.title;
+  if (trip.title && !made.has(trip.title)) return trip.title;
+  return style === "compact" ? here : strings[lang].trips.titleFor(here);
 }
 
 /** A day's stops as one route in Google Maps, in order: what Wanderlog's export does.

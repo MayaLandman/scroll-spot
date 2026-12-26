@@ -13,10 +13,10 @@ import {
   dayColor,
   destinationName,
   formatRange,
-  hasCustomCover,
   shortDay,
   tripDays,
   tripTitle,
+  tripCountry,
 } from "../../lib/trips";
 import { CoverPicker } from "./CoverPicker";
 import { TripCover } from "./TripCover";
@@ -43,6 +43,7 @@ export function TripHeader({
   const { t, lang } = useI18n();
   const { patch } = useTripChanges(trip.id);
   const places = usePlaces().data;
+  const emblem = flag(tripCountry(trip, places ?? trip.places));
   const shown = tripTitle(trip, lang, places);
   const [title, setTitle] = useState<string | null>(null);
   const days = tripDays(trip);
@@ -54,18 +55,18 @@ export function TripHeader({
     setTitle(null);
   };
 
-  const custom = hasCustomCover(trip);
+  const route = [trip.destination, ...(trip.additional_destinations ?? [])];
   return (
     <header>
       <span className="sr-only">{destinationName(trip.destination, lang, places)}</span>
-      {custom && <TripCover trip={trip} className="h-36 sm:h-44" />}
+      <TripCover trip={trip} className="h-44 sm:h-52 rounded-3xl [&>div]:pb-6" />
       <div
-        className={`relative mx-4 ${custom ? "-mt-10" : "mt-1"} space-y-2.5 rounded-3xl bg-surface p-4 shadow-[var(--shadow-card)] ring-1 ring-hairline sm:mx-6 sm:p-5`}
+        className={`relative mx-4 -mt-6 space-y-2.5 rounded-3xl bg-surface p-4 shadow-[var(--shadow-card)] ring-1 ring-hairline sm:mx-6 sm:p-5`}
       >
         <div className="flex items-center gap-3">
-          {flag(trip.destination.country_code) && (
+          {emblem && (
             <span aria-hidden className="text-[28px]">
-              {flag(trip.destination.country_code)}
+              {emblem}
             </span>
           )}
           <input
@@ -79,6 +80,15 @@ export function TripHeader({
             className="min-w-0 flex-1 rounded-xl bg-transparent font-sans text-[28px] font-bold leading-tight outline-none focus:bg-soft sm:text-[32px]"
           />
         </div>
+        {route.length > 1 && (
+          <div className="flex flex-wrap gap-2">
+            {route.map((d, i) => (
+              <span key={i} className="rounded-full bg-soft px-3 py-1 text-sm">
+                {i + 1} · <bdi>{destinationName(d, lang, places)}</bdi>
+              </span>
+            ))}
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[15px] text-secondary">
           <button
             type="button"

@@ -111,6 +111,7 @@ export function MapView({
   className,
   fill = false,
   center,
+  destinations = [],
   active: controlled,
   onActiveChange,
   renderCard,
@@ -120,6 +121,7 @@ export function MapView({
 }: {
   points: MapPoint[];
   /** Where to look while there are no points yet, e.g. a new trip's destination. */
+  destinations?: { lat: number; lon: number }[];
   center?: [number, number] | null;
   className?: string;
   /** Fill the parent edge to edge (a map pane) instead of a rounded card. */
@@ -235,12 +237,18 @@ export function MapView({
   };
 
   // Frame the places (or the chosen ones) whenever which places they are changes.
-  const framing = (frame ?? points.map((p) => p.id)).join("|");
+  const framing =
+    points.length === 0
+      ? JSON.stringify(destinations)
+      : (frame ?? points.map((p) => p.id)).join("|");
   const framed = useRef(false);
   useEffect(() => {
     const instance = map.current;
     const wanted = new Set(framing.split("|"));
-    const inFrame = points.filter((p) => wanted.has(p.id));
+    const inFrame =
+      points.length === 0 && destinations.length > 1
+        ? destinations
+        : points.filter((p) => wanted.has(p.id));
     if (!instance || inFrame.length === 0) return;
     instance.fitBounds(boundsOf(inFrame), {
       padding: {

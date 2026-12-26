@@ -39,6 +39,7 @@ function trip(places: SavedPlace[], end = "2027-01-11"): TripDetail {
   return {
     id: "test",
     title: "Rome",
+    additional_destinations: [],
     destination: {
       label: "Rome",
       city: "Rome",

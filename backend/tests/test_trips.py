@@ -629,3 +629,16 @@ def test_saved_transfer_is_bound_to_the_previous_visit(client) -> None:
     assert client.delete(f"{url}/stops/{a}").status_code == 200
     remaining = client.get(url).json()["stops"][0]
     assert not (remaining["visit"] or {}).get("incoming")
+
+
+def test_multi_destination_round_trip(client) -> None:
+    florence = {"label": "Florence", "city": "Florence", "country_code": "IT"}
+    trip = _new(
+        client, additional_destinations=[florence, ROME, {"label": "Italy", "country_code": "IT"}]
+    )
+    assert _names(trip, None) == ["Roscioli", "Giolitti", "Gelateria dei Neri"]
+    url = "/api/trips/" + trip["id"]
+    assert client.patch(url, json={"title": "Holiday"}).status_code == 200
+    stored = client.get(url).json()
+    assert [d["label"] for d in stored["additional_destinations"]] == ["Florence", "Italy"]
+    assert _names(stored, None) == _names(trip, None)

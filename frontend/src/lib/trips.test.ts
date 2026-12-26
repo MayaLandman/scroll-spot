@@ -16,6 +16,7 @@ import {
   sectionKey,
   tripDays,
   tripTitle,
+  tripCountry,
 } from "./trips";
 
 const place = (id: string, city = "Rome", lat = 41.9, lon = 12.48): SavedPlace =>
@@ -31,6 +32,7 @@ const place = (id: string, city = "Rome", lat = 41.9, lon = 12.48): SavedPlace =
 const trip: TripDetail = {
   id: "t",
   title: "Rome",
+  additional_destinations: [],
   destination: {
     label: "Rome",
     city: "Rome",
@@ -57,6 +59,17 @@ const trip: TripDetail = {
 };
 
 describe("trips", () => {
+  it("recovers a missing flag only from unambiguous matching stops", () => {
+    const legacy = {
+      ...trip,
+      destination: { ...trip.destination, label: "רומא", city: null, country_code: null },
+    };
+    const italy = savedPlace({ id: "a", city: "Rome", country_code: "IT" });
+    const usa = savedPlace({ id: "b", city: "Rome", country_code: "US" });
+    expect(tripCountry(legacy, [italy])).toBe("IT");
+    expect(tripCountry(legacy, [italy, usa])).toBeNull();
+    expect(tripCountry(trip, [usa])).toBe("IT");
+  });
   it("keeps identically named cities in different countries as separate destinations", () => {
     const italy = savedPlace({ id: "italy", city: "Rome", country_code: "IT" });
     const usa = savedPlace({ id: "usa", city: "Rome", country_code: "US" });

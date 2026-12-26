@@ -104,10 +104,12 @@ export function TripMap({
     : focusedDay !== null
       ? day.map((s) => s.stop.id)
       : null;
-  const center: [number, number] | null =
-    trip.destination.lat != null && trip.destination.lon != null
-      ? [trip.destination.lat, trip.destination.lon]
-      : null;
+  const destinations = [trip.destination, ...(trip.additional_destinations ?? [])].flatMap((d) =>
+    d.lat != null && d.lon != null ? [{ lat: d.lat, lon: d.lon }] : [],
+  );
+  const center: [number, number] | null = destinations.length
+    ? [destinations[0].lat, destinations[0].lon]
+    : null;
 
   if (points.length === 0 && !center) {
     return (
@@ -122,6 +124,7 @@ export function TripMap({
         points={points}
         fill
         center={center}
+        destinations={destinations}
         active={active}
         onActiveChange={onActive}
         frame={frame}

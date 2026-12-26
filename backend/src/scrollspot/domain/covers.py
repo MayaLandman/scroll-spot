@@ -23,6 +23,7 @@ CoverName = Literal[
     "frangipani",
     "phonebox",
     "skyline",
+    "liberty",
     "pomegranate",
     "hat",
     "houses",

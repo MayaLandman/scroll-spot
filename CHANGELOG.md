@@ -20,6 +20,12 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - Sign-in invitations are hidden when Google sign-in is not configured.
 
 ### Added
+- Multi-destination trips, city and category bulk selection, illustrated trip cards and automatic opening-hour checks with save actions at both ends of the preview.
+- A local per-owner SQLite report for repeated analyses and video mentions.
+
+### Changed
+- Search keeps the navigation in place. Library cards reserve consistent photo space and older trips can recover a missing flag from unambiguous stops.
+
 - **`docs/features.md`**, everything the app does today in one place, and a way of working for AI agents: each change is a pull request that the other agent reviews strictly, with suggestions for better and more efficient code, and again after every fix. `@claude review` in a pull request asks Claude for one (`.github/workflows/claude.yml`).
 - **Instructions for AI agents** in `AGENTS.md`: the project's working rules, commands and layer rules, in one file that both Codex and Claude Code read (`CLAUDE.md` imports it).
 - Automatic trip previews distribute saved stops over dated days using weekly opening windows, category-based visit durations, distances and estimated travel. Pick a daily time range and pace, look up missing hours on demand, review the map for each day, and save or undo. Existing appointments stay fixed unless replanning is selected. Migration 0009 adds nullable local visit times to trip stops. Manual reordering clears times on affected days and moving the start date clears outdated times.

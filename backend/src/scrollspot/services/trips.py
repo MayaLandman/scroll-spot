@@ -35,21 +35,39 @@ class TripService:
         self.chooser = chooser
         self._unlocatable: set[str] = set()
 
-    def create(self, title: str | None, destination: Destination, dates: Dates, owner: str) -> Trip:
+    def create(
+        self,
+        title: str | None,
+        destination: Destination,
+        dates: Dates,
+        owner: str,
+        additional_destinations: Sequence[Destination] = (),
+    ) -> Trip:
         """A new trip starts with every saved place at its destination on the shortlist,
         and the map centred on the destination before any place is added."""
         saved = self.places.all(owner)
-        matches = [p for p in reversed(saved) if destination.includes(p)]
-        where = self._located(self._saved_city(destination, matches)).with_known_names()
-        codes = {p.country_code for p in matches if p.country_code}
-        if len(codes) > 1:
-            # Never merge homonymous cities when a free-text search is ambiguous.
-            matches = [
-                p for p in matches if where.country_code and p.country_code == where.country_code
-            ]
-        shortlist = [p.id for p in matches]
-        trip = Trip(title=title, destination=where, **dates.model_dump())
-        trip = trip.with_places(shortlist, day=None)
+        route: list[Destination] = []
+        shortlist: dict[str, None] = {}
+        for target in (destination, *additional_destinations):
+            matches = [p for p in reversed(saved) if target.includes(p)]
+            where = self._located(self._saved_city(target, matches)).with_known_names()
+            if where in route:
+                continue
+            route.append(where)
+            # Resolve homonyms within each destination, never across the whole trip.
+            codes = {p.country_code for p in matches if p.country_code}
+            for place in matches:
+                if len(codes) <= 1 or (
+                    where.country_code and place.country_code == where.country_code
+                ):
+                    shortlist[place.id] = None
+        trip = Trip(
+            title=title,
+            destination=route[0],
+            additional_destinations=route[1:],
+            **dates.model_dump(),
+        )
+        trip = trip.with_places(list(shortlist), day=None)
         return self.trips.save(self.with_cover(trip, saved), owner)
 
     @staticmethod

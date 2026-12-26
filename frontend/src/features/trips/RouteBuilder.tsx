@@ -76,6 +76,7 @@ export function RouteBuilder({
       section.current?.scrollIntoView?.({ block: "start" });
     });
   const close = () => {
+    setChecking(false);
     setIssue(null);
     onChange(null);
     scroll();
@@ -178,7 +179,7 @@ export function RouteBuilder({
       setRouting(null);
     }
   };
-  const busy = schedule.isPending || checking || !!routing;
+  const busy = schedule.isPending || !!routing;
   const error = schedule.isError && (
     <p role="alert" className="rounded-2xl bg-warning-soft p-3 text-sm text-ink">
       {p.failed}
@@ -191,6 +192,23 @@ export function RouteBuilder({
   const canPlan = !!total && !!days.length;
   const Icon = !total ? Plus : !days.length ? CalendarDays : Route;
   const proposedCount = proposal?.plan.days.flat().length ?? 0;
+  const saveButton = (label: string) => (
+    <Button
+      size="lg"
+      icon={
+        checking ? (
+          <LoaderCircle className="size-4 animate-spin" aria-hidden />
+        ) : (
+          <Check className="size-4" aria-hidden />
+        )
+      }
+      className="grow"
+      disabled={busy || checking || !changed || !proposedCount}
+      onClick={() => after && save(after)}
+    >
+      {schedule.isPending ? p.saving : label}
+    </Button>
+  );
   return (
     <section
       ref={section}
@@ -277,6 +295,16 @@ export function RouteBuilder({
                 <X className="size-5" aria-hidden />
               </button>
             </div>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pt-4 sm:px-5">
+              <div className="flex flex-auto">{saveButton(p.saveTop)}</div>
+              <details className="basis-full text-sm text-secondary">
+                <summary className="cursor-pointer py-1 font-semibold text-ink">
+                  {p.whyPlan}
+                </summary>
+                <p className="max-w-prose leading-relaxed">{p.planSource}</p>
+              </details>
+              {proposal && !changed && <p className="text-sm text-secondary">{p.noChange}</p>}
+            </div>
             <fieldset disabled={busy} className="min-w-0 space-y-4 p-4 sm:p-5">
               <div className="grid grid-cols-2 gap-3">
                 {(["start", "end"] as const).map((key) => (
@@ -338,6 +366,7 @@ export function RouteBuilder({
               )}
             </fieldset>
             <HoursCheck
+              key={trip.id}
               trip={trip}
               settings={settings}
               onChange={update}
@@ -377,7 +406,7 @@ export function RouteBuilder({
                               <button
                                 key={mode}
                                 type="button"
-                                disabled={busy}
+                                disabled={busy || checking}
                                 aria-pressed={selected}
                                 onClick={() => void checkTravel(index, mode)}
                                 className="relative flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl border border-hairline px-1 py-2 text-[14px] font-semibold leading-tight text-secondary hover:bg-soft aria-pressed:border-ink aria-pressed:ring-1 aria-pressed:ring-ink aria-pressed:bg-ink/10 aria-pressed:text-ink"
@@ -496,15 +525,7 @@ export function RouteBuilder({
           )}
           {error}
           <div className="flex flex-wrap items-center gap-3">
-            <Button
-              size="lg"
-              icon={<Check className="size-4" aria-hidden />}
-              className="grow"
-              disabled={busy || !changed || !proposedCount}
-              onClick={() => after && save(after)}
-            >
-              {schedule.isPending ? p.saving : p.save}
-            </Button>
+            {saveButton(p.saveBottom)}
             <Button variant="plain" disabled={busy} onClick={close}>
               {p.cancel}
             </Button>
@@ -541,49 +562,56 @@ function HoursCheck({
 }) {
   const { t, lang } = useI18n();
   const client = useQueryClient();
-  const [checked, setChecked] = useState<string[]>([]);
-  const [progress, setProgress] = useState({ count: 0, found: 0, total: 0 });
-  const abort = useRef<AbortController | null>(null);
-  useEffect(() => () => abort.current?.abort(), []);
   const missing = trip.places.filter((place) => !hasHours(place));
-  const eligible = missing.filter(hasPin);
-  const untried = eligible.filter((place) => !checked.includes(place.id));
-  const batch = (untried.length ? untried : eligible).slice(0, 10);
-  const lookup = async () => {
+  const [progress, setProgress] = useState({ count: 0, total: 0 });
+  // One serial pass per preview. A refetch or a change of pace must not restart it.
+  const [candidates] = useState(() =>
+    missing.filter((place) => hasPin(place) || !!place.google_place_id).map((place) => place.id),
+  );
+  useEffect(() => {
     const controller = new AbortController();
-    abort.current = controller;
-    onChange({});
-    setChecking(true);
-    let count = 0,
-      found = 0;
-    setProgress({ count, found, total: batch.length });
-    // User-initiated, sequential lookups only. The existing details endpoint updates
-    // saved facts. Re-read them before offering to save the recalculated preview.
-    try {
-      for (const place of batch) {
-        if (controller.signal.aborted) break;
-        try {
-          const { data } = await api.GET("/api/places/{place_id}/details", {
-            params: { path: { place_id: place.id }, query: { lang } },
-            signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
-          });
-          if (data?.hours?.always_open || data?.hours?.periods.length) found++;
-        } catch {
-          if (controller.signal.aborted) break;
+    const run = async () => {
+      const pending = candidates
+        .filter((id) => !client.getQueryData(["hours-attempt", trip.id, id]))
+        .slice(0, 10);
+      if (!pending.length) return;
+      setChecking(true);
+      setProgress({ count: 0, total: pending.length });
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]);
+      let found = false;
+      try {
+        for (const [i, id] of pending.entries()) {
+          if (signal.aborted) break;
+          if (i > 0) await new Promise((resolve) => setTimeout(resolve, 1050));
+          if (signal.aborted) break;
+          try {
+            const { data } = await api.GET("/api/places/{place_id}/details", {
+              params: { path: { place_id: id }, query: { lang } },
+              signal,
+            });
+            if (data?.hours?.always_open || data?.hours?.periods?.length) found = true;
+          } catch {
+            if (signal.aborted) break;
+          }
+          if (controller.signal.aborted) return;
+          client.setQueryData(["hours-attempt", trip.id, id], true);
+          setProgress({ count: i + 1, total: pending.length });
         }
-        count++;
-        setChecked((ids) => [...ids, place.id]);
-        setProgress({ count, found, total: batch.length });
+        if (found)
+          await Promise.all([
+            client.invalidateQueries({ queryKey: tripKeys.trip(trip.id) }),
+            client.invalidateQueries({ queryKey: keys.places }),
+          ]);
+      } finally {
+        if (!controller.signal.aborted) setChecking(false);
       }
-      await Promise.all([
-        client.invalidateQueries({ queryKey: tripKeys.trip(trip.id) }),
-        client.invalidateQueries({ queryKey: keys.places }),
-      ]);
-    } finally {
-      setChecking(false);
-      abort.current = null;
-    }
-  };
+    };
+    // Let StrictMode tear down its first effect before starting a request.
+    void Promise.resolve().then(() => {
+      if (!controller.signal.aborted) return run();
+    });
+    return () => controller.abort();
+  }, [client, candidates, lang, trip.id, setChecking]);
   const p = t.planner;
   return (
     <div className="space-y-2 rounded-b-[26px] border-t border-hairline bg-accent-soft/50 px-4 py-3 sm:px-5">
@@ -592,36 +620,19 @@ function HoursCheck({
           <Clock3 className="size-4" aria-hidden />
           {p.coverage(trip.places.length - missing.length, trip.places.length)}
         </span>
-        {checking ? (
-          <button className="font-bold text-accent" onClick={() => abort.current?.abort()}>
-            {p.stop}
-          </button>
-        ) : (
-          batch.length > 0 && (
-            <button
-              disabled={saving}
-              type="button"
-              className="min-h-8 font-bold text-accent underline underline-offset-4"
-              onClick={() => void lookup()}
-            >
-              {p.check(batch.length)}
-            </button>
-          )
+        {checking && progress.total > 0 && (
+          <span role="status" className="inline-flex items-center gap-1 text-secondary">
+            <LoaderCircle aria-hidden className="size-4 animate-spin" />
+            {p.checking(progress.count, progress.total)}
+          </span>
         )}
       </div>
-      {progress.total > 0 && (
-        <p role="status" className="text-sm text-secondary">
-          {checking
-            ? p.checking(progress.count, progress.total)
-            : p.checked(progress.found, progress.count)}
-        </p>
-      )}
       {missing.length > 0 && (
         <label className="flex items-center gap-2 text-[15px] font-semibold">
           <input
             type="checkbox"
             className="size-4 shrink-0 accent-ink"
-            disabled={checking || saving}
+            disabled={saving}
             checked={settings.includeUnknown}
             onChange={(e) => onChange({ includeUnknown: e.target.checked })}
           />

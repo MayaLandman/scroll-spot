@@ -190,20 +190,20 @@ export function ListsPage() {
 
   // The collection comes first. Google Maps tools are secondary and disclose on demand.
   return (
-    <div className="mx-auto max-w-6xl space-y-7 pt-8 pb-10 sm:pt-12">
-      <header className="trip-banner rounded-[30px] px-5 py-6 text-ink sm:px-9 sm:py-9">
-        <p className="mb-4 text-[12px] font-bold tracking-widest uppercase text-accent">
+    <div className="mx-auto max-w-6xl space-y-6 pt-6 pb-10 sm:pt-8">
+      <header className="trip-banner rounded-[26px] px-5 py-6 text-ink sm:px-8 sm:py-7">
+        <p className="mb-2 text-[12px] font-bold tracking-widest uppercase text-accent">
           {t.experience.libraryEyebrow}
         </p>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="relative max-w-2xl">
-            <h1 className="!font-sans text-balance text-[34px] font-bold leading-[1.1] tracking-tight sm:text-[48px]">
+            <h1 className="!font-sans text-balance text-[32px] font-bold leading-tight tracking-tight sm:text-[40px]">
               {t.experience.libraryTitle}
             </h1>
             <p className="mt-3 hidden max-w-xl text-[16px] leading-relaxed text-secondary sm:block">
               {t.experience.libraryBody}
             </p>
-            <p className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-1 text-[14px] font-semibold text-secondary">
+            <p className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-[14px] font-semibold text-secondary">
               <span>{t.lists.count(all.length)}</span>
               <span>{t.experience.cities(cities.length)}</span>
             </p>

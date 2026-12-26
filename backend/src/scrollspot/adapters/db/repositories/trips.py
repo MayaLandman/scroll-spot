@@ -18,6 +18,7 @@ def to_model(row: TripRow) -> Trip:
         {
             "id": row.id,
             "title": row.title,
+            "additional_destinations": row.additional_destinations or [],
             "destination": {
                 **{f: getattr(row, f"destination_{f}") for f in DESTINATION},
                 "names": {n.language: n.name for n in row.names},
@@ -45,6 +46,7 @@ def to_model(row: TripRow) -> Trip:
 
 
 def write(s: Session, row: TripRow, trip: Trip) -> TripRow:
+    row.additional_destinations = [d.model_dump() for d in trip.additional_destinations] or None
     for field in DESTINATION:
         setattr(row, f"destination_{field}", getattr(trip.destination, field))
     row.title, row.cover, row.cover_chosen_for = trip.title, trip.cover, trip.cover_chosen_for

@@ -37,7 +37,6 @@ export function Shell() {
     if (navigation === "PUSH" && previousPath.current !== location.pathname) toTop();
     previousPath.current = location.pathname;
   }, [location.pathname, navigation]);
-  const home = location.pathname === "/" && !new URLSearchParams(location.search).has("job");
   const wide = useMatches().some((m) => (m.handle as RouteHandle | undefined)?.wide);
   const [account, setAccount] = useState(false);
   const openAccount = useCallback(() => setAccount(true), []);
@@ -51,7 +50,7 @@ export function Shell() {
     <div className={clsx("min-h-dvh", wide ? "pb-16 sm:pb-0" : "pb-24 sm:pb-12")}>
       <header className="sticky top-0 z-30 border-b border-hairline bg-surface/90 backdrop-blur-xl">
         {/* One fixed layout in both languages, so switching language doesn't move the bar. */}
-        <div dir="rtl" className="mx-auto flex h-16 max-w-6xl items-center gap-5 px-5">
+        <div dir="rtl" className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-3 md:gap-5 md:px-5">
           {/* The mark stands to the right of the name, at the bar's edge, in both languages. */}
           <NavLink
             to="/"
@@ -60,13 +59,11 @@ export function Shell() {
             className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2"
           >
             <Logo className="size-9" />
-            {!home && (
-              <span className="text-[22px] tracking-tight">
-                <Wordmark name={t.brand} />
-              </span>
-            )}
+            <span className="text-[22px] tracking-tight">
+              <Wordmark name={t.brand} />
+            </span>
           </NavLink>
-          <nav className="hidden items-center gap-1 sm:flex">
+          <nav className="hidden shrink-0 items-center gap-1 sm:flex">
             {tabs.map((tab) => (
               <NavLink
                 key={tab.to}
@@ -75,7 +72,7 @@ export function Shell() {
                 onClick={toTop}
                 className={({ isActive }) =>
                   clsx(
-                    "flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[15px] font-semibold transition-colors",
+                    "flex h-9 items-center gap-1.5 rounded-full px-2 text-[15px] font-semibold transition-colors md:px-3.5",
                     isActive ? "bg-accent-soft text-accent" : "text-secondary hover:text-ink",
                   )
                 }
@@ -89,12 +86,12 @@ export function Shell() {
               </NavLink>
             ))}
           </nav>
-          <div className="ms-auto flex items-center gap-2">
-            {!home && <SearchBar className="hidden lg:block lg:w-80" />}
+          <div className="ms-auto flex min-w-0 items-center gap-2">
+            <SearchBar className="hidden min-w-0 lg:block lg:w-80" />
             <button
               type="button"
               onClick={toggle}
-              className="flex h-9 items-center gap-1.5 rounded-full px-3 text-[15px] font-semibold text-secondary transition-colors hover:bg-soft hover:text-ink"
+              className="flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2 text-[15px] font-semibold text-secondary transition-colors hover:bg-soft hover:text-ink md:px-3"
             >
               <Globe className="size-4" aria-hidden />
               {t.language}
@@ -113,7 +110,7 @@ export function Shell() {
                 <button
                   type="button"
                   onClick={openAccount}
-                  className="h-9 rounded-full bg-accent px-4 text-[15px] font-semibold text-accent-ink"
+                  className="h-9 shrink-0 rounded-full bg-accent px-3 text-[15px] font-semibold text-accent-ink md:px-4"
                 >
                   {t.account.signIn}
                 </button>
