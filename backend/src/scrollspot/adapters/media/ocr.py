@@ -10,6 +10,8 @@ import logging
 from collections.abc import Sequence
 from functools import lru_cache
 
+from PIL import Image
+
 from scrollspot.domain.models import Frame
 
 log = logging.getLogger(__name__)
@@ -38,6 +40,20 @@ def read_text(frame: Frame, min_confidence: float = 0.6) -> str:
     lines = sorted(result, key=lambda r: (round(r[0][0][1] / 20), r[0][0][0]))
     words = [text.strip() for _, text, score in lines if float(score) >= min_confidence]
     return " | ".join(w for w in words if len(w) > 1)
+
+
+def text_boxes(image: Image.Image) -> list[tuple[int, int, int, int]]:
+    """Where there is text in an image, in any script: finding it needs no alphabet, only
+    reading it does."""
+    import numpy as np
+
+    pixels = np.asarray(image.convert("RGB"))[:, :, ::-1]
+    quads, _ = _engine()(pixels, use_det=True, use_cls=False, use_rec=False)
+    boxes = []
+    for quad in quads or []:
+        xs, ys = [x for x, _ in quad], [y for _, y in quad]
+        boxes.append((int(min(xs)), int(min(ys)), int(max(xs)), int(max(ys))))
+    return boxes
 
 
 def ocr_frames(frames: Sequence[Frame]) -> list[Frame]:

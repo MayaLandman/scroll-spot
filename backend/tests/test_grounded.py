@@ -2,6 +2,7 @@ from pathlib import Path
 from subprocess import CompletedProcess
 
 import pytest
+from PIL import Image
 
 from scrollspot.adapters.llm.base import LLMReplyError
 from scrollspot.adapters.llm.grounded import decode, grounded
@@ -43,9 +44,11 @@ def test_street_not_a_venue(post):
 
 def test_hebrew_ocr_keeps_original(tmp_path: Path, monkeypatch):
     (tmp_path / "heb.traineddata").touch()
-    frames = [Frame(path=tmp_path / "a.jpg", ocr_text="Cafe")]
+    Image.new("RGB", (40, 40)).save(tmp_path / "a.png")
+    frames = [Frame(path=tmp_path / "a.png", ocr_text="Cafe")]
+    monkeypatch.setattr(hebrew, "text_boxes", lambda image: [(0, 0, 40, 10)] * 3)
     monkeypatch.setattr(
-        hebrew.subprocess, "run", lambda *a, **kw: CompletedProcess([], 0, '["שלום","!!","שלום"]')
+        hebrew.subprocess, "run", lambda *a, **kw: CompletedProcess([], 0, '"שלום"\n"!!"\n"שלום"')
     )
     hebrew.enrich_hebrew(frames, tmp_path)
     assert frames[0].ocr_text == "Cafe | שלום"

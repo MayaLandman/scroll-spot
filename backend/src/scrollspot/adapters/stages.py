@@ -58,6 +58,7 @@ class Stages:
                 self.settings.whisper_model,
                 self.settings.whisper_device,
                 hebrew_hint=hebrew_hint,
+                hebrew_model=self.settings.hebrew_whisper_model,
             )
         return self._transcriber(audio, self.settings.whisper_model)
 
