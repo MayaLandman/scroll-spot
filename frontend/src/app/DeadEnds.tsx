@@ -32,6 +32,7 @@ export function NotFoundPage() {
 /** A page that broke while drawing. The bar and the tabs around it keep working. */
 export function BrokenPage() {
   const { t } = useI18n();
+  usePageTitle(t.deadEnd.broken);
   return (
     <div role="alert">
       <EmptyState title={t.deadEnd.broken} body={t.deadEnd.brokenBody}>
