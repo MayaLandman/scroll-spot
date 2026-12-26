@@ -5,8 +5,11 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Callable
 from urllib.parse import quote_plus
 
+from scrollspot.domain.geo import metres
+from scrollspot.domain.library import has_hebrew
 from scrollspot.domain.models import Place
 from scrollspot.domain.verify import MISMATCH_BELOW, name_similarity
 
@@ -30,6 +33,10 @@ VENUES = frozenset(
 NOT_VENUES = frozenset(
     {"highway", "place", "boundary", "landuse", "railway", "waterway", "natural"}
 )
+TOWN_METRES = 30_000.0
+"""How far from a town's centre a place in it may be."""
+
+Point = tuple[float, float]
 
 
 def queries(place: Place) -> list[str]:
@@ -110,48 +117,56 @@ def _street(value: str) -> str:
     return " ".join(aliases.get(w, w) for w in value.split())
 
 
-def numbered(value: str | None) -> bool:
-    return bool(re.search(r"(?:^\d{1,5}\w?\s|\s\d{1,5}\w?$)", _street(value or "")))
+def _numbered(value: str) -> bool:
+    return bool(re.search(r"(?:^\d{1,5}\w?\s|\s\d{1,5}\w?$)", value))
+
+
+def other_address(hint: str | None, address: str) -> bool:
+    """Whether an address is plainly not the one the video gave: another street, or another
+    number on it. Nothing is plain where the map writes in another script ("99, דיזנגוף")
+    or has no house number."""
+    target = next((t for t in map(_street, (hint or "").split(",")) if _numbered(t)), None)
+    if target is None:
+        return False
+    words = target.split()
+    number = words.pop(0 if words[0][0].isdigit() else -1)
+    street = " ".join(words)
+    if name_similarity(street, address) is None:
+        return False
+    on_street = re.search(
+        rf"(?:\b(\d+)\w? )?(?<!\w){re.escape(street)}(?!\w)(?: (\d+)\w?)?", _street(address)
+    )
+    if on_street is None:
+        return True
+    # Five digits beside a street are the postcode.
+    found = {n for n in on_street.groups() if n and len(n) < 5}
+    return bool(found) and re.sub(r"\D", "", number) not in found
 
 
 def branch_matches(place: Place, name: str | None, address: str | None) -> bool:
-    """Match the street and number together, not a number anywhere in the result."""
-    target = _street(place.address_hint or "")
-    actual = _street(address or "")
-    if numbered(target):
-        words = target.split()
-        number = words.pop(0 if words[0][0].isdigit() else -1)
-        street = " ".join(words)
-        if not any(f" {s} " in f" {actual} " for s in (f"{number} {street}", f"{street} {number}")):
-            return False
+    """Whether a place found by its name can be the one in the video, by where it is, and
+    not another branch."""
+    # OpenStreetMap's addresses open with the place's own name.
+    where = (address or "").removeprefix(name or "").lstrip(", ")
+    if where and other_address(place.address_hint, where):
+        return False
+    mall = _street(place.address_hint or "")
     if (
-        target.startswith(("קניון ", "מרכז מסחרי ", "mall "))
-        and f" {target} " not in f" {_street(name or '')} {actual} "
+        mall.startswith(("קניון ", "מרכז מסחרי ", "mall "))
+        and f" {mall} " not in f" {_street(name or '')} {_street(where)} "
     ):
         return False
     city = _normalized((place.city or "").split(",")[0])
-    if city and re.search("[א-ת]", city) and re.search("[א-ת]", actual):
-        return f" {city} " in f" {actual} "
-    if (
-        city
-        and re.search("[a-z]", city)
-        and re.search("[a-z]", actual)
-        and (numbered(target) or "סניף" in (place.quote or ""))
-    ):
-        city = city.removesuffix(" city")
-        if f" {city} " not in f" {actual} ":
-            return False
+    if has_hebrew(city) and has_hebrew(where):
+        return f" {city} " in f" {_normalized(where)} "
     return True
 
 
-def choose_branch(place: Place, matches: list[dict], address_field: str) -> dict | None:
-    """Never break a tie between distinct same-name branches using provider order."""
-    if not matches:
-        return None
-    if len(matches) > 1 and (
-        place.category in VENUES or place.address_hint or "סניף" in (place.quote or "")
-    ):
-        addresses = {_normalized(hit.get(address_field) or "") for hit in matches}
-        if len(addresses) != 1 or "" in addresses:
-            return None
-    return matches[0]
+def in_city(place: Place, address: str, at: Point, centre: Callable[[str], Point | None]) -> bool:
+    """Whether a place found by a search that left the city out is in the video's city: its
+    address says so or, as maps write a city in its own language ("Roma"), it is near it."""
+    city = _normalized((place.city or "").split(",")[0])
+    if f" {city} " in f" {_normalized(address)} ":
+        return True
+    middle = centre(", ".join(x for x in (place.city, place.country) if x))
+    return middle is not None and metres(middle, at) <= TOWN_METRES

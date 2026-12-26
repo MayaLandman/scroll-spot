@@ -6,17 +6,19 @@ from __future__ import annotations
 
 import threading
 import time
+from functools import cache
 from typing import Any
 
 import httpx
 
 from scrollspot.adapters.maps.matching import (
     NOT_VENUES,
+    TOWN_METRES,
     VENUES,
     branch_matches,
-    choose_branch,
+    in_city,
     landmark_query,
-    numbered,
+    other_address,
     place_search_url,
     queries,
     same_name,
@@ -24,11 +26,11 @@ from scrollspot.adapters.maps.matching import (
 )
 from scrollspot.core.config import Settings
 from scrollspot.domain.discovery import FoundPlace, Kind, PlaceDetails, osm_ref
+from scrollspot.domain.geo import metres
 from scrollspot.domain.hours import parse_osm_hours
 from scrollspot.domain.library import Locality, category_of
 from scrollspot.domain.models import GeoMatch, Place
 from scrollspot.domain.trips import Destination
-from scrollspot.domain.verify import haversine_km
 
 # Nominatim's special phrases for each kind: "[restaurant]" in a bounded box lists the
 # restaurants inside it.
@@ -101,6 +103,10 @@ def _plausible(place: Place, hit: dict[str, Any]) -> bool:
     )
 
 
+def _at(hit: dict[str, Any]) -> tuple[float, float]:
+    return float(hit["lat"]), float(hit["lon"])
+
+
 def _ref(hit: dict[str, Any]) -> str:
     return osm_ref(hit.get("osm_type", "node"), hit.get("osm_id", 0))
 
@@ -138,6 +144,7 @@ class NominatimGeocoder:
         )
         self._localities: dict[tuple[float, float, str], Locality | None] = {}
         self._cities: dict[tuple[str, str, str], str | None] = {}
+        self._centre = cache(self.locate_address)
 
     def _throttle(self) -> None:
         with NominatimGeocoder._lock:
@@ -267,28 +274,16 @@ class NominatimGeocoder:
         for query in queries(place):
             hits = self._get("search", q=query, limit=5)
             valid = [h for h in hits if _plausible(place, h)]
-            # A global namesake cannot override explicit locality evidence.
             if place.city and place.city not in query:
                 valid = [
                     h
                     for h in valid
-                    if place.city.casefold() in (h.get("display_name") or "").casefold()
+                    if in_city(place, h.get("display_name") or "", _at(h), self._centre)
                 ]
-            if len(valid) > 1 and (not place.city or place.name.startswith(("רחוב ", "סמטת "))):
-                first = valid[0]
-                radius = 1.5 if place.name.startswith(("רחוב ", "סמטת ")) else 30
-                if any(
-                    haversine_km(
-                        float(first["lat"]), float(first["lon"]), float(h["lat"]), float(h["lon"])
-                    )
-                    > radius
-                    for h in valid[1:]
-                ):
-                    return None
-            hit = choose_branch(place, valid, "display_name")
-            if valid and not hit:
-                return None
-            if hit:
+            if not place.city and any(metres(_at(valid[0]), _at(h)) > TOWN_METRES for h in valid):
+                return None  # Namesakes in different towns, and nothing says which.
+            if valid:
+                hit = valid[0]
                 return GeoMatch(
                     provider="nominatim",
                     name=hit.get("name") or place.name,
@@ -298,15 +293,15 @@ class NominatimGeocoder:
                     maps_url=place_search_url(place, street_address(hit)),
                     place_id=_ref(hit),
                 )
-        landmark = None if numbered(place.address_hint) else landmark_query(place)
-        hit = self._first(landmark) if landmark else None
-        if hit:
+        landmark = landmark_query(place)
+        found = self._first(landmark) if landmark else None
+        if found and not other_address(place.address_hint, found.get("display_name") or ""):
             return GeoMatch(
                 provider="nominatim",
-                name=hit.get("name") or place.address_hint or place.name,
-                address=hit.get("display_name"),
-                lat=float(hit["lat"]),
-                lon=float(hit["lon"]),
+                name=found.get("name") or place.address_hint or place.name,
+                address=found.get("display_name"),
+                lat=float(found["lat"]),
+                lon=float(found["lon"]),
                 maps_url=place_search_url(place),
                 approximate=True,
             )

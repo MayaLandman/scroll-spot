@@ -8,15 +8,17 @@ are what makes a list of results worth choosing from."""
 from __future__ import annotations
 
 import logging
+from functools import cache
 from typing import Any
 
 import httpx
 
 from scrollspot.adapters.maps.matching import (
+    TOWN_METRES,
     branch_matches,
-    choose_branch,
+    in_city,
     landmark_query,
-    numbered,
+    other_address,
     place_search_url,
     queries,
     same_name,
@@ -50,9 +52,6 @@ NEARBY_METRES = 5000.0
 SEARCH_METRES = 30000.0
 PAGE = 20
 """Places Google's text search answers a page at most."""
-TOWN_METRES = 30_000.0
-"""How far from a wrong pin (OpenStreetMap's guess, say) a place found by its own name
-and town may be: anywhere in its town."""
 SAME_NAME = 0.8
 """How alike the names must be for a place found away from its pin: its own name."""
 PRICE_LEVELS = {
@@ -178,6 +177,7 @@ class GooglePlacesGeocoder:
         self.client = client or httpx.Client(timeout=20)
         self.key = {"X-Goog-Api-Key": api_key}
         self.language = language
+        self._centre = cache(self.locate_address)
 
     def _post(self, path: str, body: dict[str, Any], fields: list[str]) -> list[dict[str, Any]]:
         resp = self.client.post(f"{BASE}/{path}", headers={**self.key, **_mask(fields)}, json=body)
@@ -198,31 +198,23 @@ class GooglePlacesGeocoder:
                 {"textQuery": query, "languageCode": self.language, "pageSize": 5},
                 PIN_FIELDS,
             )
-            valid = [
-                h
-                for h in hits
-                if _text(h.get("displayName"))
-                and same_name(place, _text(h.get("displayName")))
-                and branch_matches(place, _text(h.get("displayName")), h.get("formattedAddress"))
-                and all(k in (h.get("location") or {}) for k in ("latitude", "longitude"))
-            ]
-            if place.city and place.city not in query:
-                valid = [
-                    h
-                    for h in valid
-                    if place.city.casefold() in (h.get("formattedAddress") or "").casefold()
-                ]
-            hit = choose_branch(place, valid, "formattedAddress")
-            if valid and not hit:
-                return None
-            if hit:
+            for hit in hits:
+                name, address = _text(hit.get("displayName")), hit.get("formattedAddress") or ""
                 loc = hit.get("location") or {}
+                if not name or not loc or not same_name(place, name):
+                    continue
+                if not branch_matches(place, name, address):
+                    continue
+                if place.city and place.city not in query:
+                    at = (loc["latitude"], loc["longitude"])
+                    if not in_city(place, address, at, self._centre):
+                        continue
                 return GeoMatch(
                     provider="google",
-                    name=_text(hit.get("displayName")) or place.name,
-                    address=hit.get("formattedAddress"),
-                    lat=loc.get("latitude", 0.0),
-                    lon=loc.get("longitude", 0.0),
+                    name=name,
+                    address=address or None,
+                    lat=loc["latitude"],
+                    lon=loc["longitude"],
                     # Both open exactly this place in Google Maps, one tap from "Save".
                     maps_url=hit.get("googleMapsUri")
                     or (
@@ -232,14 +224,14 @@ class GooglePlacesGeocoder:
                     ),
                     place_id=hit.get("id"),
                 )
-        landmark = None if numbered(place.address_hint) else landmark_query(place)
-        hit = self._first(landmark) if landmark else None
-        if hit:
-            loc = hit.get("location") or {}
+        landmark = landmark_query(place)
+        found = self._first(landmark) if landmark else None
+        if found and not other_address(place.address_hint, found.get("formattedAddress") or ""):
+            loc = found.get("location") or {}
             return GeoMatch(
                 provider="google",
-                name=_text(hit.get("displayName")) or place.address_hint or "",
-                address=hit.get("formattedAddress"),
+                name=_text(found.get("displayName")) or place.address_hint or "",
+                address=found.get("formattedAddress"),
                 lat=loc.get("latitude", 0.0),
                 lon=loc.get("longitude", 0.0),
                 maps_url=place_search_url(place),

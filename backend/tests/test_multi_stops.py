@@ -1,10 +1,14 @@
+import json
+from collections.abc import Callable
 from pathlib import Path
 
 import httpx
+import pytest
 
 from scrollspot.adapters.llm.grounded import grounded
 from scrollspot.adapters.maps.google_places import GooglePlacesGeocoder
 from scrollspot.adapters.maps.matching import branch_matches
+from scrollspot.adapters.maps.nominatim import NominatimGeocoder
 from scrollspot.domain.models import Frame, Place, ResolvedPlace
 from scrollspot.services.draft import Draft
 
@@ -37,33 +41,99 @@ def test_branch_checks_both_directions():
     p = Place(name="Bean", city="York", address_hint="17 Main St")
     assert branch_matches(p, "Bean", "Main Street 17, York")
     assert not branch_matches(p, "Bean", "Main Street 117, York")
-    assert not branch_matches(p, "Bean", "17 Main Street, Leeds")
+    assert not branch_matches(p, "Bean", "17 High Street, York")
 
 
-def test_google_uses_matching_branch_or_abstains():
-    def handler(request):
-        return httpx.Response(
-            200,
-            json={
-                "places": [
-                    {
-                        "id": str(i),
-                        "displayName": {"text": "Bean"},
-                        "location": {"latitude": 1, "longitude": i},
-                        "formattedAddress": f"{i} Main Street, York",
-                    }
-                    for i in [3, 7]
-                ]
-            },
-        )
+@pytest.mark.parametrize(
+    ("hint", "address"),
+    [
+        ("Via dei Neri 65", "Via dei Neri, 65r, 50122 Firenze FI, Italy"),
+        ("Via dei Neri 65, Santa Croce", "Via dei Neri, 50122 Firenze FI, Italy"),
+        ("Dizengoff 99", "Bean, 99, דיזנגוף, תל אביב-יפו, ישראל"),
+        ("דיזנגוף 99", "Bean, 99, Dizengoff Street, Tel Aviv-Yafo, Israel"),
+    ],
+    ids=["letter after the number", "no number on the map", "map in Hebrew", "map in English"],
+)
+def test_an_address_written_another_way_is_not_another_branch(hint, address):
+    assert branch_matches(Place(name="Bean", address_hint=hint), "Bean", address)
 
-    client = httpx.Client(transport=httpx.MockTransport(handler))
-    geo = GooglePlacesGeocoder("test", client=client)
+
+def _google(answer: Callable[[str], list[tuple[str, str, float, float]]]) -> GooglePlacesGeocoder:
+    """Google answering each search with (name, address, lat, lon) places."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        places = [
+            {
+                "id": address,
+                "displayName": {"text": name},
+                "location": {"latitude": lat, "longitude": lon},
+                "formattedAddress": address,
+            }
+            for name, address, lat, lon in answer(json.loads(request.content)["textQuery"])
+        ]
+        return httpx.Response(200, json={"places": places})
+
+    return GooglePlacesGeocoder("k", client=httpx.Client(transport=httpx.MockTransport(handler)))
+
+
+def test_the_address_in_the_video_picks_the_branch_and_the_map_does_without_one():
+    branches = [("Bean", f"{n} Main Street, York", 53.95, -1.08) for n in (3, 7)]
+    geo = _google(lambda query: branches)
     p = Place(name="Bean", city="York", category="cafe", address_hint="7 Main St")
-    match = geo.locate(p)
-    assert match and match.place_id == "7"
-    assert geo.locate(p.model_copy(update={"address_hint": None})) is None
+    assert geo.locate(p).address == "7 Main Street, York"
+    assert geo.locate(p.model_copy(update={"address_hint": None})).address == "3 Main Street, York"
+    # Neither branch is the one in the video, nor is where the map puts its address.
     assert geo.locate(p.model_copy(update={"address_hint": "8 Main St"})) is None
+
+
+def test_a_branch_the_map_does_not_know_is_pinned_at_its_address():
+    other = ("Bean", "3 Main Street, York", 53.95, -1.08)
+    street = ("8 Main St", "8 Main St, York", 53.96, -1.07)
+    geo = _google(lambda query: [other] if query.startswith("Bean") else [street])
+    match = geo.locate(Place(name="Bean", city="York", address_hint="8 Main St"))
+    assert match and match.approximate and match.lat == 53.96
+
+
+def test_a_city_the_map_names_in_its_own_language_is_the_same_city():
+    rome, naples = ("Rome, Italy", "Roma RM, Italy", 41.9, 12.5), (40.85, 14.27)
+    addresses = {"Via dei Giubbonari, 21, 00186 Roma RM, Italy": (41.894, 12.473)}
+
+    def answer(query: str) -> list[tuple[str, str, float, float]]:
+        if query == "Rome, Italy":
+            return [rome]
+        return [("Roscioli", a, *at) for a, at in addresses.items()] if "Rome" not in query else []
+
+    geo = _google(answer)
+    p = Place(name="Roscioli", city="Rome", country="Italy", category="restaurant")
+    assert geo.locate(p)
+    assert geo.locate(p.model_copy(update={"address_hint": "Via dei Giubbonari 21"}))
+    # Found only by looking in the whole country, a namesake far from Rome is another place.
+    addresses = {"Via Toledo, 5, 80134 Napoli NA, Italy": naples}
+    assert geo.locate(p) is None
+
+
+def test_openstreetmap_pins_a_venue_mapped_twice_and_a_long_street(settings, monkeypatch):
+    hits: list[dict] = []
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json=hits))
+    geo = NominatimGeocoder(settings, client=httpx.Client(transport=transport))
+    monkeypatch.setattr(geo, "_throttle", lambda: None)
+
+    def hit(name: str, address: str, lat: float) -> dict:
+        return {"name": name, "display_name": f"{name}, {address}", "lat": lat, "lon": 12.47}
+
+    hits[:] = [
+        hit("Roscioli", "21, Via dei Giubbonari, Roma, Italia", 41.8940),
+        hit("Roscioli", "Via dei Giubbonari, Roma, Italia", 41.8941),
+    ]
+    venue = Place(name="Roscioli", city="Rome", country="Italy", category="restaurant")
+    assert geo.locate(venue).lat == 41.8940
+
+    hits[:] = [hit("רחוב הרצל", "תל אביב-יפו, ישראל", lat) for lat in (32.05, 32.07)]
+    assert geo.locate(Place(name="רחוב הרצל", city="תל אביב")).lat == 32.05
+
+    # With no city to go by, two towns' cafés of one name are a guess: left to the web research.
+    hits[:] = [hit("Bean", "York", 53.95), hit("Bean", "London", 51.5)]
+    assert geo.locate(Place(name="Bean", category="cafe")) is None
 
 
 def test_hebrew_itinerary(post):
@@ -101,6 +171,8 @@ def test_saved_branches_without_pins():
     b = a.model_copy(update={"address": "44 Park Road"})
     assert a.branch != b.branch
     assert not SavedPlace.from_new(a).same_spot(b)
+    longer = a.model_copy(update={"address": "21, Hill Road, London NW8 9QG"})
+    assert SavedPlace.from_new(a).same_spot(longer)
 
 
 def test_enumerated_streets(post):
