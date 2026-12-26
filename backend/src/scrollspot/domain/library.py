@@ -250,15 +250,6 @@ class PlaceFields(Schema):
         translated = self.text_in(language).city
         return translated if translated and not has_hebrew(translated) else None
 
-    def city_names(self) -> set[str]:
-        """Every name the city goes by here, to tell which trip a place belongs to."""
-        names = {self.city, self.city_local, *(t.city for t in self.localized.values())}
-        return {n for n in names if n}
-
-
-class NewPlace(PlaceFields):
-    source: str | None = Field(default=None, description="Link of the video it came from")
-
     @property
     def branch(self) -> str | None:
         """Where this one is, to tell it from another branch with the same name."""
@@ -267,6 +258,15 @@ class NewPlace(PlaceFields):
         if self.lat is not None and self.lon is not None:
             return f"{self.lat:.4f},{self.lon:.4f}"
         return _numbered_address(self.address)
+
+    def city_names(self) -> set[str]:
+        """Every name the city goes by here, to tell which trip a place belongs to."""
+        names = {self.city, self.city_local, *(t.city for t in self.localized.values())}
+        return {n for n in names if n}
+
+
+class NewPlace(PlaceFields):
+    source: str | None = Field(default=None, description="Link of the video it came from")
 
 
 def _numbered_address(address: str | None) -> str | None:
@@ -339,7 +339,7 @@ class SavedPlace(PlaceFields):
         }
         return self.model_copy(update={"why": why, "language": None, "localized": localized})
 
-    def same_spot(self, new: NewPlace) -> bool:
+    def same_spot(self, new: PlaceFields) -> bool:
         """Whether a place saved again by name is this one, not another branch: unless
         Google ids, pins or house numbers distinguish them, it is."""
         if self.google_place_id and new.google_place_id:
@@ -348,6 +348,22 @@ class SavedPlace(PlaceFields):
             a, b = _house_numbers(self.address), _house_numbers(new.address)
             return not a or not b or not a.isdisjoint(b)
         return metres((self.lat, self.lon), (new.lat, new.lon)) <= BRANCH_METRES
+
+    def joined_with(self, other: SavedPlace) -> SavedPlace:
+        """This place and the same one saved by the same person elsewhere (as a guest):
+        this one's words and facts, and the other's where it has none."""
+        update: dict[str, object] = {
+            "sources": list(dict.fromkeys(self.sources + other.sources)),
+            "in_google": self.in_google or other.in_google,
+        }
+        if not self.why:
+            update |= {"why": other.why, "language": other.language}
+        for field in ("address", "country", "country_code", "google_place_id", "facts"):
+            if getattr(self, field) is None:
+                update[field] = getattr(other, field)
+        if self.lat is None or self.lon is None:
+            update |= {"lat": other.lat, "lon": other.lon}
+        return self.model_copy(update=update)
 
     def merged_with(self, new: NewPlace) -> SavedPlace:
         """The same place saved again, maybe from another video."""
