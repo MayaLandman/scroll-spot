@@ -523,6 +523,14 @@ def test_saved_places_keep_googles_rating_and_hours_for_their_plans(make_app) ->
     assert client.get("/api/places").json()[0]["facts"]["source"] == "google"
 
 
+def test_a_wikipedia_link_names_a_language_not_an_address() -> None:
+    from scrollspot.adapters.maps.wikipedia import Wikipedia
+
+    assert Wikipedia._linked("it:Reggia di Caserta") == ("it", "Reggia di Caserta")
+    for link in ("db/:x", "1#:x", "a@:x", "it:", "Reggia", None):
+        assert Wikipedia._linked(link) is None
+
+
 def test_places_are_described_from_wikipedia_in_the_readers_language(make_app) -> None:
     from fastapi.testclient import TestClient
 

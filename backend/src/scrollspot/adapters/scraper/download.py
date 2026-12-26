@@ -11,13 +11,14 @@ import logging
 import re
 from pathlib import Path
 from typing import Any
-from urllib.parse import unquote, urlparse
+from urllib.parse import unquote, urljoin, urlparse
 
 import httpx
 
 from scrollspot.adapters.media import ffmpeg
 from scrollspot.core.config import Settings
 from scrollspot.domain.models import Platform, Post
+from scrollspot.domain.urls import normalize_url
 
 log = logging.getLogger(__name__)
 
@@ -30,15 +31,39 @@ class DownloadError(RuntimeError):
     """Raised when a post cannot be downloaded."""
 
 
+SITES = {
+    "tiktok.com": Platform.TIKTOK,
+    "instagram.com": Platform.INSTAGRAM,
+    "youtube.com": Platform.YOUTUBE,
+    "youtu.be": Platform.YOUTUBE,
+}
+
+EXTRACTORS = [
+    r"tiktok",
+    r"vm\.tiktok",
+    r"instagram",
+    r"instagram:story",
+    r"youtube",
+    r"youtube:clip",
+]
+"""The yt-dlp extractors a link to one of `SITES` may use: those that read one post. Left out
+are its generic one, which opens any address a page or a redirect leads to, and those that
+read a whole profile, channel or playlist."""
+
+
 def detect_platform(url: str) -> Platform:
-    host = (urlparse(url).hostname or "").lower()
-    if "tiktok" in host:
-        return Platform.TIKTOK
-    if "instagram" in host:
-        return Platform.INSTAGRAM
-    if "youtube" in host or host == "youtu.be":
-        return Platform.YOUTUBE
-    return Platform.OTHER
+    """The site a link is on, by its exact domain: "tiktok.com.example" is not TikTok."""
+    try:
+        parts = urlparse(url)
+    except ValueError:
+        return Platform.OTHER
+    if parts.scheme not in ("http", "https"):
+        return Platform.OTHER
+    host = (parts.hostname or "").lower()
+    return next(
+        (site for domain, site in SITES.items() if host == domain or host.endswith(f".{domain}")),
+        Platform.OTHER,
+    )
 
 
 def parse_hashtags(*texts: str | None) -> list[str]:
@@ -49,7 +74,9 @@ def parse_hashtags(*texts: str | None) -> list[str]:
     return list(seen)
 
 
-def _ydl_options(settings: Settings, workdir: Path, with_comments: bool) -> dict[str, Any]:
+def _ydl_options(
+    settings: Settings, workdir: Path, with_comments: bool, *, known_site: bool = True
+) -> dict[str, Any]:
     opts: dict[str, Any] = {
         "outtmpl": str(workdir / "%(id)s_%(autonumber)02d.%(ext)s"),
         # 720p is plenty for OCR and keeps downloads small.
@@ -70,6 +97,8 @@ def _ydl_options(settings: Settings, workdir: Path, with_comments: bool) -> dict
             "youtube": {"max_comments": [str(settings.max_comments), "0", "0"]},
         },
     }
+    if known_site:
+        opts["allowed_extractors"] = EXTRACTORS
     try:
         # yt-dlp only looks on PATH; hand it the same ffmpeg the rest of the app uses,
         # including the copy bundled with imageio-ffmpeg when none is installed.
@@ -190,32 +219,52 @@ def _comments(info: dict[str, Any], limit: int) -> list[str]:
     return [c["text"].strip() for c in comments[:limit] if c.get("text")]
 
 
-SHORT_HOSTS = ("vt.tiktok.com", "vm.tiktok.com", "tiktok.com/t/")
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
+MAX_REDIRECTS = 5
+
+
+def _is_share_link(url: str) -> bool:
+    """A link that only leads to the post: TikTok's short ones (vt.tiktok.com/…,
+    tiktok.com/t/…) and its addresses without "www.", and Instagram's instagram.com/share/…"""
+    parts = urlparse(url)
+    match detect_platform(url):
+        case Platform.TIKTOK:
+            return parts.hostname != "www.tiktok.com" or parts.path.startswith("/t/")
+        case Platform.INSTAGRAM:
+            return parts.path.startswith("/share/")
+    return False
 
 
 def resolve_short_url(url: str, client: httpx.Client | None = None) -> str:
-    """Expand TikTok share links (vt.tiktok.com/...) to the canonical post URL.
+    """Expand share links (vt.tiktok.com/...) to the canonical post URL, following them only
+    while they stay on the same site.
 
     Share links hide whether the post is a video or a photo slideshow; the canonical
     URL tells us, and lets the /photo/ -> /video/ fallback work.
     """
-    if not any(h in url for h in SHORT_HOSTS):
+    if not _is_share_link(url):
         return url
+    own = client is None
+    client = client or httpx.Client(timeout=15, headers={"User-Agent": "Mozilla/5.0"})
+    final = url
     try:
-        own = client is None
-        client = client or httpx.Client(
-            timeout=15, follow_redirects=True, headers={"User-Agent": "Mozilla/5.0"}
-        )
-        try:
-            final = str(client.head(url).url)
-        finally:
-            if own:
-                client.close()
+        for _ in range(MAX_REDIRECTS):
+            response = client.head(final, follow_redirects=False)
+            location = response.headers.get("location")
+            if not (response.is_redirect and location):
+                break
+            target = urljoin(final, location)
+            if detect_platform(target) is not detect_platform(url):
+                log.info("%s leads to another site", url)
+                break
+            final = target
     except httpx.HTTPError as exc:
         log.info("could not expand %s: %s", url, exc)
         return url
-    return final.split("?")[0] if "tiktok.com/@" in final else url
+    finally:
+        if own:
+            client.close()
+    return final.split("?")[0] if not _is_share_link(final) else url
 
 
 def _clean(message: str) -> str:
@@ -266,6 +315,17 @@ def local_post(path: Path) -> Post:
     )
 
 
+def download_shared_post(
+    url: str, workdir: Path, settings: Settings, *, with_comments: bool = False
+) -> Post:
+    """A post someone sent to the server: from the sites the app reads, and nowhere else.
+    Any other address could be one only the server can reach (its own network, a cloud's
+    metadata service), or a file on it."""
+    if detect_platform(url) is Platform.OTHER:
+        raise DownloadError("Only TikTok, Instagram and YouTube links can be analysed.")
+    return download_post(url, workdir, settings, with_comments=with_comments)
+
+
 def download_post(
     url: str, workdir: Path, settings: Settings, *, with_comments: bool = False
 ) -> Post:
@@ -278,19 +338,22 @@ def download_post(
     import yt_dlp  # imported lazily so the rest of the package imports fast
 
     workdir.mkdir(parents=True, exist_ok=True)
-    opts = _ydl_options(settings, workdir, with_comments)
+    platform = detect_platform(url)
+    opts = _ydl_options(settings, workdir, with_comments, known_site=platform is not Platform.OTHER)
 
     info: dict[str, Any] | None = None
     slides: list[str] = []
     errors: list[str] = []
-    canonical = resolve_short_url(url)
-    candidates = list(dict.fromkeys([canonical, *_alternate_urls(canonical), url]))
+    # A video shared from a playlist carries the playlist's id: only the video is wanted.
+    link = normalize_url(url) if platform is Platform.YOUTUBE else url
+    canonical = resolve_short_url(link)
+    candidates = list(dict.fromkeys([canonical, *_alternate_urls(canonical), link]))
     for candidate in candidates:
         try:
             with yt_dlp.YoutubeDL(opts) as ydl:
                 raw = ydl.extract_info(candidate, download=True)
                 info = ydl.sanitize_info(raw) if raw else None
-                if info and detect_platform(url) is Platform.TIKTOK and not _has_video(info):
+                if info and platform is Platform.TIKTOK and not _has_video(info):
                     slides = _tiktok_page_photos(ydl, info)
             if info:
                 break
@@ -302,7 +365,7 @@ def download_post(
         refused = "403" in joined or "login" in joined
         if "ffmpeg" in joined.lower():
             hint = " Install ffmpeg (brew install ffmpeg) or `pip install imageio-ffmpeg`."
-        elif refused or detect_platform(url) is Platform.INSTAGRAM:
+        elif refused or platform is Platform.INSTAGRAM:
             hint = (
                 " The site refused the request. Try updating yt-dlp (pip install -U yt-dlp) "
                 "and using your browser's cookies: --cookies-from-browser chrome, or "
@@ -327,7 +390,7 @@ def download_post(
 
     return Post(
         url=url,
-        platform=detect_platform(url),
+        platform=platform,
         id=str(info.get("id") or "post"),
         uploader=info.get("uploader") or info.get("channel"),
         title=title if title and title != description else None,

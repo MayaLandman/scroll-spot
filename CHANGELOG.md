@@ -6,6 +6,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ### Security
 - A video cannot give the AI orders. Captions, comments, on-screen text and web pages are marked as data in every prompt, and Claude Code runs with only the tools each job needs: it opens the images of the video it reads and no other file, and web research has only the web. Before, an instruction hidden in a video could have had it read files on the machine that runs the app. The `claude-code` backend now needs Claude Code 2.1.248 or later (ADR 0013).
+- A link sent to the server is opened only when it is on TikTok, Instagram or YouTube, by its exact domain. Any other address fails with a message, and a share link is followed only while it stays on its site. Before, the server requested any address it was given, including ones only it can reach, such as its own network. The command line still accepts files and other sites.
 
 ### Fixed
 - "Add a place" stays available once a trip has places, beside the itinerary action and in the unsaved itinerary draft. A place added from the draft is planned into it and its opening hours are checked.
@@ -14,6 +15,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - A place already saved shows as saved when another video or list wrote its address differently, and is not saved a second time.
 - A typed city matching saved places in a single country uses their location and translated city name. Ambiguous matches across countries no longer combine different cities on a single shortlist.
 - Trips and destination suggestions distinguish cities with the same name in different countries, so Rome in Georgia does not pick up saved places from Rome in Italy.
+- A YouTube video shared from a playlist downloads that video, not the whole playlist. Links to a whole channel, profile or playlist are refused.
 - YouTube watch links retain their video ID in cache keys, so different videos cannot reuse each other's results.
 - Google Maps list imports validate HTTPS service addresses before every request and redirect, rejecting unrelated hosts, credentials in URLs and custom ports.
 - Sheets keep keyboard focus inside the topmost sheet, restore focus on close, and keep the page locked while nested sheets are open.

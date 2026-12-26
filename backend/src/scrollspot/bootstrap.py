@@ -34,6 +34,7 @@ from scrollspot.adapters.maps.routes import OsrmRouter
 from scrollspot.adapters.maps.shared_lists import GoogleListReader
 from scrollspot.adapters.maps.wikipedia import Wikipedia
 from scrollspot.adapters.queue import RedisQueue, ThreadQueue
+from scrollspot.adapters.scraper.download import download_post, download_shared_post
 from scrollspot.adapters.stages import Stages
 from scrollspot.core.config import LEGACY_DATA_DIR, Settings, get_settings
 from scrollspot.domain.library import NewPlace, SavedPlace
@@ -83,9 +84,14 @@ class Container:
         self.engine.dispose()
 
 
-def make_pipeline(settings: Settings, cache: ResultCache | None = None) -> Pipeline:
-    """The pipeline on the real tools (`adapters.stages`), each built when first used."""
-    return Pipeline(settings, Stages(settings), cache=cache)
+def make_pipeline(
+    settings: Settings, cache: ResultCache | None = None, *, shared: bool = False
+) -> Pipeline:
+    """The pipeline on the real tools (`adapters.stages`), each built when first used.
+    `shared`: for links other people send, read only from the sites the app supports. The
+    command line runs for its own user, who may also give it a file or another site."""
+    downloader = download_shared_post if shared else download_post
+    return Pipeline(settings, Stages(settings, downloader=downloader), cache=cache)
 
 
 def build_container(
@@ -110,7 +116,7 @@ def build_container(
 
     def default_pipelines(language: str) -> Pipeline:
         return make_pipeline(
-            settings.model_copy(update={"output_language": language}), cache=analyses
+            settings.model_copy(update={"output_language": language}), cache=analyses, shared=True
         )
 
     if pipelines is None and settings.demo:
