@@ -103,6 +103,25 @@ describe("meals in an automatic route", () => {
     expect(result.slots[0].map((s) => s.meal)).toEqual(["lunch"]);
   });
 
+  it("counts an early booking as the day's dinner", () => {
+    const data = trip(["restaurant", "park"]);
+    data.stops[0] = { ...data.stops[0], day: 0, visit: { start: 1050, end: 1125 } };
+    const result = propose(data, defaults);
+    expect(result.meals.get("restaurant0")).toBe("dinner");
+    expect(result.slots[0].map((s) => s.meal)).toEqual(["lunch"]);
+  });
+
+  it("lets only dinner pass the end of the day, and shows no meals on an empty day", () => {
+    const data = trip(["restaurant", "museum", "museum", "museum", "museum", "museum"]);
+    const { plan, meals } = propose(data, { ...defaults, meals: ["dinner"], limit: 7 });
+    expect(meals.get("restaurant0")).toBe("dinner");
+    for (const { stop } of plan.days[0])
+      if (!meals.has(stop.id)) expect(stop.visit!.end).toBeLessThanOrEqual(defaults.end);
+    expect(propose(trip(["park"], "2027-01-12"), defaults).slots.map((s) => s.length)).toEqual([
+      2, 0,
+    ]);
+  });
+
   it("gives a restaurant already on the day a meal", () => {
     const data = trip(["restaurant", "park"]);
     data.stops[0].day = 0;

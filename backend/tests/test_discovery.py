@@ -130,6 +130,7 @@ GOOGLE_PLACE = {
         ("korean_restaurant", ["bar", "korean_restaurant"], "restaurant"),
         ("japanese_restaurant", ["japanese_restaurant", "sushi_restaurant"], "sushi"),
         ("wine_bar", ["wine_bar", "italian_restaurant"], "bar"),
+        ("bar", ["bar", "restaurant"], "bar"),
         (None, ["cafe", "restaurant"], "cafe"),
     ],
 )

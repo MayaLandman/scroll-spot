@@ -454,10 +454,12 @@ export function propose(trip: TripDetail, prefs: Preferences): Proposal {
       }
     }
   }
+  // An empty day shows no meals: there is no stop to look for a place near.
   const slots = routes.map((route) => {
+    if (!route?.order.some((c) => c.item)) return [];
     let before = 0;
-    return (route?.order ?? []).flatMap((c, i) => {
-      if (!c.item) return { meal: c.meal!, before, ...route!.times[i] };
+    return route.order.flatMap((c, i) => {
+      if (!c.item) return { meal: c.meal!, before, ...route.times[i] };
       before++;
       return [];
     });

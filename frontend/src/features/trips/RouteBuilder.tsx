@@ -436,7 +436,7 @@ export function RouteBuilder({
                 <PreviewDay
                   key={index}
                   list={list}
-                  slots={list.length ? proposal.slots[index] : []}
+                  slots={proposal.slots[index]}
                   meals={proposal.meals}
                   onMeal={onMeal}
                   controls={

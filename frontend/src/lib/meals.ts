@@ -23,12 +23,15 @@ export const mealSpec: Record<Meal, Spec> = {
 /** A place people go to for a meal. A stall, gelato or a bar is a stop on the way. */
 export const isRestaurant = (category: Category) => kitchens.includes(category);
 
-/** The meal a visit at this time is, or null. */
-export const mealAt = (category: Category, start: number) =>
-  MEALS.find((meal) => {
-    const spec = mealSpec[meal];
-    return spec.kinds.includes(category) && start >= spec.start && start < spec.end;
-  }) ?? null;
+/** The meal a visit at this time is, or null. Wider than the hours a meal is planned in:
+ * a table booked for 17:30 is dinner too. */
+export function mealAt(category: Category, start: number): Meal | null {
+  if (isRestaurant(category))
+    return start < 10.5 * 60 ? null : start < 16.5 * 60 ? "lunch" : "dinner";
+  return mealSpec.breakfast.kinds.includes(category) && start < mealSpec.breakfast.end
+    ? "breakfast"
+    : null;
+}
 
 /** When a meal can be on a day with these hours. Dinner may follow the end of the day,
  * unless the day ends in the afternoon. */
