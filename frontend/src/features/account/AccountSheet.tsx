@@ -69,6 +69,11 @@ function SignedIn({ onDone }: { onDone: () => void }) {
       >
         {t.account.signOut}
       </Button>
+      {signOut.isError && (
+        <p role="alert" className="text-sm text-pin">
+          {t.errors.generic}
+        </p>
+      )}
     </div>
   );
 }

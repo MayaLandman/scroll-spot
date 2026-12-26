@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
 import { api, unwrap, type Job, type NewPlace, type SavedPlace } from "./client";
+import { OFFLINE_PLACES } from "./offline";
 
 export const keys = {
   job: (id: string) => ["job", id] as const,
@@ -165,13 +166,27 @@ export function useSignIn() {
   });
 }
 
+/** Nothing of the account that signed out stays on the device: not what is on screen, and
+ * not the copy of its places kept for opening offline (`runtimeCaching` in vite.config). */
+export async function forgetAccount(client: QueryClient) {
+  await client.cancelQueries();
+  // A browser that refuses its storage still clears the screen.
+  if ("caches" in window) await caches.delete(OFFLINE_PLACES).catch(() => false);
+  const personal = (query: { queryKey: readonly unknown[] }) => query.queryKey[0] !== "me";
+  await Promise.all([
+    client.resetQueries({ predicate: personal }),
+    client.invalidateQueries({ queryKey: ["me"] }),
+  ]);
+}
+
 export function useSignOut() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async () => {
-      await api.POST("/api/auth/logout");
+      const { response } = await api.POST("/api/auth/logout");
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
       window.google?.accounts.id.disableAutoSelect();
     },
-    onSuccess: () => client.invalidateQueries(),
+    onSuccess: () => forgetAccount(client),
   });
 }
