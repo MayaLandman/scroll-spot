@@ -123,6 +123,24 @@ GOOGLE_PLACE = {
 }
 
 
+@pytest.mark.parametrize(
+    ("primary", "types", "category"),
+    [
+        ("steak_house", ["bar", "steak_house", "restaurant"], "restaurant"),
+        ("korean_restaurant", ["bar", "korean_restaurant"], "restaurant"),
+        ("japanese_restaurant", ["japanese_restaurant", "sushi_restaurant"], "sushi"),
+        ("wine_bar", ["wine_bar", "italian_restaurant"], "bar"),
+        (None, ["cafe", "restaurant"], "cafe"),
+    ],
+)
+def test_google_place_is_filed_by_what_it_mainly_is(
+    primary: str | None, types: list[str], category: str
+) -> None:
+    place = {**GOOGLE_PLACE, "types": types, **({"primaryType": primary} if primary else {})}
+    google = _google(lambda _: httpx.Response(200, json={"places": [place]}))
+    assert google.search("dinner", limit=1)[0].category == category
+
+
 def test_google_search_goes_on_to_its_next_pages_as_far_as_asked() -> None:
     import json
 

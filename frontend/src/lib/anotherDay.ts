@@ -13,52 +13,56 @@ import {
  * six more kilometres. Past it, a different order is only a detour. */
 const SLACK = 60;
 
-const keyOf = (ids: string[]) => ids.join(",");
-const idsOf = (order: Candidate[]) => order.map((c) => c.item.stop.id);
+const keyOf = (order: Candidate[]) =>
+  order
+    .filter((c) => c.item)
+    .map((c) => c.id)
+    .join(",");
+const visits = (order: Candidate[]) => order.filter((c) => c.item).length;
 
 /** Another suggestion for one day of the preview, or null when there is none. Places left
- * out come in first, for those shown most. With none to swap, the next best order. The
- * other days, and stops the traveller has already scheduled, stay as they are. After the
- * last suggestion the first comes round again. */
+ * out come in first, starting with those shown least. With none to swap, the next best
+ * order. The other days, and stops the traveller has already scheduled, stay as they are.
+ * After the last suggestion the first comes round again. */
 export function anotherDay(
   trip: TripDetail,
   prefs: Preferences,
-  proposal: Proposal,
+  { routes }: Proposal,
   day: number,
 ): Preferences | null {
   const { base, candidates } = prepare(trip, prefs);
   const kept = base[day];
-  if (!kept) return null;
-  const days = proposal.plan.days.map((list) => list.map((s) => s.stop.id));
-  const now = days[day];
-  const elsewhere = new Set(days.flatMap((ids, i) => (i === day ? [] : ids)));
-  const free = candidates.filter((c) => !elsewhere.has(c.item.stop.id));
+  const now = routes[day];
+  if (!kept || !now) return null;
+  const elsewhere = new Set(
+    routes.flatMap((r, i) => (i === day || !r ? [] : r.order.map((c) => c.id))),
+  );
+  const free = candidates.filter((c) => !elsewhere.has(c.id));
   const past = prefs.picked?.revision === trip.updated_at ? prefs.picked.seen : {};
-  const seen = [...new Set([...(past[day] ?? []), keyOf(now)])];
+  const seen = [...new Set([...(past[day] ?? []), keyOf(now.order)])];
 
   const shown = new Map<string, number>();
   for (const id of seen.flatMap((key) => key.split(","))) shown.set(id, (shown.get(id) ?? 0) + 1);
-  const times = (c: Candidate) => shown.get(c.item.stop.id) ?? 0;
-  const fresh = insert(
-    base.map((route, i) => (i === day ? route : null)),
-    free.toSorted((a, b) => times(a) - times(b)),
-    prefs,
-    0,
-  ).routes[day]!.order;
-  const current = [...kept.order, ...free].filter((c) => now.includes(c.item.stop.id));
+  const times = (c: Candidate) => shown.get(c.id) ?? 0;
+  const only = base.map((route, i) => (i === day ? route : null));
+  const plan = (stops: Candidate[]) => insert(only, stops, prefs, 0).routes[day]!;
+  const fresh = plan(free.toSorted((a, b) => times(a) - times(b)));
+  const same = plan(free.filter((c) => now.order.some((other) => other.id === c.id)));
+
+  const fixed = kept.order.filter((c) => c.item).map((c) => c.id);
+  const selections = [nearbyOrders(now, same.cost, fixed, day, prefs)];
   // Swapping places must not cost the day a visit.
-  const selections = (fresh.length >= now.length ? [fresh, current] : [current]).map((stops) =>
-    goodOrders(stops, kept.order, day, prefs),
-  );
+  if (visits(fresh.order) >= visits(now.order))
+    selections.unshift(nearbyOrders(fresh, fresh.cost, fixed, day, prefs));
 
   const pick = (skip: string[]) => {
     for (const orders of selections) {
-      const next = orders.find((ids) => !skip.includes(keyOf(ids)));
+      const next = orders.find((order) => !skip.includes(keyOf(order)));
       if (next) return { next, seen: [...skip, keyOf(next)] };
     }
     return null;
   };
-  const found = pick(seen) ?? pick([keyOf(now)]);
+  const found = pick(seen) ?? pick([keyOf(now.order)]);
   if (!found) return null;
   // Travel times checked for the day belong to the order it had.
   const { [day]: _times, ...checkedDays } = prefs.checked?.days ?? {};
@@ -68,32 +72,34 @@ export function anotherDay(
     checked: prefs.checked && { ...prefs.checked, days: checkedDays, modes },
     picked: {
       revision: trip.updated_at,
-      days: days.with(day, found.next),
+      days: routes.map((route, i) =>
+        (i === day ? found.next : (route?.order ?? [])).map(({ id, meal }) => ({ id, meal })),
+      ),
       seen: { ...past, [day]: found.seen },
     },
   };
 }
 
-/** Every order of the stops that fits the day and is close to the best one, best first.
- * The kept stops stay in their own order. A day has at most seven stops. */
-function goodOrders(stops: Candidate[], kept: Candidate[], day: number, prefs: Preferences) {
-  const routes: DayRoute[] = [];
-  const extend = (order: Candidate[], rest: Candidate[]) => {
-    if (!rest.length) {
-      const route = fit(order, day, prefs);
-      if (route) routes.push(route);
-      return;
+/** The route and every order one move or swap away from it that fits the day and is close
+ * to the best cost known, best first. The fixed stops stay in their own order. */
+function nearbyOrders(
+  { order, cost }: DayRoute,
+  known: number,
+  fixed: string[],
+  day: number,
+  prefs: Preferences,
+) {
+  const orders = [order];
+  for (let i = 0; i < order.length; i++)
+    for (let j = 0; j < order.length; j++) {
+      if (i === j) continue;
+      orders.push(order.toSpliced(i, 1).toSpliced(j, 0, order[i]));
+      if (i < j) orders.push(order.with(i, order[j]).with(j, order[i]));
     }
-    const nextKept = kept.find((c) => rest.includes(c));
-    for (const c of rest) {
-      if (kept.includes(c) && c !== nextKept) continue;
-      extend(
-        [...order, c],
-        rest.filter((other) => other !== c),
-      );
-    }
-  };
-  extend([], stops);
-  routes.sort((a, b) => a.cost - b.cost);
-  return routes.filter((r) => r.cost <= routes[0].cost + SLACK).map((r) => idsOf(r.order));
+  const routes = orders
+    .filter((o) => fixed.join() === o.flatMap((c) => (fixed.includes(c.id) ? c.id : [])).join())
+    .flatMap((o) => fit(o, day, prefs) ?? [])
+    .sort((a, b) => a.cost - b.cost);
+  const best = Math.min(cost, known, routes[0]?.cost ?? cost);
+  return routes.filter((r) => r.cost <= best + SLACK).map((r) => r.order);
 }

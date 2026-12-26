@@ -15,12 +15,13 @@ import {
   Undo2,
   X,
 } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { api } from "../../api/client";
 import { keys } from "../../api/hooks";
 import { tripKeys, useTripChanges, type Layout, type TripDetail } from "../../api/trips";
 import { Button } from "../../components/Button";
+import { MealSlotRow } from "./MealSlotRow";
 import { TimeField } from "./TimeField";
 import { useI18n } from "../../i18n/context";
 import { clock, hoursAttemptKey, hoursCooldown, openingWindows } from "../../lib/hours";
@@ -31,9 +32,11 @@ import {
   journey,
   scheduleLayout,
   visitStatus,
+  type MealSlot,
   type Preferences,
   type Proposal,
 } from "../../lib/itinerary";
+import { MEALS, type Meal } from "../../lib/meals";
 import { anotherDay } from "../../lib/anotherDay";
 import { refineDay, TravelProblem, type Mode } from "../../lib/travel";
 import { nameOf } from "../../lib/localize";
@@ -47,6 +50,8 @@ interface Props {
   onDates: () => void;
   onAdd: () => void;
   onMap: (day: number) => void;
+  /** Look for a place for a meal, near a stop of its day. */
+  onMeal: (meal: Meal, near: PlannedStop) => void;
   focusedDay: number | null;
 }
 
@@ -58,6 +63,7 @@ export function RouteBuilder({
   onDates,
   onAdd,
   onMap,
+  onMeal,
   focusedDay,
 }: Props) {
   const { t, lang } = useI18n();
@@ -149,6 +155,8 @@ export function RouteBuilder({
         list,
         modes,
         AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]),
+        undefined,
+        proposal.slots[day],
       );
       if (controller.signal.aborted) return;
       const other = settings.checked?.revision === trip.updated_at ? settings.checked.days : {};
@@ -358,6 +366,32 @@ export function RouteBuilder({
                   })}
                 </div>
               </div>
+              <div role="group" aria-label={p.meals}>
+                <p className="mb-1.5 text-sm font-semibold text-secondary">{p.meals}</p>
+                <div className="grid grid-cols-3 gap-2">
+                  {MEALS.map((meal) => {
+                    const chosen = settings.meals.includes(meal);
+                    return (
+                      <button
+                        key={meal}
+                        type="button"
+                        aria-pressed={chosen}
+                        onClick={() =>
+                          update({
+                            meals: MEALS.filter((m) =>
+                              m === meal ? !chosen : settings.meals.includes(m),
+                            ),
+                          })
+                        }
+                        className="relative min-h-11 rounded-xl px-1 py-2 text-center font-bold text-secondary ring-1 ring-hairline hover:bg-soft aria-pressed:bg-ink/10 aria-pressed:text-ink aria-pressed:ring-2 aria-pressed:ring-ink"
+                      >
+                        {chosen && <SelectionMark />}
+                        {p.mealShort[meal]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
               {scheduled.length > 0 && (
                 <div className="space-y-1">
                   <label className="flex items-center gap-2 text-[15px] font-semibold">
@@ -402,6 +436,9 @@ export function RouteBuilder({
                 <PreviewDay
                   key={index}
                   list={list}
+                  slots={list.length ? proposal.slots[index] : []}
+                  meals={proposal.meals}
+                  onMeal={onMeal}
                   controls={
                     list.length > 1 &&
                     !proposal.untouched.includes(index) && (
@@ -663,6 +700,9 @@ function HoursCheck({
 
 function PreviewDay({
   list,
+  slots,
+  meals,
+  onMeal,
   controls,
   day,
   date,
@@ -674,6 +714,9 @@ function PreviewDay({
   onMap,
 }: {
   list: PlannedStop[];
+  slots: MealSlot[];
+  meals: Map<string, Meal>;
+  onMeal: Props["onMeal"];
   controls: ReactNode;
   day: number;
   date: Date;
@@ -687,6 +730,21 @@ function PreviewDay({
   const { t, lang } = useI18n();
   const leg = journey(list);
   const color = dayColor(day);
+  // Checked travel times can move the stop before a meal later.
+  const slotsBefore = (index: number) =>
+    slots
+      .filter((slot) => slot.before === index)
+      .map((slot) => {
+        const start = Math.max(slot.start, list[index - 1]?.stop.visit?.end ?? 0);
+        return (
+          <MealSlotRow
+            key={slot.meal}
+            slot={{ ...slot, start, end: start + slot.end - slot.start }}
+            disabled={busy}
+            onChoose={() => onMeal(slot.meal, list[Math.max(0, index - 1)])}
+          />
+        );
+      });
   return (
     <article
       id={"day-" + day}
@@ -749,57 +807,66 @@ function PreviewDay({
           const travel = next && transfer(list[i], next);
           const spans = openingWindows(place.facts?.hours, date.getDay());
           const status = visitStatus(list[i], date);
+          const meal = meals.get(stop.id);
           return (
-            <li key={stop.id} data-stop={stop.id} className="flex gap-3">
-              <div className="flex w-7 shrink-0 flex-col items-center">
-                <span
-                  className="grid size-7 place-items-center rounded-full text-sm font-bold text-white"
-                  style={{ background: color }}
-                >
-                  {i + 1}
-                </span>
-                {next && (
-                  <span className="my-1 min-h-5 flex-1 border-s-2 border-dashed border-hairline" />
-                )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-                  <bdi className="text-[17px] font-bold [overflow-wrap:anywhere]">
-                    {nameOf(place, lang)}
-                  </bdi>
-                  {stop.visit && (
-                    <bdi dir="ltr" className="text-[15px] font-bold tabular-nums text-ink">
-                      {clock(stop.visit.start)}–{clock(stop.visit.end)}
+            <Fragment key={stop.id}>
+              {slotsBefore(i)}
+              <li data-stop={stop.id} className="flex gap-3">
+                <div className="flex w-7 shrink-0 flex-col items-center">
+                  <span
+                    className="grid size-7 place-items-center rounded-full text-sm font-bold text-white"
+                    style={{ background: color }}
+                  >
+                    {i + 1}
+                  </span>
+                  {next && (
+                    <span className="my-1 min-h-5 flex-1 border-s-2 border-dashed border-hairline" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                    <bdi className="text-[17px] font-bold [overflow-wrap:anywhere]">
+                      {nameOf(place, lang)}
                     </bdi>
-                  )}
-                </div>
-                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-secondary">
-                  <span>{t.categories[place.category]}</span>
-                  {status === "fits" ? (
-                    <span className="inline-flex items-center gap-1">
-                      <Clock3 className="size-3.5" aria-hidden />
-                      <bdi dir="ltr">
-                        {spans?.map((s) => clock(s.start) + "–" + clock(s.end)).join(", ")}
+                    {stop.visit && (
+                      <bdi dir="ltr" className="text-[15px] font-bold tabular-nums text-ink">
+                        {clock(stop.visit.start)}–{clock(stop.visit.end)}
                       </bdi>
+                    )}
+                  </div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-secondary">
+                    <span>
+                      {[meal && t.planner.mealNames[meal], t.categories[place.category]]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </span>
-                  ) : (
-                    <span className="rounded-md bg-warning-soft px-2 py-0.5 text-xs font-semibold text-ink">
-                      {status === "unknown" ? t.planner.pending : t.planner.conflict}
-                    </span>
+                    {status === "fits" ? (
+                      <span className="inline-flex items-center gap-1">
+                        <Clock3 className="size-3.5" aria-hidden />
+                        <bdi dir="ltr">
+                          {spans?.map((s) => clock(s.start) + "–" + clock(s.end)).join(", ")}
+                        </bdi>
+                      </span>
+                    ) : (
+                      <span className="rounded-md bg-warning-soft px-2 py-0.5 text-xs font-semibold text-ink">
+                        {status === "unknown" ? t.planner.pending : t.planner.conflict}
+                      </span>
+                    )}
+                  </div>
+                  {travel && (
+                    <div className="py-3 text-[13px] text-secondary">
+                      {t.trips.minutes(travel.minutes)} {t.planner[travel.mode]}{" "}
+                      {travel.lines && <bdi dir="ltr">{travel.lines}</bdi>}{" "}
+                      {travel.km !== null && <> · {t.trips.km(travel.km)}</>}{" "}
+                      {travel.estimated && <> · {t.planner.estimated}</>}
+                    </div>
                   )}
                 </div>
-                {travel && (
-                  <div className="py-3 text-[13px] text-secondary">
-                    {t.trips.minutes(travel.minutes)} {t.planner[travel.mode]}{" "}
-                    {travel.lines && <bdi dir="ltr">{travel.lines}</bdi>}{" "}
-                    {travel.km !== null && <> · {t.trips.km(travel.km)}</>}{" "}
-                    {travel.estimated && <> · {t.planner.estimated}</>}
-                  </div>
-                )}
-              </div>
-            </li>
+              </li>
+            </Fragment>
           );
         })}
+        {slotsBefore(list.length)}
       </ol>
     </article>
   );

@@ -465,6 +465,10 @@ export const en: Strings = {
     balanced: "Balanced",
     packed: "Full",
     upTo: (n) => "Up to " + n,
+    meals: "Which meals should each day include?",
+    mealShort: { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner" },
+    mealNames: { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner" },
+    chooseMeal: "Choose a place to eat",
     checking: (n, total) => "Checking hours · " + n + " of " + total,
     stop: "Stop",
     includeUnknown: "Include places with unknown opening hours",
@@ -484,7 +488,7 @@ export const en: Strings = {
     saveBottom: "Confirm and save",
     whyPlan: "How is the order chosen?",
     planSource:
-      "We use places in this trip. We start with the tightest opening windows and try to fit as many stops as possible around your pace, visit length and travel time. We prefer cafés in the morning, for example. Ratings and video counts do not affect the order.",
+      "We use places in this trip. We start with the tightest opening windows and try to fit as many stops as possible around your pace, visit length and travel time. We prefer cafés in the morning, for example. Restaurants are placed only in the meals you chose, on top of the number of places, and dinner can follow the end of the day. Ratings and video counts do not affect the order.",
     untouched: "Your original day is unchanged because it didn’t fit these settings.",
     left: "Still on your shortlist",
     reason: {
@@ -492,6 +496,7 @@ export const en: Strings = {
       unknown: "Opening hours unknown",
       closed: "Closed on your trip dates",
       tooShort: "No opening long enough during your chosen hours",
+      noMeal: "No suitable meal is free",
       noRoom: "No suitable slot found",
     },
     emptyDay: "Free day",
