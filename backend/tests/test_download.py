@@ -136,6 +136,7 @@ def test_a_share_link_is_followed_only_within_its_site() -> None:
         "https://vt.tiktok.com/out/": "http://169.254.169.254/latest/meta-data/",
         "https://tiktok.com/@a/video/1": "https://www.tiktok.com/@a/video/1?_r=1",
         "https://www.instagram.com/share/reel/x": "/reel/Cabc/?igsh=1",
+        "https://www.instagram.com/share/reel/y": "/accounts/login/?next=/share/reel/y",
     }
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -154,6 +155,8 @@ def test_a_share_link_is_followed_only_within_its_site() -> None:
     assert download.resolve_short_url("https://www.instagram.com/share/reel/x", client) == (
         "https://www.instagram.com/reel/Cabc/"
     )
+    login = "https://www.instagram.com/share/reel/y"
+    assert download.resolve_short_url(login, client) == login
 
 
 @pytest.mark.parametrize(

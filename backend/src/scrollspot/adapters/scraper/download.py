@@ -221,11 +221,14 @@ def _comments(info: dict[str, Any], limit: int) -> list[str]:
 
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 MAX_REDIRECTS = 5
+POST_PATH = re.compile(r"/@|/(p|tv|reels?)/")
+"""How a post's own address starts: tiktok.com/@name/…, instagram.com/reel/…"""
 
 
 def _is_share_link(url: str) -> bool:
     """A link that only leads to the post: TikTok's short ones (vt.tiktok.com/…,
-    tiktok.com/t/…) and its addresses without "www.", and Instagram's instagram.com/share/…"""
+    tiktok.com/t/…) and any on a host other than www.tiktok.com, and
+    Instagram's instagram.com/share/…"""
     parts = urlparse(url)
     match detect_platform(url):
         case Platform.TIKTOK:
@@ -264,7 +267,9 @@ def resolve_short_url(url: str, client: httpx.Client | None = None) -> str:
     finally:
         if own:
             client.close()
-    return final.split("?")[0] if not _is_share_link(final) else url
+    # A login page, or a link that never got to the post: the link itself is tried instead.
+    found = not _is_share_link(final) and POST_PATH.match(urlparse(final).path)
+    return final.split("?")[0] if found else url
 
 
 def _clean(message: str) -> str:
