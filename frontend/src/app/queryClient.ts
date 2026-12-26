@@ -1,13 +1,13 @@
 import { QueryClient } from "@tanstack/react-query";
 
-export const hoursCooldown = 24 * 60 * 60 * 1000;
+import { hoursAttemptKey, hoursCooldown } from "../lib/hours";
 
 export function createQueryClient() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { staleTime: 10_000, retry: 1, refetchOnWindowFocus: true } },
   });
 
-  queryClient.setQueryDefaults(["hours-attempt"], {
+  queryClient.setQueryDefaults(hoursAttemptKey(), {
     gcTime: hoursCooldown,
     staleTime: hoursCooldown,
   });

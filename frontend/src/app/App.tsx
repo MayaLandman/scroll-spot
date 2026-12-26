@@ -1,7 +1,7 @@
-import { createQueryClient } from "./queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createBrowserRouter, RouterProvider } from "react-router";
 
+import { createQueryClient } from "./queryClient";
 import { AnalyzePage } from "../features/analyze/AnalyzePage";
 import { ListsPage } from "../features/lists/ListsPage";
 import { SharePage } from "../features/share/SharePage";

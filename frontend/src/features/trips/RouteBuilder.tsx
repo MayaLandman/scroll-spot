@@ -16,14 +16,13 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
-import { hoursCooldown } from "../../app/queryClient";
 import { api } from "../../api/client";
 import { keys } from "../../api/hooks";
 import { tripKeys, useTripChanges, type Layout, type TripDetail } from "../../api/trips";
 import { Button } from "../../components/Button";
 import { TimeField } from "./TimeField";
 import { useI18n } from "../../i18n/context";
-import { clock, openingWindows } from "../../lib/hours";
+import { clock, hoursAttemptKey, hoursCooldown, openingWindows } from "../../lib/hours";
 import {
   defaults,
   hasHours,
@@ -576,7 +575,7 @@ function HoursCheck({
       const pending = candidates
         .filter(
           (id) =>
-            Date.now() - (client.getQueryData<number>(["hours-attempt", id]) ?? 0) >= hoursCooldown,
+            Date.now() - (client.getQueryData<number>(hoursAttemptKey(id)) ?? 0) >= hoursCooldown,
         )
         .slice(0, 3);
       if (!pending.length) return;
@@ -600,7 +599,7 @@ function HoursCheck({
             if (controller.signal.aborted) return;
           }
           if (controller.signal.aborted) return;
-          client.setQueryData(["hours-attempt", id], Date.now());
+          client.setQueryData(hoursAttemptKey(id), Date.now());
           setProgress({ count: i + 1, total: pending.length });
         }
         if (found)

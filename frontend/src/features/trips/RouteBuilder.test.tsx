@@ -1,13 +1,14 @@
-import { createQueryClient } from "../../app/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { createQueryClient } from "../../app/queryClient";
 import { api } from "../../api/client";
 import { arranged, useTrip, tripKeys, type TripDetail, type Layout } from "../../api/trips";
 import { I18nProvider } from "../../i18n/I18n";
+import { hoursAttemptKey } from "../../lib/hours";
 import { propose, type Preferences } from "../../lib/itinerary";
 import { savedPlace } from "../../test/savedPlace";
 import { RouteBuilder } from "./RouteBuilder";
@@ -205,7 +206,7 @@ it("retains unattended hours attempts past five minutes and expires them after a
   vi.useFakeTimers();
   const client = createQueryClient();
   try {
-    const key = ["hours-attempt", "cafe"];
+    const key = hoursAttemptKey("cafe");
     const now = Date.now();
     client.setQueryData(key, now);
     vi.advanceTimersByTime(6 * 60 * 1000);
