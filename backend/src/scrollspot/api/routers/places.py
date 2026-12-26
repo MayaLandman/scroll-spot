@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated
 
 import httpx
 from fastapi import APIRouter, HTTPException, Query
 
 from scrollspot.api.deps import DiscoveryDep, LibraryDep, Owner, Places, Trips
-from scrollspot.api.schemas import PlacePatch, SavePlaces
+from scrollspot.api.schemas import AppLanguage, PlacePatch, SavePlaces
 from scrollspot.domain.discovery import FoundPlace, Kind, PlaceAbout, PlaceDetails
 from scrollspot.domain.library import SavedPlace
 from scrollspot.domain.trips import Destination
@@ -18,7 +18,7 @@ SEARCH_MAX = 60
 
 router = APIRouter(prefix="/api/places", tags=["places"])
 
-Language = Annotated[Literal["he", "en"], Query(description="The app's language")]
+Language = Annotated[AppLanguage, Query(description="The app's language")]
 Lat = Annotated[float, Query(ge=-90, le=90)]
 Lon = Annotated[float, Query(ge=-180, le=180)]
 UNAVAILABLE = "map search is unavailable"

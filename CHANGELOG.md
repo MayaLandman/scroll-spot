@@ -5,6 +5,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Security
+- Requests carry only what the app sends: an analysis or a translation is in Hebrew or English, and up to 500 places are saved at once. Clearing the shared results cache is refused where people sign in, because any guest could empty it for everyone. Other sites cannot show the app inside their pages. A place whose name starts like a formula is exported to CSV as text.
 - A video cannot give the AI orders. Captions, comments, on-screen text and web pages are marked as data in every prompt, and Claude Code runs with only the tools each job needs: it opens the images of the video it reads and no other file, and web research has only the web. Before, an instruction hidden in a video could have had it read files on the machine that runs the app. The `claude-code` backend now needs Claude Code 2.1.248 or later (ADR 0013).
 
 ### Fixed
