@@ -21,6 +21,7 @@ import { keys } from "../../api/hooks";
 import { tripKeys, useTripChanges, type Layout, type TripDetail } from "../../api/trips";
 import { Button } from "../../components/Button";
 import { TimeField } from "./TimeField";
+import { Explainer } from "../../components/Explainer";
 import { useI18n } from "../../i18n/context";
 import { clock, hoursAttemptKey, hoursCooldown, openingWindows } from "../../lib/hours";
 import {
@@ -212,6 +213,7 @@ export function RouteBuilder({
   const addButton = (
     <Button
       variant="secondary"
+      className="max-sm:px-3.5 max-sm:text-[14px]"
       disabled={busy}
       onClick={onAdd}
       icon={<Plus className="size-4" aria-hidden />}
@@ -263,7 +265,7 @@ export function RouteBuilder({
                   ? p.datesHelp
                   : timed
                     ? p.summary(scheduled.length, total)
-                    : p.intro}
+                    : p.buildHelp}
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <button
@@ -278,7 +280,7 @@ export function RouteBuilder({
                     scroll();
                   }
                 }}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-5 py-2 text-[16px] font-bold text-accent-ink hover:brightness-105"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-5 py-2 text-[16px] font-bold text-accent-ink hover:brightness-105 max-sm:px-3.5 max-sm:text-[14px]"
               >
                 <Icon className="size-4" aria-hidden />
                 {!total ? t.trips.addPlace : !days.length ? p.addDates : timed ? p.adjust : p.build}
@@ -310,12 +312,9 @@ export function RouteBuilder({
             </div>
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pt-4 sm:px-5">
               <div className="flex flex-auto">{saveButton(p.saveTop)}</div>
-              <details className="basis-full text-sm text-secondary">
-                <summary className="cursor-pointer py-1 font-semibold text-ink">
-                  {p.whyPlan}
-                </summary>
+              <Explainer title={p.whyPlan} className="basis-full text-sm text-secondary">
                 <p className="max-w-prose leading-relaxed">{p.planSource}</p>
-              </details>
+              </Explainer>
               {proposal && !changed && <p className="text-sm text-secondary">{p.noChange}</p>}
             </div>
             <fieldset disabled={busy} className="min-w-0 space-y-4 p-4 sm:p-5">

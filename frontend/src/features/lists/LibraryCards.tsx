@@ -1,5 +1,5 @@
 import { LibraryPhoto } from "./LibraryPhoto";
-import { ArrowUpLeft, MapPin, Navigation, Play } from "lucide-react";
+import { ChevronLeft, MapPin, Navigation, Play } from "lucide-react";
 
 import type { SavedPlace } from "../../api/client";
 import { useI18n } from "../../i18n/context";
@@ -37,7 +37,7 @@ export function LibraryCards({
               aria-label={t.experience.openPlace(name)}
               className="flex min-w-0 flex-1 flex-col text-start"
             >
-              <span className="mx-5 mt-5 rounded-full bg-soft px-3 py-1 text-[13px] font-semibold text-secondary">
+              <span className="mx-5 mt-5 w-fit rounded-full bg-soft px-3 py-1 text-[13px] font-semibold text-secondary">
                 {categoryLabel(t.categories, place.category)}
               </span>
               <div className="flex w-full flex-1 flex-col px-5 pt-4 pb-3 [overflow-wrap:anywhere]">
@@ -68,7 +68,7 @@ export function LibraryCards({
                 className="inline-flex min-h-10 items-center gap-1 text-[14px] font-bold text-accent"
               >
                 {t.experience.details}
-                <ArrowUpLeft className="size-4 ltr:rotate-90" aria-hidden />
+                <ChevronLeft className="size-4 shrink-0 ltr:rotate-180" aria-hidden />
               </button>
               <a
                 href={card.directions}

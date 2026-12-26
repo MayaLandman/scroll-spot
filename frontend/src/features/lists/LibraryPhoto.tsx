@@ -1,7 +1,7 @@
-import { MapPin } from "lucide-react";
 import { useRef, useState } from "react";
 import type { SavedPlace } from "../../api/client";
 import { usePlaceDetails, usePlaceAbout } from "../../api/places";
+import { CategoryIcon } from "../../components/CategoryIcon";
 import { useI18n } from "../../i18n/context";
 import { localPhoto } from "../../lib/placePhotos";
 import { useSeen } from "../../lib/useSeen";
@@ -29,9 +29,14 @@ export function LibraryPhoto({ place, onOpen }: { place: SavedPlace; onOpen: () 
   return (
     <div ref={ref} className="relative aspect-[2/1] w-full shrink-0 bg-soft">
       {!visible && (
-        <button type="button" tabIndex={-1} aria-hidden="true"
-          className="grid size-full place-items-center text-accent" onClick={onOpen}>
-          <MapPin aria-hidden className="size-10" strokeWidth={1.4} />
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-hidden="true"
+          className="grid size-full place-items-center"
+          onClick={onOpen}
+        >
+          <CategoryIcon category={place.category} size={44} />
         </button>
       )}
       {visible && (

@@ -442,6 +442,7 @@ export const en: Strings = {
     intro: "Choose a destination and dates to organize saved places by day.",
     datesHelp: "Pick dates so we can check opening hours and plan your days.",
     addDates: "Choose dates",
+    buildHelp: "We’ll spread your places over the days by opening hours and distance.",
     addHelp: "Add places from your lists to start planning a route.",
     ready: "Plan your days",
     build: "Build my itinerary",
@@ -629,6 +630,13 @@ export const en: Strings = {
   share: {
     working: "Opening the video you shared",
     none: "The share didn't include a video link.",
+  },
+  deadEnd: {
+    notFound: "This page doesn't exist",
+    home: "Go to the home page",
+    broken: "This page didn't load",
+    brokenBody: "Your lists and trips are safe. Load the page again.",
+    reload: "Reload",
   },
   errors: {
     generic: "Something went wrong. Check your connection and try again.",

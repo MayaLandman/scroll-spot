@@ -22,14 +22,22 @@ export type Kind = paths["/api/places/nearby"]["get"]["parameters"]["query"]["ki
 export type Route = Schemas["Route"];
 export type ExtractionResult = Schemas["ExtractionResult"];
 
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  /** The HTTP status, to tell what is missing (404) from what failed. */
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
 
 /** openapi-fetch returns `{ data, error }`; turn errors into exceptions for React Query. */
 export function unwrap<T>(result: { data?: T; error?: unknown; response: Response }): T {
   if (result.error !== undefined || result.data === undefined) {
     const detail = (result.error as { detail?: unknown } | undefined)?.detail;
     const message = typeof detail === "string" ? detail : `HTTP ${result.response.status}`;
-    throw new ApiError(message);
+    throw new ApiError(message, result.response.status);
   }
   return result.data;
 }

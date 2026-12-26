@@ -98,17 +98,10 @@ export function ResultView({ job }: { job: Job }) {
   }
 
   return (
-    // Desktop: the list and the map side by side, like an itinerary. Phone: map on top.
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start">
-      <div className="lg:sticky lg:top-24 lg:order-2">
-        <MapView
-          points={points}
-          onActiveChange={focus}
-          renderCard={(point, close) => <PlaceCard place={point} onClose={close} />}
-          className="lg:h-[calc(100dvh-8rem)] sm:h-96"
-        />
-      </div>
-      <div className="space-y-6 lg:order-1">
+    // Desktop: the list and the map side by side, like an itinerary. Phone: what was found and
+    // what to do with it come first, then the map and the list.
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-8">
+      <div className="space-y-6">
         <AnalysisNotice warnings={result.warnings} complete={result.complete} />
         <header className="px-1">
           <p className="text-[15px] text-secondary">
@@ -162,7 +155,18 @@ export function ResultView({ job }: { job: Job }) {
             {allSaved ? t.result.savedAll : t.result.saveAll}
           </Button>
         </div>
+      </div>
 
+      <div className="lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <MapView
+          points={points}
+          onActiveChange={focus}
+          renderCard={(point, close) => <PlaceCard place={point} onClose={close} />}
+          className="lg:h-[calc(100dvh-8rem)] sm:h-96"
+        />
+      </div>
+
+      <div className="space-y-6">
         <Group>
           {places.map((place, i) => {
             const done = savedAlready[i];
@@ -225,13 +229,13 @@ export function ResultView({ job }: { job: Job }) {
                 ? t.result.cost(`$${result.usage.cost_usd.toFixed(3)}`)
                 : null}
           </span>
-          <span className="inline-flex items-center gap-3">
+          <span className="inline-flex items-center gap-2">
             <Download className="size-3.5" aria-hidden />
             {t.result.export}
             {(["kml", "csv", "geojson"] as const).map((format) => (
               <a
                 key={format}
-                className="font-medium text-action"
+                className="inline-flex min-h-11 items-center px-1 font-medium text-action"
                 href={`/api/jobs/${job.id}/export?format=${format}`}
               >
                 {format.toUpperCase()}

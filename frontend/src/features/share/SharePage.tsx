@@ -4,8 +4,11 @@ import { useNavigate, useSearchParams } from "react-router";
 
 import { useLinkGoogleList } from "../../api/google";
 import { useAnalyze } from "../../api/hooks";
+import { HomeLink } from "../../app/DeadEnds";
+import { EmptyState } from "../../components/EmptyState";
 import { useI18n } from "../../i18n/context";
 import { extractLinks, isGoogleMapsLink } from "../../lib/links";
+import { usePageTitle } from "../../lib/pageTitle";
 
 /** Target of the Web Share Target in the manifest, and of the iOS Shortcut:
  * /share?url=... or /share?text=<share text with a link>. A video starts its job right
@@ -17,6 +20,7 @@ export function SharePage() {
   const analyze = useAnalyze();
   const link = useLinkGoogleList();
   const started = useRef(false);
+  usePageTitle(null);
   const links = extractLinks(
     [params.get("url"), params.get("text"), params.get("title")].join(" "),
   );
@@ -35,16 +39,23 @@ export function SharePage() {
     );
   }, [links, lang, analyze, link, navigate]);
 
+  const problem =
+    links.length === 0
+      ? t.share.none
+      : link.isError
+        ? t.google.unreadable
+        : analyze.isError
+          ? t.errors.generic
+          : null;
+
   return (
-    <div className="pt-32 text-center" aria-live="polite">
-      {links.length === 0 ? (
-        <p className="text-secondary">{t.share.none}</p>
-      ) : link.isError ? (
-        <p className="text-pin">{t.google.unreadable}</p>
-      ) : analyze.isError ? (
-        <p className="text-pin">{t.errors.generic}</p>
+    <div aria-live="polite">
+      {problem ? (
+        <EmptyState title={problem}>
+          <HomeLink />
+        </EmptyState>
       ) : (
-        <p className="inline-flex items-center gap-2 text-secondary">
+        <p className="flex items-center justify-center gap-2 pt-32 text-secondary">
           <Loader2 className="size-5 animate-spin" aria-hidden />
           {links.some(isGoogleMapsLink) ? t.google.sharing : t.share.working}
         </p>

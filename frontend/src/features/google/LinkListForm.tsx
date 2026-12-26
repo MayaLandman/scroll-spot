@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 
 import { useLinkGoogleList } from "../../api/google";
 import { Button } from "../../components/Button";
+import { Explainer } from "../../components/Explainer";
 import { useI18n } from "../../i18n/context";
 import { extractLinks } from "../../lib/links";
 
@@ -22,16 +23,17 @@ export function LinkListForm({ howOpen = false }: { howOpen?: boolean }) {
 
   return (
     <form onSubmit={submit} className="space-y-2">
-      <details open={howOpen} className="text-[14px] text-secondary">
-        <summary className="cursor-pointer font-semibold text-ink">
-          {t.google.linkHow.title}
-        </summary>
+      <Explainer
+        title={t.google.linkHow.title}
+        defaultOpen={howOpen}
+        className="text-[14px] text-secondary"
+      >
         <ol className="mt-1.5 list-inside list-decimal space-y-1">
           <li>{t.google.linkHow.open}</li>
           <li>{t.google.linkHow.share}</li>
           <li>{t.google.linkHow.paste}</li>
         </ol>
-      </details>
+      </Explainer>
       <div className="flex gap-2">
         <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full bg-soft px-4 focus-within:ring-2 focus-within:ring-accent/40">
           <Link2 className="size-4 shrink-0 text-tertiary" aria-hidden />
