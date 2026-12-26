@@ -14,7 +14,7 @@ STAGE_SECONDS = Histogram(
     buckets=(0.5, 1, 2, 5, 10, 20, 30, 60, 120, 300),
 )
 JOBS = Counter("scrollspot_jobs_total", "Finished jobs by outcome", ["status"])
-JOBS_IN_PROGRESS = Gauge("scrollspot_jobs_in_progress", "Jobs queued or running")
+JOBS_IN_PROGRESS = Gauge("scrollspot_jobs_in_progress", "Jobs running in this process")
 PLACES = Counter("scrollspot_places_extracted_total", "Places extracted from posts")
 PLACES_NEED_REVIEW = Counter(
     "scrollspot_places_need_review_total", "Places whose map match looked suspicious"
