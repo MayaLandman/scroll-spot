@@ -450,8 +450,7 @@ class GoogleService:
         a long one comes in. `ListUnavailable` if it can't be read."""
         lst = self._with_titles(self._with_kinds([self.reader.read(url)]))[0]
         added = self._import(owner, lst)
-        if not lst.places:  # nothing came in, so nothing kept it yet
-            self.lists.save(lst, owner)
+        self.lists.save(lst.with_imported(lst.places), owner)
         self._fill_gaps(owner)
         self._notes(owner)
         self._judge(owner)
@@ -475,23 +474,41 @@ class GoogleService:
                 log.warning("google list unreadable", extra={"list": lst.id, "error": str(e)})
                 errors.append(lst.title)
                 continue
-            fresh = self.lists.save(lst.learned(fresh), owner)
-            added += self._import(owner, fresh)
+            read = self._reread(owner, fresh)
+            if read is None:  # unlinked while it was read
+                continue
+            added += self._import_kept(owner, read)
         self._read_kinds(owner)
         self._fill_gaps(owner)
         self._notes(owner)
         self._judge(owner)
         return self.state(owner, marked=self._mark(owner), errors=errors, added=added)
 
+    # What was read or judged takes seconds to learn, so it goes on the list as it is by
+    # then: one declined or unlinked meanwhile stays so.
+
+    def _reread(self, owner: str, fresh: GoogleList) -> GoogleList | None:
+        return self.lists.change(fresh.id, owner, lambda kept: kept.learned(fresh))
+
+    def _learn(self, owner: str, list_id: str, **fields: object) -> None:
+        self.lists.change(list_id, owner, lambda kept: kept.model_copy(update=fields))
+
+    def _judged(self, owner: str, list_id: str, fits: dict[str, bool]) -> None:
+        self.lists.change(
+            list_id,
+            owner,
+            lambda kept: kept.model_copy(update={"fits": {**kept.fits, **fits}}),
+        )
+
     def decline(self, owner: str, list_id: str, place_id: str) -> bool:
         """The user says a saved place is not for a list: it is never offered for it again.
         False for a list not linked."""
-        lst = next((x for x in self.lists.all(owner) if x.id == list_id), None)
-        if lst is None:
-            return False
-        if place_id not in lst.declined:
-            self.lists.save(lst.model_copy(update={"declined": [*lst.declined, place_id]}), owner)
-        return True
+
+        def without(lst: GoogleList) -> GoogleList:
+            declined = list(dict.fromkeys([*lst.declined, place_id]))
+            return lst.model_copy(update={"declined": declined})
+
+        return self.lists.change(list_id, owner, without) is not None
 
     def unlink(self, owner: str, list_id: str) -> bool:
         return self.lists.delete(list_id, owner)
@@ -502,7 +519,7 @@ class GoogleService:
         lst = next((x for x in self.lists.all(owner) if x.id == list_id), None)
         if lst is None:
             raise KeyError(list_id)
-        added = self._import(owner, lst, again=True)
+        added = self._import_kept(owner, lst, again=True)
         self._notes(owner)
         return added
 
@@ -556,10 +573,14 @@ class GoogleService:
             # Saved from the list, even where its note's video is where it was found.
             sources = p.sources if not lst.url or lst.url in p.sources else [*p.sources, lst.url]
             self.places.update(p.id, owner, in_google=True, sources=sources)
-        imported = sorted({*lst.imported, *(g.key for g in lst.places)})
-        if imported != lst.imported:
-            self.lists.save(lst.model_copy(update={"imported": imported}), owner)
         return len(added)
+
+    def _import_kept(self, owner: str, lst: GoogleList, again: bool = False) -> int:
+        """`_import` from a list already linked, which remembers what came from it."""
+        added = self._import(owner, lst, again)
+        if lst.with_imported(lst.places) != lst:
+            self.lists.change(lst.id, owner, lambda kept: kept.with_imported(lst.places))
+        return added
 
     def _new_place(self, g: GooglePlace, lst: GoogleList, saved: list[SavedPlace]) -> NewPlace:
         # The address names a city; the library renames it after the town at the pin.
@@ -669,7 +690,8 @@ class GoogleService:
         lists = self.lists.all(owner)
         for before, after in zip(lists, self._with_titles(self._with_kinds(lists)), strict=True):
             if after is not before:
-                self.lists.save(after, owner)
+                fields = ("kind", "own_kind", "read_title", "titles")
+                self._learn(owner, after.id, **{f: getattr(after, f) for f in fields})
 
     def _with_kinds(self, lists: list[GoogleList]) -> list[GoogleList]:
         """The lists read by the fast model, from their title, emoji and places, once per
@@ -783,8 +805,8 @@ class GoogleService:
             except Exception as e:  # the model is outside: any failure just waits a run
                 log.warning("list fit unavailable", extra={"list": lst.id, "error": str(e)})
                 continue
-            fits = {**lst.fits, **{p.id: v for p, v in zip(todo, verdicts, strict=True)}}
-            self.lists.save(lst.model_copy(update={"fits": fits}), owner)
+            fits = {p.id: v for p, v in zip(todo, verdicts, strict=True)}
+            self._judged(owner, lst.id, fits)
 
     @staticmethod
     def _linked(

@@ -75,9 +75,7 @@ class Upkeep:
         if self.trips is None:
             return
         for trip in self.trips.trips.all(owner):
-            covered = self.trips.with_cover(trip, self.trips.places_of(trip, owner))
-            if covered is not trip:
-                self.trips.trips.save(covered, owner)
+            self.trips.covered(trip, owner)
 
     def _facts(self, owner: str) -> None:
         """Google's rating and hours, which a trip's plan shows, for the places on trips

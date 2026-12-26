@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import TypeVar
 
-from sqlalchemy import Engine
+from sqlalchemy import ColumnElement, Engine, select, update
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session, sessionmaker
 
-from scrollspot.adapters.db.tables import OwnerRow
+from scrollspot.adapters.db.tables import Base, OwnerRow
+
+Row = TypeVar("Row", bound=Base)
 
 
 def _now() -> datetime:
@@ -37,6 +40,17 @@ class _Repo:
 
     def session(self) -> Session:
         return self._session()
+
+    @staticmethod
+    def _held(s: Session, table: type[Row], *where: ColumnElement[bool]) -> Row | None:
+        """One row, which nobody else can change until this transaction ends, so what is
+        written is made from what is there. SQLite has no row locks and starts a transaction
+        only at the first write, so there the row is first written as it is."""
+        if s.get_bind().dialect.name == "sqlite":
+            [key, *_] = table.__table__.primary_key
+            same = update(table).where(*where).values({key.name: key})
+            s.execute(same.execution_options(synchronize_session=False))
+        return s.scalars(select(table).where(*where).with_for_update()).one_or_none()
 
     @staticmethod
     def _ensure_owner(s: Session, owner: str) -> None:

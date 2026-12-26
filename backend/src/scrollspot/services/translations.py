@@ -17,6 +17,7 @@ from scrollspot.domain.base import Schema
 from scrollspot.domain.jobs import JobSummary
 from scrollspot.domain.library import Localized, has_hebrew
 from scrollspot.domain.ports import JobRepository, PlaceRepository, Translator, TripRepository
+from scrollspot.domain.trips import Trip
 from scrollspot.services.library import Library
 
 log = logging.getLogger(__name__)
@@ -141,20 +142,17 @@ class Translations:
         self._run(texts, language, names=True)
         done = 0
         for key, changes in updates.items():
-            current = self.trips.get(key, owner)
-            if current is None:
-                continue
-            route = [current.destination, *current.additional_destinations]
-            for index, name in changes.items():
-                target = route[index]
-                route[index] = target.model_copy(update={"names": {**target.names, language: name}})
-            self.trips.save(
-                current.model_copy(
+
+            def named(trip: Trip, changes: dict[int, str] = changes) -> Trip:
+                route = [trip.destination, *trip.additional_destinations]
+                for index, name in changes.items():
+                    names = {**route[index].names, language: name}
+                    route[index] = route[index].model_copy(update={"names": names})
+                return trip.model_copy(
                     update={"destination": route[0], "additional_destinations": route[1:]}
-                ),
-                owner,
-            )
-            done += 1
+                )
+
+            done += self.trips.change(key, owner, named) is not None
         return done
 
     def _run(self, texts: list[_Text], language: str, names: bool = False) -> int:
