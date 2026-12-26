@@ -170,7 +170,8 @@ export function useSignIn() {
  * not the copy of its places kept for opening offline (`runtimeCaching` in vite.config). */
 export async function forgetAccount(client: QueryClient) {
   await client.cancelQueries();
-  if ("caches" in window) await caches.delete(OFFLINE_PLACES);
+  // A browser that refuses its storage still clears the screen.
+  if ("caches" in window) await caches.delete(OFFLINE_PLACES).catch(() => false);
   const personal = (query: { queryKey: readonly unknown[] }) => query.queryKey[0] !== "me";
   await Promise.all([
     client.resetQueries({ predicate: personal }),
