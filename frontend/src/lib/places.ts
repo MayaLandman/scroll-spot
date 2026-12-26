@@ -1,4 +1,5 @@
-import type { FoundPlace, NewPlace, ResolvedPlace } from "../api/client";
+import type { FoundPlace, NewPlace, ResolvedPlace, SavedPlace } from "../api/client";
+import { kmBetween } from "./geo";
 import { isGoogleMapsLink } from "./links";
 
 /** Saved places: what is sent to save one, and small helpers around them. */
@@ -28,6 +29,27 @@ export function toNewPlace(place: ResolvedPlace, source: string, language: strin
     google_place_id: place.geo?.provider === "google" ? (place.geo.place_id ?? null) : null,
     source,
   };
+}
+
+const BRANCH_KM = 0.25;
+const plain = (text?: string | null) => (text ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+// Longer numbers are postcodes.
+const houseNumbers = (address?: string | null): string[] =>
+  address?.match(/(?<!\d)\d{1,4}(?!\d)/g) ?? [];
+
+/** Whether a place found in a video is saved already: one of its name in its city, and not
+ * another branch. The server tells branches apart the same way (`SavedPlace.same_spot`):
+ * an address is written differently by every map, so its text says nothing. */
+export function isSaved(place: NewPlace, saved: SavedPlace[]): boolean {
+  return saved.some((s) => {
+    if (plain(s.name) !== plain(place.name) || plain(s.city) !== plain(place.city)) return false;
+    if (s.google_place_id && place.google_place_id)
+      return s.google_place_id === place.google_place_id;
+    if (s.lat != null && s.lon != null && place.lat != null && place.lon != null)
+      return kmBetween({ lat: s.lat, lon: s.lon }, { lat: place.lat, lon: place.lon }) <= BRANCH_KM;
+    const [a, b] = [houseNumbers(s.address), houseNumbers(place.address)];
+    return !a.length || !b.length || a.some((n) => b.includes(n));
+  });
 }
 
 /** The videos among a place's sources. A place that came from a Google Maps list keeps

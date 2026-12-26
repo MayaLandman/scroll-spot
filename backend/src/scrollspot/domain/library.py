@@ -275,6 +275,11 @@ def _numbered_address(address: str | None) -> str | None:
     return " ".join(re.findall(r"\w+", address.casefold()))
 
 
+def _house_numbers(address: str | None) -> set[str]:
+    """The numbers in an address but its postcode. Every map writes the rest its own way."""
+    return set(re.findall(r"(?<!\d)\d{1,4}(?!\d)", address or ""))
+
+
 FACTS_DAYS = 30
 """How long a place's rating and hours are kept before the map is asked again."""
 
@@ -336,12 +341,12 @@ class SavedPlace(PlaceFields):
 
     def same_spot(self, new: NewPlace) -> bool:
         """Whether a place saved again by name is this one, not another branch: unless
-        Google ids, pins or explicit numbered addresses distinguish them, it is."""
+        Google ids, pins or house numbers distinguish them, it is."""
         if self.google_place_id and new.google_place_id:
             return self.google_place_id == new.google_place_id
         if self.lat is None or self.lon is None or new.lat is None or new.lon is None:
-            a, b = _numbered_address(self.address), _numbered_address(new.address)
-            return not (a and b and a != b)
+            a, b = _house_numbers(self.address), _house_numbers(new.address)
+            return not a or not b or not a.isdisjoint(b)
         return metres((self.lat, self.lon), (new.lat, new.lon)) <= BRANCH_METRES
 
     def merged_with(self, new: NewPlace) -> SavedPlace:

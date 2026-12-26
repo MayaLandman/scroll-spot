@@ -20,14 +20,11 @@ import { useI18n } from "../../i18n/context";
 import { clock } from "../../lib/links";
 import { resolvedCard, type MapPoint } from "../../lib/cards";
 import { cityName } from "../../lib/localize";
-import { toNewPlace } from "../../lib/places";
+import { isSaved, toNewPlace } from "../../lib/places";
 import { SaveToGoogleButton } from "../google/SaveToGoogle";
 import { GuidedAdd, type GuidedItem } from "../guided/GuidedAdd";
 import { categoryLabel } from "../../lib/categories";
 import { AnalysisNotice } from "./AnalysisNotice";
-
-const key = (name: string, city?: string | null, address?: string | null) =>
-  [name, city, address].map((part) => part?.trim().toLowerCase() ?? "").join("|");
 
 export function ResultView({ job }: { job: Job }) {
   const { t, lang } = useI18n();
@@ -47,11 +44,11 @@ export function ResultView({ job }: { job: Job }) {
       (p) => p.id,
     );
 
-  const savedKeys = useMemo(
-    () => new Set((saved.data ?? []).map((p) => key(p.name, p.city, p.address))),
-    [saved.data],
+  const savedAlready = useMemo(
+    () => places.map((p) => isSaved(toNewPlace(p, job.url), saved.data ?? [])),
+    [places, job.url, saved.data],
   );
-  const allSaved = places.length > 0 && places.every((p) => savedKeys.has(key(p.name, p.city, toNewPlace(p, job.url).address)));
+  const allSaved = places.length > 0 && savedAlready.every(Boolean);
   const city = places.find((p) => p.city_local || p.city);
 
   const points: MapPoint[] = useMemo(
@@ -84,7 +81,9 @@ export function ResultView({ job }: { job: Job }) {
   const guidedItems: GuidedItem[] = places.map((p, i) => ({
     key: String(i),
     name: p.name,
-    place: [categoryLabel(t.categories, p.category), p.address_hint, cityName(p, lang)].filter(Boolean).join(", "),
+    place: [categoryLabel(t.categories, p.category), p.address_hint, cityName(p, lang)]
+      .filter(Boolean)
+      .join(", "),
     why: p.why,
     mapsUrl: p.maps_url,
   }));
@@ -166,7 +165,7 @@ export function ResultView({ job }: { job: Job }) {
 
         <Group>
           {places.map((place, i) => {
-            const isSaved = savedKeys.has(key(place.name, place.city, toNewPlace(place, job.url).address));
+            const done = savedAlready[i];
             return (
               <PlaceRow
                 key={`${place.name}-${i}`}
@@ -199,17 +198,17 @@ export function ResultView({ job }: { job: Job }) {
                     </LinkButton>
                     <Button
                       variant="plain"
-                      done={isSaved}
+                      done={done}
                       onClick={() => saveOne(place)}
                       icon={
-                        isSaved ? (
+                        done ? (
                           <BookmarkCheck className="size-4" aria-hidden />
                         ) : (
                           <Bookmark className="size-4" aria-hidden />
                         )
                       }
                     >
-                      {isSaved ? t.result.saved : t.result.save}
+                      {done ? t.result.saved : t.result.save}
                     </Button>
                   </>
                 }

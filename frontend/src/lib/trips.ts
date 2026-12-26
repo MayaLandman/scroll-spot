@@ -1,6 +1,7 @@
 import type { SavedPlace } from "../api/client";
 import type { Stop, TripDetail } from "../api/trips";
 import { strings, type Lang } from "../i18n/strings";
+import { kmBetween } from "./geo";
 import { cityName, countryName } from "./localize";
 
 /** Only explicit choices override the plain default, including for older trips. */
@@ -82,13 +83,7 @@ export interface Leg {
  * 2.5 km and driven beyond. An estimate for planning, not a route. */
 export function legBetween(a: SavedPlace, b: SavedPlace): Leg | null {
   if (a.lat == null || a.lon == null || b.lat == null || b.lon == null) return null;
-  const rad = Math.PI / 180;
-  const dLat = (b.lat - a.lat) * rad;
-  const dLon = (b.lon - a.lon) * rad;
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
-  const km = 2 * 6371 * Math.asin(Math.sqrt(Math.min(1, h))) * 1.3;
+  const km = kmBetween({ lat: a.lat, lon: a.lon }, { lat: b.lat, lon: b.lon }) * 1.3;
   const walk = km <= 2.5;
   // Allow time for getting a car and parking, even on short rides.
   return {

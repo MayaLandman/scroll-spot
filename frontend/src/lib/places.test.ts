@@ -4,7 +4,7 @@ import type { SavedPlace } from "../api/client";
 import { savedPlace } from "../test/savedPlace";
 import { categoriesOf, groupByCity, groupByCountry } from "./grouping";
 import { directionsUrl, googleMapsUrl, tidyAddress } from "./mapsLinks";
-import { flag } from "./places";
+import { flag, isSaved } from "./places";
 import type { Category } from "./categories";
 
 const place = (
@@ -217,5 +217,31 @@ describe("saving a place found on the map", () => {
     const card = foundCard(found);
     expect(card.video?.url).toBe(found.source);
     expect(card.why).toBe("Classic Roman food.");
+  });
+});
+
+describe("a place saved already", () => {
+  const giolitti = savedPlace({
+    id: "Giolitti",
+    address: "Via degli Uffici del Vicario, 40, 00186 Roma RM, Italy",
+    lat: 41.9011,
+    lon: 12.4769,
+  });
+  const again = {
+    name: "Giolitti",
+    city: "Rome",
+    maps_url: "m",
+    address: "Via degli Uffici del Vicario 40",
+  };
+
+  it("is found again by another video, however its address is written", () => {
+    expect(isSaved({ ...again, lat: 41.9012, lon: 12.4768 }, [giolitti])).toBe(true);
+    expect(isSaved(again, [giolitti])).toBe(true);
+  });
+
+  it("is not another branch, nor a place of its name in another city", () => {
+    expect(isSaved({ ...again, lat: 41.83, lon: 12.47 }, [giolitti])).toBe(false);
+    expect(isSaved({ ...again, address: "Viale Oceania 90" }, [giolitti])).toBe(false);
+    expect(isSaved({ ...again, city: "Milan" }, [giolitti])).toBe(false);
   });
 });
