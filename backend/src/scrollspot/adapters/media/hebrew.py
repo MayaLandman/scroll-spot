@@ -1,4 +1,6 @@
-"""Optional offline Hebrew recognition. Reuse one Tesseract worker per batch."""
+"""Optional offline Hebrew recognition. The primary OCR finds the lines of text but knows no
+Hebrew letters, so each line it finds is cut out, cleaned and read by Tesseract. Reading
+whole frames, Tesseract took the picture behind a title for letters."""
 
 from __future__ import annotations
 
@@ -6,9 +8,13 @@ import json
 import logging
 import re
 import subprocess
+import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 
+from PIL import Image, ImageOps
+
+from scrollspot.adapters.media.ocr import OCRUnavailable, text_boxes
 from scrollspot.domain.models import Frame
 
 log = logging.getLogger(__name__)
@@ -19,49 +25,73 @@ const files = JSON.parse(require("fs").readFileSync(0,"utf8"));
 (async () => {
  const w = await createWorker("heb",1,{langPath:process.cwd(),gzip:false,cacheMethod:"none"});
  try {
-   await w.setParameters({tessedit_pageseg_mode:PSM.SPARSE_TEXT});
+   await w.setParameters({tessedit_pageseg_mode:PSM.SINGLE_LINE});
    for(const path of files){
-     const {data} = await w.recognize(path, {}, {blocks:true});
-     const lines = (data.blocks||[]).flatMap(b=>b.paragraphs.flatMap(p=>p.lines))
-       .filter(l=>l.confidence>=55).map(l=>l.text.trim());
-     console.log(JSON.stringify(lines));
+     const {data} = await w.recognize(path);
+     console.log(JSON.stringify(data.confidence >= 55 ? data.text.trim() : ""));
    }
  } finally { await w.terminate(); }
 })().catch(()=>process.exit(1));
 """
 
 
+MARGIN = 8
+BRIGHT = 200
+"""Titles on videos are near white, and come out black on white. Dark ones on a white label
+come out white on black, which Tesseract reads as well."""
+
+
+def _lines(path: Path) -> list[Image.Image]:
+    """The lines of text in a frame, black and white, without the picture behind them."""
+    with Image.open(path) as source:
+        image = source.convert("RGB")
+    lines = []
+    for left, top, right, bottom in text_boxes(image):
+        box = (
+            max(0, left - MARGIN),
+            max(0, top - MARGIN),
+            min(image.width, right + MARGIN),
+            min(image.height, bottom + MARGIN),
+        )
+        line = image.crop(box).convert("L").point(lambda v: 0 if v > BRIGHT else 255)
+        lines.append(ImageOps.expand(line, 12, 255))
+    return lines
+
+
 def enrich_hebrew(frames: Sequence[Frame], folder: Path | None) -> None:
     if not folder or not frames:
         return
     try:
-        root = Path(folder).resolve()
+        root = folder.expanduser().resolve()
         if not (root / "heb.traineddata").is_file():
             log.warning("Missing Hebrew language data, retaining primary OCR")
             return
-        proc = subprocess.run(
-            ["node", "-e", _WORKER],
-            cwd=root,
-            input=json.dumps([str(f.path.resolve()) for f in frames]),
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=min(120, 10 + len(frames) * 3),
-        )
-        rows = [json.loads(line) for line in proc.stdout.splitlines()]
-        if len(rows) != len(frames):
+        with tempfile.TemporaryDirectory(prefix="scrollspot_he_") as tmp:
+            owners: list[Frame] = []
+            files: list[str] = []
+            for frame in frames:
+                for line in _lines(frame.path):
+                    file = Path(tmp) / f"{len(files)}.png"
+                    line.save(file)
+                    owners.append(frame)
+                    files.append(str(file))
+            if not files:
+                return
+            proc = subprocess.run(
+                ["node", "-e", _WORKER],
+                cwd=root,
+                input=json.dumps(files),
+                capture_output=True,
+                text=True,
+                check=True,
+                timeout=min(120, 10 + len(files)),
+            )
+        texts = [json.loads(row) for row in proc.stdout.split("\n") if row]
+        if len(texts) != len(files):
             return
-        for frame, lines in zip(frames, rows, strict=True):
-            if not isinstance(lines, list):
-                continue
-            parts = [frame.ocr_text] if frame.ocr_text else []
-            for line in lines:
-                if (
-                    isinstance(line, str)
-                    and len(re.findall("[א-ת]", line)) >= 3
-                    and line not in parts
-                ):
-                    parts.append(line)
-            frame.ocr_text = " | ".join(parts)
-    except (OSError, subprocess.SubprocessError, ValueError):
-        log.warning("Hebrew OCR unavailable, retaining primary OCR")
+        for frame, text in zip(owners, texts, strict=True):
+            parts = frame.ocr_text.split(" | ") if frame.ocr_text else []
+            if isinstance(text, str) and len(re.findall("[א-ת]", text)) >= 3 and text not in parts:
+                frame.ocr_text = " | ".join([*parts, text])
+    except (OCRUnavailable, OSError, subprocess.SubprocessError, ValueError) as exc:
+        log.warning("Hebrew OCR failed (%s), retaining primary OCR", type(exc).__name__)
