@@ -1,9 +1,10 @@
 """The project was renamed from reel2map; old settings and data must keep working."""
 
 import sqlite3
+from pathlib import Path
 
 from scrollspot.core import config
-from scrollspot.core.config import Settings, apply_legacy_env, database_path
+from scrollspot.core.config import Settings, apply_legacy_env, database_path, session_secret
 
 
 def test_legacy_env_vars_are_copied(monkeypatch, tmp_path):
@@ -55,3 +56,17 @@ def test_fresh_install_gets_new_name(monkeypatch, tmp_path):
     settings = Settings(_env_file=None, data_dir=tmp_path)
     assert database_path(settings) == tmp_path / "scrollspot.db"
     assert not (tmp_path / "scrollspot.db").exists()
+
+
+def test_the_session_key_is_made_once_and_is_its_owners_alone(settings, monkeypatch) -> None:
+    written = []
+    write = Path.write_text
+
+    def watched(path: Path, text: str) -> int:
+        written.append(path.stat().st_mode & 0o777)
+        return write(path, text)
+
+    monkeypatch.setattr(Path, "write_text", watched)
+    key = session_secret(settings)
+    assert len(key) > 40 and written == [0o600]
+    assert session_secret(settings) == key and len(written) == 1

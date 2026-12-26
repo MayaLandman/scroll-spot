@@ -20,6 +20,10 @@ x-app: &app
       condition: service_healthy
     redis:
       condition: service_healthy
+  volumes:
+    # The key that signs session cookies, when .env sets none. Without it `make down` signed
+    # everyone out, and guests, who are known only by their cookie, lost their lists.
+    - app-data:/data
   restart: unless-stopped
 
 services:
@@ -62,4 +66,5 @@ services:
       retries: 10
 
 volumes:
+  app-data:
   pg-data:

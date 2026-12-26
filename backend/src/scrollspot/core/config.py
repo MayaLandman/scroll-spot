@@ -191,8 +191,8 @@ def session_secret(settings: Settings) -> str:
     path = settings.data_dir / "session.key"
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch(mode=0o600)  # its owner's alone before the key is in it
         path.write_text(secrets.token_urlsafe(48))
-        path.chmod(0o600)
     return path.read_text().strip()
 
 
