@@ -9,6 +9,8 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from alembic import command
+from alembic.config import Config
 from sqlalchemy import Engine, inspect, text, update
 
 from scrollspot.adapters.db import (
@@ -21,6 +23,7 @@ from scrollspot.adapters.db import (
     make_engine,
     migrate,
 )
+from scrollspot.adapters.db.engine import MIGRATIONS
 from scrollspot.adapters.db.tables import ResultRow
 from scrollspot.domain.jobs import Job, JobOptions, JobStatus
 from scrollspot.domain.library import NewPlace
@@ -290,6 +293,54 @@ def test_a_sqlite_file_is_copied_aside_before_it_is_migrated(tmp_path: Path) -> 
         assert conn.execute("SELECT count(*) FROM saved_places").fetchone() == (1,)
     migrate(engine)  # up to date: nothing more is copied
     assert sorted(p.name for p in tmp_path.iterdir() if ".before-" in p.name) == [copy.name]
+
+
+def test_downgrade_restores_a_cover_supported_by_the_previous_version(engine: Engine) -> None:
+    trips = SqlTripRepository(engine)
+    liberty = trips.save(
+        Trip(
+            destination=Destination(label="New York"),
+            additional_destinations=[Destination(label="Boston")],
+            cover="liberty",
+            cover_chosen_for="by hand",
+            title="East Coast",
+        ),
+        owner="guest:1",
+    )
+    other = trips.save(
+        Trip(destination=Destination(label="Paris"), cover="eiffel", cover_chosen_for="by hand"),
+        owner="guest:2",
+    )
+    plain = trips.save(Trip(destination=Destination(label="Rome")))
+    cfg = Config()
+    cfg.set_main_option("script_location", str(MIGRATIONS))
+    with engine.begin() as conn:
+        cfg.attributes["connection"] = conn
+        command.downgrade(cfg, "0010")
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0010"
+        assert "additional_destinations" not in {
+            column["name"] for column in inspect(conn).get_columns("trips")
+        }
+        covers = {
+            row.id: (row.cover, row.cover_chosen_for)
+            for row in conn.execute(text("SELECT id, cover, cover_chosen_for FROM trips"))
+        }
+        assert covers == {
+            liberty.id: ("skyline", "by hand"),
+            other.id: ("eiffel", "by hand"),
+            plain.id: (None, None),
+        }
+
+    # Upgrading again can read the retained trips; only the documented extra destinations
+    # and the unsupported artwork were lost.
+    migrate(engine)
+    restored = trips.get(liberty.id, "guest:1")
+    assert restored is not None
+    assert restored.title == liberty.title
+    assert restored.destination == liberty.destination
+    assert restored.additional_destinations == []
+    assert restored.cover == "skyline" and restored.cover_chosen_for == "by hand"
+    assert trips.get(other.id, "guest:2") is not None
 
 
 def _new_place(name: str, source: str) -> NewPlace:
