@@ -8,7 +8,10 @@ from __future__ import annotations
 from functools import cache
 from typing import Any
 
+from scrollspot.adapters.db import SqlJobRepository, make_engine
 from scrollspot.bootstrap import Container, build_container
+from scrollspot.core.config import get_settings
+from scrollspot.services.jobs import abandon
 
 
 @cache
@@ -24,8 +27,8 @@ def job_abandoned(job: Any, *_: object) -> None:
     """RQ's news of a job whose process died (out of memory, a lost machine), so whoever
     waits for it is told. Runs in the process that forks the workers, which must not share
     a database connection with them: it opens its own and closes it."""
-    container = build_container(queue=False)
+    engine = make_engine(get_settings().resolved_database_url)
     try:
-        container.job_service.abandon(job.args[0], "interrupted: the worker stopped")
+        abandon(SqlJobRepository(engine), job.args[0], "interrupted: the worker stopped")
     finally:
-        container.close()
+        engine.dispose()

@@ -97,42 +97,66 @@ def test_serves_the_built_web_app(make_app, tmp_path: Path) -> None:
 
 
 class _DownQueue:
+    """Takes the first links and no more."""
+
+    def __init__(self, takes: int = 0) -> None:
+        self.takes = takes
+
     def enqueue(self, job_id: str) -> None:
-        raise ConnectionError("redis is down")
+        if self.takes == 0:
+            raise ConnectionError("redis is down")
+        self.takes -= 1
 
     def close(self) -> None: ...
 
 
-def test_a_link_the_queue_did_not_take_is_answered_and_not_left_waiting(make_app) -> None:
+def test_a_link_the_queue_did_not_take_fails_and_is_not_left_waiting(make_app) -> None:
     app = make_app()
-    app.state.container.job_service.queue = _DownQueue()
-    client = TestClient(app)
-    url = "https://www.tiktok.com/@a/video/1"
-    assert client.post("/api/jobs", json={"url": url}).status_code == 503
-    assert client.post("/api/jobs/batch", json={"urls": [url]}).status_code == 503
-    assert {j["status"] for j in client.get("/api/jobs").json()} == {"failed"}
+    service, client = app.state.container.job_service, TestClient(app)
+    urls = [f"https://www.tiktok.com/@a/video/{n}" for n in (1, 2)]
+    service.queue = _DownQueue()
+    job = client.post("/api/jobs", json={"url": urls[0]}).json()
+    assert job["status"] == "failed" and "queue" in job["error"]
+    assert client.get(f"/api/jobs/{job['id']}").json()["status"] == "failed"
+
+    service.queue = _DownQueue(takes=1)
+    batch = client.post("/api/jobs/batch", json={"urls": urls}).json()
+    assert [j["status"] for j in batch] == ["queued", "failed"]
+
+    # The queue kept it after all: the user was told it failed, and may have tried again.
+    service.run(job["id"])
+    assert client.get(f"/api/jobs/{job['id']}").json()["status"] == "failed"
 
 
 def test_a_job_whose_worker_died_fails(settings, database_url: str, monkeypatch) -> None:
     import fakeredis
-    from rq import Queue
+    import rq
 
-    from scrollspot import worker
+    from scrollspot import cli, worker
 
-    def container():
-        return build_container(settings, database_url=database_url, queue=False)
-
-    monkeypatch.setattr(worker, "build_container", lambda queue: container())
-    jobs = container().jobs
-    for id, status in {"half": JobStatus.RUNNING, "whole": JobStatus.DONE}.items():
+    ours = settings.model_copy(update={"database_url": database_url})
+    monkeypatch.setattr(worker, "get_settings", lambda: ours)
+    monkeypatch.setattr(cli, "get_settings", lambda: ours)
+    jobs = build_container(settings, database_url=database_url, queue=False).jobs
+    states = {"lost": JobStatus.RUNNING, "killed": JobStatus.RUNNING, "whole": JobStatus.DONE}
+    for id, status in states.items():
         jobs.add(Job(id=id, url="https://www.tiktok.com/@a/video/1", status=status))
+    server = fakeredis.FakeStrictRedis()
+    monkeypatch.setattr("redis.Redis.from_url", lambda url: server)
+    for id in states:
+        RedisQueue(connection=server).enqueue(id)
+    queued = {j.id: j for j in rq.Queue(QUEUE_NAME, connection=server).jobs}
 
-    redis = fakeredis.FakeStrictRedis()
-    for id in ("half", "whole"):
-        RedisQueue(connection=redis).enqueue(id)
-    for queued in Queue(QUEUE_NAME, connection=redis).jobs:
-        queued.failure_callback(queued, redis, None, None, None)
+    # Another worker finds the job of a machine that is gone.
+    for id in ("lost", "whole"):
+        queued[id].failure_callback(queued[id], server, None, None, None)
+    # The worker's own process for the job is killed.
+    made = []
+    monkeypatch.setattr(rq.Worker, "work", lambda self, **_: made.append(self))
+    cli.worker()
+    made[0].handle_work_horse_killed(queued["killed"], 1, 9, None)
 
-    half, whole = jobs.get("half"), jobs.get("whole")
-    assert half.status is JobStatus.FAILED and "worker stopped" in half.error
-    assert whole.status is JobStatus.DONE
+    for id in ("lost", "killed"):
+        job = jobs.get(id)
+        assert job.status is JobStatus.FAILED and "worker stopped" in job.error
+    assert jobs.get("whole").status is JobStatus.DONE
