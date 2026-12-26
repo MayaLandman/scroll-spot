@@ -15,6 +15,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - Sign-in invitations are hidden when Google sign-in is not configured.
 
 ### Added
+- **Instructions for AI agents** in `AGENTS.md`: the project's working rules, commands and layer rules, in one file that both Codex and Claude Code read (`CLAUDE.md` imports it).
 - Automatic trip previews distribute saved stops over dated days using weekly opening windows, category-based visit durations, distances and estimated travel. Pick a daily time range and pace, look up missing hours on demand, review the map for each day, and save or undo. Existing appointments stay fixed unless replanning is selected. Migration 0009 adds nullable local visit times to trip stops. Manual reordering clears times on affected days and moving the start date clears outdated times.
 - A single home field accepts video links or searches saved places. Recent videos and city shortcuts follow the main action. The original Playpen Sans wordmark, terracotta actions, cream backdrop and sand panels are restored. Map routes keep distinct colours for each day. Following a link to a new page now starts at the top while filters keep the scroll position.
 - The library opens in grouped view. Place cards, city filters and map views share the same search state. Google Maps tools expand below the collection.
