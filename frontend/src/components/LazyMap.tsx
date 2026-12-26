@@ -1,5 +1,5 @@
 import { clsx } from "clsx";
-import { lazy, Suspense, type ComponentProps } from "react";
+import { lazy, Suspense, useState, type ComponentProps } from "react";
 
 import type * as Loaded from "./MapView";
 
@@ -20,17 +20,24 @@ function Frame({ points, center, fill, className }: Props) {
   );
 }
 
-// The map's code is more than half of the app's, and most screens open without a map. When it
-// can't be fetched, the page around it still works.
-const LoadedMap = lazy(() =>
-  import("./MapView").then(
-    ({ MapView }) => ({ default: MapView }),
-    () => ({ default: Frame }),
-  ),
-);
+/** The map's code is more than half of the app's, and most screens open without a map. When
+ * it can't be fetched, the page around it still works and the next map asks for it again. */
+function fetchedMap() {
+  return lazy(() =>
+    import("./MapView").then(
+      ({ MapView }) => ({ default: MapView }),
+      () => {
+        latest = fetchedMap();
+        return { default: Frame };
+      },
+    ),
+  );
+}
+let latest = fetchedMap();
 
 /** `MapView`, fetched the first time a screen shows a map. */
 export function MapView(props: Props) {
+  const [LoadedMap] = useState(() => latest);
   return (
     <Suspense fallback={<Frame {...props} />}>
       <LoadedMap {...props} />
