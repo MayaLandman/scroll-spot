@@ -3,7 +3,8 @@ import type { components } from "../api/schema";
 import type { TripDetail } from "../api/trips";
 import { clock, openingWindows } from "./hours";
 import { isoDay, tripDays, type PlannedStop } from "./trips";
-import type { Preferences } from "./itinerary";
+import type { MealSlot, Preferences } from "./itinerary";
+import { mealWindow } from "./meals";
 
 type Timing = components["schemas"]["TravelTime"];
 export type Mode = Timing["mode"];
@@ -36,6 +37,7 @@ export async function refineDay(
   mode: Mode | Mode[],
   signal: AbortSignal,
   request: Lookup = lookup,
+  slots: MealSlot[] = [],
 ): Promise<PlannedStop[]> {
   const date = tripDays(trip)[day];
   const points = list.map(({ place }) => [place.lat!, place.lon!] as [number, number]);
@@ -64,7 +66,13 @@ export async function refineDay(
     signal.throwIfAborted();
     const previous = result[i - 1].stop;
     const { place, stop } = list[i];
-    const ready = previous.visit!.end;
+    // A meal without a place yet still takes its time before moving on.
+    const ready = slots
+      .filter((slot) => slot.before === i)
+      .reduce(
+        (end, slot) => Math.max(end, slot.start) + slot.end - slot.start,
+        previous.visit!.end,
+      );
     const choices: Timing[] = [];
     for (const m of ["walk", "drive"] as const) {
       const option = streets.get(m)?.[i - 1];
@@ -96,14 +104,17 @@ export async function refineDay(
     const visit = stop.visit!;
     const duration = visit.end - visit.start;
     const arrival = ready + leg.minutes + 5;
+    // Dinner may follow the end of the day.
+    const dayEnd =
+      visit.end > prefs.end ? (mealWindow("dinner", prefs)?.end ?? prefs.end) : prefs.end;
     const windows = openingWindows(place.facts?.hours, date.getDay()) ?? [
-      { start: prefs.start, end: prefs.end },
+      { start: prefs.start, end: dayEnd },
     ];
     const locked = !prefs.rebuild && fixed.get(stop.id);
     const available = (min: number) => {
       for (const w of windows) {
         const start = Math.max(min, w.start, prefs.start, arrival);
-        if (start + duration <= Math.min(w.end, prefs.end)) return start;
+        if (start + duration <= Math.min(w.end, dayEnd)) return start;
       }
       return null;
     };

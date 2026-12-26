@@ -38,7 +38,8 @@ const trip: TripDetail = {
 };
 const dates = vi.fn(),
   add = vi.fn(),
-  map = vi.fn();
+  map = vi.fn(),
+  meal = vi.fn();
 
 function Host() {
   const { data } = useTrip(trip.id);
@@ -52,6 +53,7 @@ function Host() {
       onDates={dates}
       onAdd={add}
       onMap={map}
+      onMeal={meal}
       focusedDay={null}
     />
   );
@@ -129,6 +131,23 @@ describe("suggested itinerary", () => {
     expect(button("Build my itinerary")).toBeVisible();
     expect(put).not.toHaveBeenCalled();
     expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves time for the chosen meals and finds a place near the stop before", async () => {
+    vi.spyOn(api, "GET").mockRejectedValue(new Error("no hours"));
+    const user = show();
+    await user.click(button("Build my itinerary"));
+    const chosen = () =>
+      screen.getAllByRole("button", { name: "Choose a place to eat" }).map((e) => e.closest("li"));
+    expect(chosen().map((li) => li?.textContent)).toEqual([
+      expect.stringContaining("Lunch12:00–13:00"),
+      expect.stringContaining("Dinner19:00–20:15"),
+    ]);
+    await user.click(button("Lunch"));
+    expect(chosen()).toHaveLength(1);
+    await user.click(button("Choose a place to eat"));
+    expect(meal.mock.calls[0][0]).toBe("dinner");
+    expect(meal.mock.calls[0][1].place.id).toBe("cafe");
   });
 
   it("offers another order for a day, and says so when there is none", async () => {

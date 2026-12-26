@@ -166,6 +166,12 @@ export function Planner({ trip }: { trip: TripDetail }) {
                 focusDay(day);
                 showMap();
               }}
+              onMeal={(meal, { place }) =>
+                explore({
+                  kind: meal === "breakfast" ? "cafes" : "restaurants",
+                  near: { lat: place.lat!, lon: place.lon! },
+                })
+              }
               onAdd={() => setAdding("short")}
               onDates={() => {
                 setEditingDates(true);
