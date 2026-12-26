@@ -1,6 +1,7 @@
 import type { SavedPlace } from "../api/client";
 import type { Layout, TripDetail } from "../api/trips";
 import { openingWindows, type Window } from "./hours";
+import { isRestaurant, mealAt, mealSpec, mealWindow, type Meal } from "./meals";
 import {
   layoutOf,
   legBetween,
@@ -17,18 +18,25 @@ export interface Preferences {
   limit: number;
   includeUnknown: boolean;
   rebuild: boolean;
+  /** The meals to leave time for each day, besides the places the pace allows. */
+  meals: Meal[];
   checked?: {
     modes?: Record<number, import("./travel").Mode[]>;
     revision: number;
     days: Record<number, PlannedStop[]>;
   };
-  /** The stop IDs of each day once another suggestion was asked for, and the orders each
+  /** The visits of each day once another suggestion was asked for, and the orders each
    * day has already shown. */
   picked?: {
     revision: number;
-    days: string[][];
+    days: Pick[][];
     seen: Record<number, string[]>;
   };
+}
+/** A stop on a day, and the meal it is there for. */
+interface Pick {
+  id: string;
+  meal?: Meal;
 }
 export const defaults: Preferences = {
   start: 9 * 60,
@@ -36,13 +44,23 @@ export const defaults: Preferences = {
   limit: 5,
   includeUnknown: true,
   rebuild: false,
+  meals: ["lunch", "dinner"],
 };
-export type Reason = "noLocation" | "unknown" | "closed" | "tooShort" | "noRoom";
+export type Reason = "noLocation" | "unknown" | "closed" | "tooShort" | "noRoom" | "noMeal";
+/** Time left for a meal that has no place yet, before the stop at this index. */
+export interface MealSlot extends Window {
+  meal: Meal;
+  before: number;
+}
 export interface Proposal {
   plan: Plan;
   reasons: Map<string, Reason>;
   added: number;
   untouched: number[];
+  routes: (DayRoute | null)[];
+  slots: MealSlot[][];
+  /** The meal each stop is there for. */
+  meals: Map<string, Meal>;
 }
 
 const duration: Record<SavedPlace["category"], number> = {
@@ -103,19 +121,44 @@ export function journey(stops: PlannedStop[]) {
 }
 
 export interface Candidate {
-  item: PlannedStop;
+  id: string;
+  /** Null for a meal that has no place yet. */
+  item: PlannedStop | null;
   windows: Window[][];
   duration: number;
-  meal: boolean;
+  /** The meal it is on the day for. */
+  meal?: Meal;
+  /** The same place as each meal it can be. */
+  asMeal: Candidate[];
   fixed: boolean;
   flexibility: number;
   availableDays: number;
   reason?: Reason;
 }
 
-function candidate(item: PlannedStop, days: Date[], prefs: Preferences, keep: boolean): Candidate {
+interface Role {
+  keep?: boolean;
+  meal?: Meal;
+}
+
+function candidate(
+  item: PlannedStop,
+  days: Date[],
+  prefs: Preferences,
+  { keep, meal }: Role = {},
+): Candidate {
   const { place, stop } = item;
   const fixed = keep ? stop.visit : null;
+  if (fixed) {
+    const at = mealAt(place.category, fixed.start);
+    if (at && (at !== "breakfast" || prefs.meals.includes(at))) meal = at;
+  }
+  // A scheduled dinner keeps its time even past the end of the day.
+  const range = fixed
+    ? { start: prefs.start, end: (meal === "dinner" && mealWindow(meal, prefs)?.end) || prefs.end }
+    : meal
+      ? mealWindow(meal, prefs)
+      : prefs;
   const length = fixed ? fixed.end - fixed.start : (duration[place.category] ?? 45);
   let flexibility = 0,
     availableDays = 0,
@@ -125,13 +168,13 @@ function candidate(item: PlannedStop, days: Date[], prefs: Preferences, keep: bo
     let spans = openingWindows(place.facts?.hours, date.getDay());
     if (spans === null) {
       missing = true;
-      spans = prefs.includeUnknown || fixed ? [prefs] : [];
+      spans = range && (prefs.includeUnknown || fixed) ? [range] : [];
     }
     if (spans.length) anyOpen = true;
     const options: Window[] = [];
-    for (const span of spans) {
-      const start = Math.max(span.start, prefs.start, fixed?.start ?? 0);
-      const end = Math.min(span.end, prefs.end, fixed?.end ?? 1440);
+    for (const span of range ? spans : []) {
+      const start = Math.max(span.start, range!.start, fixed?.start ?? 0);
+      const end = Math.min(span.end, range!.end, fixed?.end ?? 1440);
       if (end - start < length) continue;
       options.push({ start, end });
       flexibility += end - start - length;
@@ -142,13 +185,14 @@ function candidate(item: PlannedStop, days: Date[], prefs: Preferences, keep: bo
   const reason = !hasPin(place)
     ? "noLocation"
     : !availableDays
-      ? missing
+      ? missing && !prefs.includeUnknown
         ? "unknown"
-        : anyOpen
+        : anyOpen || missing
           ? "tooShort"
           : "closed"
       : undefined;
   return {
+    id: stop.id,
     item,
     duration: length,
     windows,
@@ -156,9 +200,48 @@ function candidate(item: PlannedStop, days: Date[], prefs: Preferences, keep: bo
     availableDays,
     reason,
     fixed: !!fixed,
-    meal: ["restaurant", "sushi", "pizzeria"].includes(place.category),
+    meal,
+    asMeal: [],
   };
 }
+
+/** A place still to schedule. A restaurant is only ever a meal, and a café or a bakery can
+ * be breakfast or a stop like any other. */
+function toPlace(item: PlannedStop, days: Date[], prefs: Preferences): Candidate {
+  const plain = candidate(item, days, prefs);
+  const { category } = item.place;
+  plain.asMeal = prefs.meals
+    .filter((meal) => mealSpec[meal].kinds.includes(category))
+    .map((meal) => candidate(item, days, prefs, { meal }));
+  if (!isRestaurant(category) || plain.reason === "noLocation") return plain;
+  const open = plain.asMeal.filter((c) => !c.reason);
+  return {
+    ...plain,
+    availableDays: Math.max(0, ...open.map((c) => c.availableDays)),
+    flexibility: open.reduce((sum, c) => sum + c.flexibility, 0),
+    reason: open.length ? undefined : (plain.asMeal[0]?.reason ?? "noMeal"),
+  };
+}
+
+/** Time for a meal that has no place yet. */
+function mealSlot(meal: Meal, days: Date[], prefs: Preferences): Candidate {
+  const window = mealWindow(meal, prefs);
+  const fits = window && window.end - window.start >= mealSpec[meal].minutes;
+  return {
+    id: "slot:" + meal,
+    item: null,
+    windows: days.map(() => (fits ? [window] : [])),
+    duration: mealSpec[meal].minutes,
+    meal,
+    asMeal: [],
+    fixed: false,
+    flexibility: 0,
+    availableDays: 0,
+  };
+}
+
+/** How many of the places count towards the pace: a meal comes on top. */
+const paced = (order: Candidate[]) => order.filter((c) => !c.meal).length;
 
 export interface DayRoute {
   order: Candidate[];
@@ -172,15 +255,23 @@ export interface DayRoute {
 export function fit(order: Candidate[], day: number, prefs: Preferences): DayRoute | null {
   const travel: number[] = [0];
   let cost = 0;
+  let last = order[0]?.item?.place;
   for (let i = 1; i < order.length; i++) {
-    const leg = legBetween(order[i - 1].item.place, order[i].item.place);
+    const place = order[i].item?.place;
+    if (!last || !place) {
+      travel.push(5);
+      last ??= place;
+      continue;
+    }
+    const leg = legBetween(last, place);
     if (!leg) return null;
+    last = place;
     travel.push(leg.minutes + 5);
     // A change from walking to driving must not reward a detour just above 2.5 km.
     cost += leg.minutes * 0.5 + leg.km * 10 + (leg.walk ? 0 : 12);
   }
   const latest: number[] = [];
-  let deadline = prefs.end;
+  let deadline = 1440;
   for (let i = order.length - 1; i >= 0; i--) {
     const c = order[i];
     const span = c.windows[day].findLast((s) => Math.min(s.end, deadline) - c.duration >= s.start);
@@ -204,30 +295,36 @@ export function fit(order: Candidate[], day: number, prefs: Preferences): DayRou
     const earliest = firstSlot(arrival);
     if (earliest === null) return null;
     let start = earliest;
+    const category = c.item?.place.category;
+    const unplanned = !c.meal && !!category && isRestaurant(category);
     if (!c.fixed) {
       const target = c.meal
-        ? Math.max(12 * 60, lastMeal + 4 * 60)
-        : c.item.place.category === "bar"
-          ? 17 * 60
-          : 0;
+        ? mealSpec[c.meal].target
+        : unplanned
+          ? Math.max(12 * 60, lastMeal + 4 * 60)
+          : category === "bar"
+            ? 17 * 60
+            : 0;
       start = firstSlot(Math.max(arrival, target)) ?? earliest;
       start = firstSlot(Math.ceil(start / 5) * 5) ?? start;
     }
-    if (c.meal) {
+    if (unplanned) {
       cost += Math.max(0, 11 * 60 + 30 - start) * 0.5;
       cost += Math.max(0, lastMeal + 4 * 60 - start) * 0.6;
       lastMeal = start;
-    }
+    } else if (c.meal) lastMeal = start;
     // Prefer a morning café or bakery to an idle morning followed by lunch.
     // These are preferences, never substitutes for an actual opening window.
-    const category = c.item.place.category;
     if (category === "cafe" || category === "bakery") {
       cost += Math.max(0, start - 11 * 60) * 0.12;
     }
     if (category === "gelato" || category === "dessert") {
       cost += Math.max(0, 11 * 60 - start) * 0.08;
     }
-    cost += (start - arrival) * (i ? 0.07 : 0.16);
+    // Breakfast opens the day.
+    if (c.meal === "breakfast") cost += (start - prefs.start) * 0.5;
+    // A free evening before dinner is not an idle day.
+    if (c.meal !== "dinner") cost += (start - arrival) * (i ? 0.07 : 0.16);
     ready = start + c.duration;
     times.push({ start, end: ready });
   }
@@ -244,22 +341,46 @@ export function prepare(trip: TripDetail, prefs: Preferences) {
     : original.shortlist;
   const untouched: number[] = [];
   const base = original.days.map((list, index) => {
-    const order = prefs.rebuild ? [] : list.map((item) => candidate(item, days, prefs, true));
-    const route =
-      order.length > prefs.limit || order.some((c) => c.reason) ? null : fit(order, index, prefs);
-    if (!route) untouched.push(index);
-    return route;
+    const route = prefs.rebuild ? fit([], index, prefs) : keepDay(list, days, prefs, index);
+    if (!route) {
+      untouched.push(index);
+      return null;
+    }
+    // Time for each meal the day doesn't have yet, wherever it fits.
+    return prefs.meals.reduce((current, meal) => {
+      if (current.order.some((c) => c.meal === meal)) return current;
+      return bestPosition(mealSlot(meal, days, prefs), current.order, index, prefs) ?? current;
+    }, route);
   });
   const candidates = pool
-    .map((item) => candidate(item, days, prefs, false))
+    .map((item) => toPlace(item, days, prefs))
     .sort(
       (a, b) =>
         a.availableDays - b.availableDays ||
         a.flexibility - b.flexibility ||
-        Number(hasHours(b.item.place)) - Number(hasHours(a.item.place)) ||
+        Number(hasHours(b.item!.place)) - Number(hasHours(a.item!.place)) ||
         b.duration - a.duration,
     );
   return { original, pool, base, candidates, untouched };
+}
+
+/** A day the traveller has arranged, in its order. Its restaurants without a time take the
+ * meals they fit. Null when the day doesn't suit the settings. */
+function keepDay(list: PlannedStop[], days: Date[], prefs: Preferences, day: number) {
+  let order = list.map((item) => candidate(item, days, prefs, { keep: true }));
+  for (const [i, { place }] of list.entries()) {
+    if (order[i].fixed || !isRestaurant(place.category)) continue;
+    for (const meal of prefs.meals) {
+      if (!mealSpec[meal].kinds.includes(place.category)) continue;
+      if (order.some((c) => c.meal === meal)) continue;
+      const trial = order.with(i, candidate(list[i], days, prefs, { meal }));
+      if (!fit(trial, day, prefs)) continue;
+      order = trial;
+      break;
+    }
+  }
+  if (paced(order) > prefs.limit || order.some((c) => c.reason)) return null;
+  return fit(order, day, prefs);
 }
 
 /** The days as the traveller last picked them, or null when they no longer fit, for
@@ -268,21 +389,23 @@ function restore(
   base: (DayRoute | null)[],
   candidates: Candidate[],
   prefs: Preferences,
-  picked: string[][],
+  picked: Pick[][],
 ) {
-  const stops = new Map(
-    [...base.flatMap((route) => route?.order ?? []), ...candidates].map((c) => [c.item.stop.id, c]),
-  );
+  const kept = new Map(base.flatMap((route) => route?.order ?? []).map((c) => [c.id, c]));
+  const movable = new Map(candidates.map((c) => [c.id, c]));
   const routes: (DayRoute | null)[] = [];
   for (const [day, route] of base.entries()) {
-    const order = picked[day].flatMap((id) => stops.get(id) ?? []);
+    const order = picked[day].flatMap(({ id, meal }) => {
+      const c = movable.get(id);
+      return kept.get(id) ?? (meal ? c?.asMeal.find((as) => as.meal === meal) : c) ?? [];
+    });
     const next = route && fit(order, day, prefs);
     if (route && !next) return null;
     routes.push(next);
   }
-  const placed = new Set(picked.flat());
-  const left = candidates.filter((c) => !placed.has(c.item.stop.id));
-  const reasons = new Map(left.map((c) => [c.item.stop.id, c.reason ?? "noRoom"]));
+  const placed = new Set(picked.flat().map((p) => p.id));
+  const left = candidates.filter((c) => !placed.has(c.id));
+  const reasons = new Map(left.map((c) => [c.id, whyLeft(c)]));
   return { routes, reasons, added: candidates.length - left.length };
 }
 
@@ -300,10 +423,9 @@ export function propose(trip: TripDetail, prefs: Preferences): Proposal {
       .map(({ place, stop }) => ({ place, stop: { ...stop, day: null, visit: null } })),
     days: routes.map((route, day) =>
       route
-        ? route.order.map(({ item }, i) => ({
-            place: item.place,
-            stop: { ...item.stop, day, visit: route.times[i] },
-          }))
+        ? route.order.flatMap(({ item }, i) =>
+            item ? { place: item.place, stop: { ...item.stop, day, visit: route.times[i] } } : [],
+          )
         : original.days[day],
     ),
   };
@@ -332,7 +454,22 @@ export function propose(trip: TripDetail, prefs: Preferences): Proposal {
       }
     }
   }
-  return { plan, reasons, added, untouched };
+  // An empty day shows no meals: there is no stop to look for a place near.
+  const slots = routes.map((route) => {
+    if (!route?.order.some((c) => c.item)) return [];
+    let before = 0;
+    return route.order.flatMap((c, i) => {
+      if (!c.item) return { meal: c.meal!, before, ...route.times[i] };
+      before++;
+      return [];
+    });
+  });
+  const meals = new Map(
+    routes
+      .flatMap((r) => r?.order ?? [])
+      .flatMap((c) => (c.item && c.meal ? [[c.id, c.meal]] : [])),
+  );
+  return { plan, reasons, added, untouched, routes, slots, meals };
 }
 
 function arrange(base: (DayRoute | null)[], candidates: Candidate[], prefs: Preferences) {
@@ -347,6 +484,20 @@ function arrange(base: (DayRoute | null)[], candidates: Candidate[], prefs: Pref
     : balanced;
 }
 
+const whyLeft = (c: Candidate): Reason =>
+  c.reason ?? (isRestaurant(c.item!.place.category) ? "noMeal" : "noRoom");
+
+/** The cheapest place for a visit among a day's others, or null when it doesn't fit. */
+function bestPosition(c: Candidate, order: Candidate[], day: number, prefs: Preferences) {
+  let best: DayRoute | null = null;
+  if (!c.windows[day].length) return null;
+  for (let i = order.length; i >= 0; i--) {
+    const route = fit(order.toSpliced(i, 0, c), day, prefs);
+    if (route && (!best || route.cost < best.cost)) best = route;
+  }
+  return best;
+}
+
 export function insert(
   base: (DayRoute | null)[],
   candidates: Candidate[],
@@ -356,36 +507,46 @@ export function insert(
   const routes = base.slice();
   const reasons = new Map<string, Reason>();
   let added = 0;
-  for (const c of candidates) {
+  const bestDay = (c: Candidate) => {
     let best: { day: number; route: DayRoute; cost: number } | undefined;
-    if (!c.reason) {
-      for (let day = 0; day < routes.length; day++) {
-        const current = routes[day];
-        if (!current || !c.windows[day].length || current.order.length >= prefs.limit) continue;
-        if (current.order.some((other) => other.item.place.id === c.item.place.id)) continue;
-        for (let i = current.order.length; i >= 0; i--) {
-          const order = current.order.slice();
-          order.splice(i, 0, c);
-          const route = fit(order, day, prefs);
-          if (!route) continue;
-          const cost =
-            route.cost -
-            current.cost +
-            (current.order.length ? current.order.length * 18 : newDayCost);
-          if (!best || cost < best.cost) best = { day, route, cost };
-        }
-      }
+    for (let day = 0; day < routes.length; day++) {
+      const current = routes[day];
+      if (!current) continue;
+      if (!c.meal && paced(current.order) >= prefs.limit) continue;
+      if (current.order.some((other) => other.item?.place.id === c.item!.place.id)) continue;
+      // A meal's place takes the time left for that meal.
+      const order = c.meal
+        ? current.order.filter((other) => other.item || other.meal !== c.meal)
+        : current.order;
+      if (c.meal && order.some((other) => other.meal === c.meal)) continue;
+      const route = bestPosition(c, order, day, prefs);
+      if (!route) continue;
+      const empty = !current.order.some((other) => other.item);
+      const load = c.meal ? (empty ? 30 : 0) : paced(current.order) * 18;
+      const cost = route.cost - current.cost + load + (empty ? newDayCost : 0);
+      if (!best || cost < best.cost) best = { day, route, cost };
     }
+    return best;
+  };
+  // Meals come last, to be near the places of their day.
+  const meals = candidates.filter((c) => c.asMeal.length);
+  for (const c of [...candidates.filter((c) => !c.asMeal.length), ...meals]) {
+    const options = c.reason
+      ? []
+      : c.asMeal.filter((as) => !as.reason).flatMap((as) => bestDay(as) ?? []);
+    const best =
+      options.sort((a, b) => a.cost - b.cost)[0] ??
+      (c.reason || isRestaurant(c.item!.place.category) ? undefined : bestDay(c));
     if (best) {
       routes[best.day] = best.route;
       added++;
     } else {
-      reasons.set(c.item.stop.id, c.reason ?? "noRoom");
+      reasons.set(c.id, whyLeft(c));
     }
   }
   const cost = routes.reduce((total, route) => {
     if (!route) return total;
-    const n = route.order.length;
+    const n = paced(route.order);
     return total + route.cost + 9 * n * (n - 1);
   }, 0);
   return { routes, reasons, added, cost };

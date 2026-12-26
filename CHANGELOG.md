@@ -18,6 +18,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - The branches of a chain named in one long video stay separate places, and so do Hebrew names that share a number ("כיכר 44", "בר 44"). A Hebrew name written without its geresh is the same name ("גירף", "ג'ירף"). Videos analysed before are read again.
 - Hebrew text on the screen is read line by line, without the picture behind it: 78 of 100 test titles, where 12 were read before. It stays optional and its setup is now in the README. Videos analysed before are read again.
 - "Add a place" stays available once a trip has places, beside the itinerary action and in the unsaved itinerary draft. A place added from the draft is planned into it and its opening hours are checked.
+- A place Google describes first as a steakhouse, or by its kitchen, is saved as a restaurant, not as a bar for the bar in it. Places already saved keep their category.
 - Downgrading migration 0011 maps manual Statue of Liberty artwork to the previous skyline artwork and clears automatic Liberty selections so the earlier app can still read every trip.
 - Places are pinned again where the map lookup had become too strict: a chain with several branches in the city, a venue OpenStreetMap holds twice, a city the map names in its own language ("Roma" for Rome), and an address the map writes in another script. The address in the video still picks the branch, and a branch the map does not know is pinned at its address, marked as approximate.
 - Changes made at the same time are all kept. Notes or stops saved while the app chose a trip's cover, translated it or looked up its destination were overwritten, and so was "not for this list" chosen while the lists were being read. A list unlinked while it is read stays unlinked.
@@ -36,6 +37,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 ### Added
 - `scrollspot eval` measures whether each place was pinned at the right branch, not only named: labels can hold a verified pin and names in other scripts. Results come by language, with 95% intervals and the wrong pins that were not marked for review. Web research stays off unless `--research` is given, since it costs more.
 - `SCROLLSPOT_HEBREW_WHISPER_MODEL`, an optional free model for Hebrew speech only. On 50 recordings ivrit.ai's Whisper got 23% of the words wrong, and `small` 53%.
+- **Meals in an automatic route**: choose breakfast, lunch and dinner. Saved restaurants fill the chosen meals and don't count towards the pace, and those beyond them stay on the shortlist. Time is left for a meal with no place yet, with a search nearby.
 - **"Another suggestion" on each day of an automatic route**: places left out come in first, then the next best order, and after the last one the first comes round again. Other days and visits already scheduled stay as they are, and nothing is saved until approved.
 - Multi-destination trips, city and category bulk selection, illustrated trip cards and automatic opening-hour checks with save actions at both ends of the preview.
 - A local per-owner SQLite report for repeated analyses and video mentions.
