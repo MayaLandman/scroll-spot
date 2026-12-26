@@ -45,7 +45,7 @@ flowchart LR
     api[api<br/>routers, schemas] --> services
     cli[cli / worker] --> services
     services[services<br/>pipeline, jobs, evaluate] --> domain
-    adapters[adapters<br/>db, queue, llm, media, scraper, geocoding] -. implement ports .-> domain
+    adapters[adapters<br/>db, queue, llm, media, scraper, maps] -. implement ports .-> domain
     bootstrap[bootstrap<br/>composition root] --> adapters & services
     domain[domain<br/>models, ports, verification]
 ```
@@ -59,12 +59,12 @@ Dependencies point inwards. `domain` holds the models, the rules that need no I/
 | `adapters/scraper` | URL or local file to a `Post`: media, caption, hashtags, location tag, top comments. |
 | `adapters/media` | Audio and transcription, scene-based frame selection with near-duplicate removal, OCR, novelty ranking. |
 | `adapters/llm` | One class per backend behind the same `extract()` interface; shared slicing and merging in `base.py`. |
-| `adapters/geocoding` | Query ladder from specific to loose, Google Places or Nominatim. |
+| `adapters/maps` | Finding places: a query ladder from specific to loose, on Google Places or Nominatim. Also Google Maps lists, routes and Wikipedia. |
 | `adapters/db` | SQLAlchemy tables, repositories and Alembic migrations. |
 | `adapters/queue` | `ThreadQueue` and `RedisQueue`. |
 | `api` | App factory, routers, request schemas, dependencies (including the current user), serving the built web app. |
 
-The frontend is organized by feature (`analyze`, `lists`, `guided`, `share`) on top of a typed API client generated from the backend's OpenAPI schema, so a renamed field breaks the TypeScript build instead of production.
+The frontend is organized by feature (`analyze`, `lists`, `trips`, `google`, `guided`, `account`, `search`, `share`; [what each does](features.md)) on top of a typed API client generated from the backend's OpenAPI schema, so a renamed field breaks the TypeScript build instead of production.
 
 ## Lifecycle of one request
 
@@ -168,5 +168,5 @@ CI runs ruff, mypy and the tests on Python 3.11 to 3.13 with an 85% coverage gat
 ## Known limits and next steps
 
 - **Google Maps saved lists have no public API.** The guided flow opens each place for the user to save, then tracks it. A browser extension working in the user's own Google Maps tab is the next step. See [ADR 0006](decisions/0006-google-maps-lists.md).
-- **One local user.** Tables carry an `owner` and the API resolves the user in a single dependency (`api/deps.py`), so Google sign-in plugs in there.
+- **No usage limits.** Every request belongs to an owner, resolved in a single dependency (`api/deps.py`), which is where a limit per user would go.
 - **Platforms change.** Downloads depend on yt-dlp staying current, and some posts need browser cookies.
