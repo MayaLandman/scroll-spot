@@ -1,7 +1,8 @@
 import type { JobSummary } from "../api/client";
 
 /** The latest videos to offer again: each video once, by its newest search (it is searched
- * again for every language and every retry), without the one already open. */
+ * again for every language and every retry), without the one already open. `jobs` come newest
+ * first, as the server lists them. */
 export function latestVideos(
   jobs: JobSummary[],
   openId: string | null,

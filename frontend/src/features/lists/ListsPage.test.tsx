@@ -79,7 +79,7 @@ vi.mock("../../api/google", () => ({
   useListByUrl: () => () => null,
   useInLists: () => () => null,
 }));
-vi.mock("../google/GoogleLists", () => ({ GoogleLists: () => null }));
+vi.mock("../google/GoogleLists", () => ({ GoogleLists: () => <p>Linked lists</p> }));
 vi.mock("../google/SaveToGoogle", () => ({
   SaveToGoogleButton: ({ label, ids, name }: { label?: string; ids: string[]; name?: string }) => (
     <button type="button" data-ids={ids.join(",")} aria-label={name}>
@@ -131,6 +131,37 @@ describe("collection-first library", () => {
     await user.click(screen.getByRole("button", { name: "Details about Roscioli" }));
     expect(screen.getByRole("dialog", { name: "Roscioli" })).toBeInTheDocument();
     expect(screen.getByRole("article", { name: "Roscioli" })).toBeInTheDocument();
+  });
+
+  it("opens a short city with its places showing, and a longer one by kind", () => {
+    const rome = ["A", "B", "C", "D"].map((id) => place(id, "cafe", "Rome", "IT"));
+    const kindOf = (name: string) =>
+      screen.getByRole("article", { name, hidden: true }).closest("details");
+    collection = rome;
+    const { unmount } = show();
+    expect(kindOf("A")).toHaveAttribute("open");
+    unmount();
+    collection = [...rome, place("E", "cafe", "Rome", "IT")];
+    show();
+    expect(kindOf("A")).not.toHaveAttribute("open");
+  });
+
+  it("says once that a search found nothing", async () => {
+    const user = userEvent.setup();
+    show();
+    await user.type(screen.getByRole("searchbox"), "zzzz");
+    expect(
+      screen.getByText("No place, city or country by that name in your lists."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Nothing matches these filters just yet.")).toBeNull();
+  });
+
+  it("loads the Google Maps tools only once they are opened", async () => {
+    const user = userEvent.setup();
+    show();
+    expect(screen.queryByText("Linked lists")).toBeNull();
+    await user.click(screen.getByRole("heading", { name: "My lists in Google Maps" }));
+    expect(await screen.findByText("Linked lists")).toBeInTheDocument();
   });
 
   it("keeps city and search filters when switching views and can clear them", async () => {
