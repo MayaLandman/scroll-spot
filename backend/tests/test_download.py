@@ -18,6 +18,14 @@ from scrollspot.domain.models import Platform
         ("https://youtu.be/abc", Platform.YOUTUBE),
         ("https://www.youtube.com/shorts/abc", Platform.YOUTUBE),
         ("https://vimeo.com/1", Platform.OTHER),
+        ("https://m.youtube.com/watch?v=abc", Platform.YOUTUBE),
+        # Another site that only has the name in its address.
+        ("https://tiktok.com.example.org/@a/video/1", Platform.OTHER),
+        ("https://nottiktok.com/@a/video/1", Platform.OTHER),
+        ("http://127.0.0.1/tiktok.com/t/x", Platform.OTHER),
+        ("https://www.tiktok.com@10.0.0.1/@a/video/1", Platform.OTHER),
+        ("ftp://www.tiktok.com/@a/video/1", Platform.OTHER),
+        ("http://[bad/", Platform.OTHER),
     ],
 )
 def test_detect_platform(url: str, platform: Platform) -> None:
@@ -111,13 +119,114 @@ def test_resolve_short_url_follows_redirect() -> None:
             )
         return httpx.Response(200)
 
-    client = httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=True)
+    client = httpx.Client(transport=httpx.MockTransport(handler))
     url = download.resolve_short_url("https://vt.tiktok.com/ZSabc/", client)
     assert url == "https://www.tiktok.com/@chef/photo/99"
     assert download._alternate_urls(url) == ["https://www.tiktok.com/@chef/video/99"]
     assert download.resolve_short_url("https://www.tiktok.com/@a/video/1") == (
         "https://www.tiktok.com/@a/video/1"
     )
+
+
+def test_a_share_link_is_followed_only_within_its_site() -> None:
+    import httpx
+
+    asked: list[str] = []
+    leads_to = {
+        "https://vt.tiktok.com/out/": "http://169.254.169.254/latest/meta-data/",
+        "https://tiktok.com/@a/video/1": "https://www.tiktok.com/@a/video/1?_r=1",
+        "https://www.instagram.com/share/reel/x": "/reel/Cabc/?igsh=1",
+        "https://www.instagram.com/share/reel/y": "/accounts/login/?next=/share/reel/y",
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        asked.append(str(request.url))
+        to = leads_to.get(str(request.url))
+        return httpx.Response(302, headers={"Location": to}) if to else httpx.Response(200)
+
+    # Not even a client that follows redirects by itself leaves the site.
+    client = httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=True)
+    out = "https://vt.tiktok.com/out/"
+    assert download.resolve_short_url(out, client) == out
+    assert asked == [out]
+    assert download.resolve_short_url("https://tiktok.com/@a/video/1", client) == (
+        "https://www.tiktok.com/@a/video/1"
+    )
+    assert download.resolve_short_url("https://www.instagram.com/share/reel/x", client) == (
+        "https://www.instagram.com/reel/Cabc/"
+    )
+    login = "https://www.instagram.com/share/reel/y"
+    assert download.resolve_short_url(login, client) == login
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://127.0.0.1:8000/api/health",
+        "http://169.254.169.254/latest/meta-data/",
+        "https://vimeo.com/1",
+        "file:///etc/passwd",
+    ],
+)
+def test_a_shared_link_to_any_other_address_is_not_opened(
+    url: str, monkeypatch, tmp_path: Path, settings
+) -> None:
+    monkeypatch.setattr(download, "download_post", lambda *a, **k: pytest.fail("opened"))
+    with pytest.raises(DownloadError, match="Only TikTok, Instagram and YouTube"):
+        download.download_shared_post(url, tmp_path, settings)
+
+
+def test_the_server_reads_only_shared_posts_and_the_command_line_any(settings) -> None:
+    from scrollspot.bootstrap import make_pipeline
+
+    assert make_pipeline(settings, shared=True).stages.downloader is download.download_shared_post
+    assert make_pipeline(settings).stages.downloader is download.download_post
+
+
+def test_the_api_analyses_with_the_shared_pipeline(make_app) -> None:
+    pipeline = make_app().state.container.job_service.pipelines("he")
+    assert pipeline.stages.downloader is download.download_shared_post
+
+
+@pytest.mark.parametrize(
+    ("url", "extractor"),
+    [
+        ("https://www.tiktok.com/@a/video/7000000000000000000", "TikTok"),
+        ("https://vt.tiktok.com/ZSabc/", "vm.tiktok"),
+        ("https://www.instagram.com/reel/Cxyz/", "Instagram"),
+        ("https://www.instagram.com/p/Cxyz/", "Instagram"),
+        ("https://youtu.be/dQw4w9WgXcQ", "youtube"),
+        ("https://www.youtube.com/shorts/dQw4w9WgXcQ", "youtube"),
+        # A redirect to anywhere, a whole channel and a whole profile: nothing reads them.
+        ("https://www.youtube.com/redirect?q=http://127.0.0.1/", None),
+        ("https://www.youtube.com/@channel", None),
+        ("https://www.tiktok.com/@user", None),
+        ("http://127.0.0.1/", None),
+    ],
+)
+def test_yt_dlp_reads_single_posts_only(url, extractor, settings, tmp_path) -> None:
+    import yt_dlp
+
+    with yt_dlp.YoutubeDL(download._ydl_options(settings, tmp_path, False)) as ydl:
+        chosen = next((ie for ie in ydl._ies.values() if ie.suitable(url)), None)
+        assert (chosen.IE_NAME if chosen else None) == extractor
+
+
+def test_a_video_shared_from_a_playlist_downloads_only_the_video(
+    monkeypatch, tmp_path: Path, settings
+) -> None:
+    import yt_dlp
+
+    asked: list[str] = []
+
+    class Recording(FakeYDL):
+        def extract_info(self, url, download=True):
+            asked.append(url)
+            return super().extract_info(url, download)
+
+    monkeypatch.setattr(yt_dlp, "YoutubeDL", Recording)
+    download.download_post("https://www.youtube.com/watch?v=abc&list=PL1", tmp_path, settings)
+    assert asked == ["https://youtube.com/watch?v=abc"]
 
 
 def test_error_message_is_clean_and_has_hint(monkeypatch, tmp_path: Path, settings) -> None:

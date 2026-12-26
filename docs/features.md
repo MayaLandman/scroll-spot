@@ -6,7 +6,7 @@ The features the app has today, by the way a person meets them. Read this before
 
 Code: `features/analyze`, `services/pipeline.py`, `adapters/llm`, `adapters/media`.
 
-- **Input.** One field on the home screen takes one or several links (TikTok, Instagram, YouTube), or a name to look for in the saved places. On Android the app is in the share sheet, and on iOS a Shortcut opens `/share?url=…`. A Google Maps list shared the same way is linked instead (section 4).
+- **Input.** One field on the home screen takes one or several links (TikTok, Instagram, YouTube), or a name to look for in the saved places. On Android the app is in the share sheet, and on iOS a Shortcut opens `/share?url=…`. A Google Maps list shared the same way is linked instead (section 4). Links to other sites, and to a whole channel, profile or playlist, are not analysed.
 - **What is read.** The caption, hashtags and location tag, the speech (Whisper), the text on screen (OCR, with optional Hebrew) and selected frames. A language model turns them into places: name, kind, city, a hint of the address, why it is recommended, and the words that name it.
 - **Live progress.** Places from the caption show first, and each one is pinned as soon as it is found.
 - **Pinning.** The map is asked by name, address and city, from specific to loose. An address in the video picks the right branch of a chain. When the name is not on the map, the pin goes to the address or landmark the video gave, marked as approximate.

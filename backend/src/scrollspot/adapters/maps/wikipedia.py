@@ -62,8 +62,9 @@ class Wikipedia:
 
     @staticmethod
     def _linked(link: str | None) -> tuple[str, str] | None:
+        # The language becomes part of the address asked, so only letters are one.
         wiki, _, title = (link or "").partition(":")
-        return (wiki, title) if wiki and title and len(wiki) <= 3 else None
+        return (wiki, title) if title and re.fullmatch(r"[a-z]{2,3}", wiki) else None
 
     def _near(
         self, name: str, lat: float, lon: float, wikis: tuple[str, ...]
