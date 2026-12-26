@@ -57,7 +57,7 @@ export function Welcome({
       {cities.length > 0 && (
         <section className="space-y-3 border-t border-hairline pt-6">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="!font-sans text-[21px] font-bold">{x.readyTitle}</h2>
+            <h2 className="text-[21px] font-bold">{x.readyTitle}</h2>
             <Link
               to="/lists"
               className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-accent hover:underline"

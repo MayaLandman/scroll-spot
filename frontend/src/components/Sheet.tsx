@@ -12,7 +12,11 @@ function focusable(panel: HTMLDivElement): HTMLElement[] {
       "a[href], button, input, select, textarea, iframe, [tabindex]",
     ),
   ).filter((element) => {
-    if (element.tabIndex < 0 || element.matches(":disabled") || element.closest("[hidden], [inert]"))
+    if (
+      element.tabIndex < 0 ||
+      element.matches(":disabled") ||
+      element.closest("[hidden], [inert]")
+    )
       return false;
     for (let current: HTMLElement | null = element; current; current = current.parentElement) {
       const style = getComputedStyle(current);
@@ -115,7 +119,7 @@ export function Sheet({
         <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-hairline sm:hidden" aria-hidden />
         <div className="mb-3 flex items-center justify-between">
           <span className="flex items-center gap-1">
-            <h2 className="font-display text-[20px] font-semibold">{title}</h2>
+            <h2 className="text-[20px] font-semibold">{title}</h2>
             {aside}
           </span>
           <button
