@@ -25,6 +25,7 @@ from scrollspot.adapters.db import (
 )
 from scrollspot.adapters.db.engine import MIGRATIONS
 from scrollspot.adapters.db.tables import ResultRow
+from scrollspot.domain.covers import COVER_NAMES
 from scrollspot.domain.jobs import Job, JobOptions, JobStatus
 from scrollspot.domain.library import NewPlace
 from scrollspot.domain.models import ExtractionResult, Platform, Post, ResolvedPlace
@@ -311,7 +312,44 @@ def test_downgrade_restores_a_cover_supported_by_the_previous_version(engine: En
         Trip(destination=Destination(label="Paris"), cover="eiffel", cover_chosen_for="by hand"),
         owner="guest:2",
     )
+    automatic = trips.save(
+        Trip(
+            destination=Destination(label="New York"),
+            cover="liberty",
+            cover_chosen_for="automatic",
+        )
+    )
     plain = trips.save(Trip(destination=Destination(label="Rome")))
+    # Freeze the 0010 cover vocabulary, not the current model's supported list.
+    legacy_covers = {
+        "lemons",
+        "colosseum",
+        "fuji",
+        "eiffel",
+        "oranges",
+        "sagrada",
+        "amphora",
+        "lotus",
+        "cactus",
+        "palm",
+        "sardines",
+        "sun",
+        "frangipani",
+        "phonebox",
+        "skyline",
+        "pomegranate",
+        "hat",
+        "houses",
+        "pyramids",
+        "olives",
+        "peaks",
+        "balloon",
+        "canal",
+        "ski",
+        "beach",
+        "grapes",
+    }
+    assert set(COVER_NAMES) == legacy_covers | {"liberty"}
     cfg = Config()
     cfg.set_main_option("script_location", str(MIGRATIONS))
     with engine.begin() as conn:
@@ -328,8 +366,10 @@ def test_downgrade_restores_a_cover_supported_by_the_previous_version(engine: En
         assert covers == {
             liberty.id: ("skyline", "by hand"),
             other.id: ("eiffel", "by hand"),
+            automatic.id: (None, None),
             plain.id: (None, None),
         }
+        assert all(cover is None or cover in legacy_covers for cover, _ in covers.values())
 
     # Upgrading again can read the retained trips; only the documented extra destinations
     # and the unsupported artwork were lost.
@@ -341,6 +381,9 @@ def test_downgrade_restores_a_cover_supported_by_the_previous_version(engine: En
     assert restored.additional_destinations == []
     assert restored.cover == "skyline" and restored.cover_chosen_for == "by hand"
     assert trips.get(other.id, "guest:2") is not None
+    restored_auto = trips.get(automatic.id)
+    assert restored_auto is not None
+    assert restored_auto.cover is None and restored_auto.cover_chosen_for is None
 
 
 def _new_place(name: str, source: str) -> NewPlace:
