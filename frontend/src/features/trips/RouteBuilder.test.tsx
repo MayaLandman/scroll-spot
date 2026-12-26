@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -57,7 +57,7 @@ function Host() {
   );
 }
 
-function show(data = trip) {
+function open(data = trip) {
   const client = createQueryClient();
   client.setDefaultOptions({ queries: { retry: false, staleTime: Infinity } });
   client.setQueryData(tripKeys.trip(trip.id), data);
@@ -68,8 +68,9 @@ function show(data = trip) {
       </I18nProvider>
     </QueryClientProvider>,
   );
-  return userEvent.setup();
+  return { client, user: userEvent.setup() };
 }
+const show = (data = trip) => open(data).user;
 const button = (name: string) => screen.getByRole("button", { name });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -87,6 +88,44 @@ describe("suggested itinerary", () => {
     const user = show({ ...trip, stops: [], places: [] });
     await user.click(button("Add a place"));
     expect(add).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["with dates", trip],
+    ["without dates", { ...trip, start_date: null, end_date: null }],
+  ])("keeps adding places at hand once the trip has one, %s", async (_name, data) => {
+    const user = show(data);
+    await user.click(button("Add a place"));
+    expect(add).toHaveBeenCalledOnce();
+  });
+
+  it("plans a place added from the draft and looks up its hours", async () => {
+    const get = vi.spyOn(api, "GET").mockRejectedValue(new Error("no hours"));
+    const { client, user } = open();
+    await user.click(button("Build my itinerary"));
+    await user.click(button("Add a place"));
+    expect(add).toHaveBeenCalledOnce();
+    act(() => {
+      client.setQueryData(tripKeys.trip(trip.id), {
+        ...trip,
+        updated_at: 2,
+        places: [
+          ...trip.places,
+          savedPlace({ id: "museum", name: "Museum", lat: 41.9, lon: 12.48 }),
+        ],
+        stops: [...trip.stops, { id: "s2", day: null, place_id: "museum", visit: null }],
+      });
+    });
+    expect(await screen.findByText("2 of 2 places on the itinerary")).toBeVisible();
+    await waitFor(() => expect(button("Save itinerary")).toBeEnabled());
+    // Each place is asked about once: the first is not looked up again.
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(get).toHaveBeenLastCalledWith(
+      "/api/places/{place_id}/details",
+      expect.objectContaining({
+        params: { path: { place_id: "museum" }, query: { lang: "en" } },
+      }),
+    );
   });
 
   it("supports keyboard selection and dismisses uncommitted time changes", async () => {
@@ -180,6 +219,7 @@ describe("suggested itinerary", () => {
     const user = show();
     await user.click(button("Build my itinerary"));
     expect(button("Save itinerary")).toBeDisabled();
+    expect(button("Add a place")).toBeEnabled();
     await user.click(screen.getByText("Discard preview"));
     await user.click(button("Build my itinerary"));
     expect(button("Save itinerary")).toBeEnabled();
