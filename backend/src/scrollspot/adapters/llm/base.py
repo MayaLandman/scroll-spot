@@ -13,8 +13,10 @@ from typing import Any
 
 from PIL import Image
 
+from scrollspot.domain.library import house_numbers
 from scrollspot.domain.models import Frame, Place
 from scrollspot.domain.names import place_key
+from scrollspot.domain.verify import MISMATCH_BELOW, name_similarity
 
 log = logging.getLogger(__name__)
 
@@ -44,16 +46,35 @@ def encode_image(frame: Frame, max_side: int = 768) -> dict[str, Any]:
     }
 
 
+def _other_branch(a: Place, b: Place) -> bool:
+    """Whether two places of one name are plainly two branches: in different cities, or at
+    different house numbers. A hint without a number ("Trastevere") tells nothing."""
+    cities = name_similarity(a.city, b.city) if a.city and b.city else None
+    if cities is not None and cities < MISMATCH_BELOW:
+        return True
+    x, y = house_numbers(a.address_hint), house_numbers(b.address_hint)
+    return bool(x and y) and not x & y
+
+
 def merge_places(groups: Sequence[Sequence[Place]]) -> list[Place]:
-    """Merge places reported by several calls, keeping the most confident version."""
-    merged: dict[str, Place] = {}
+    """Merge places reported by several calls, keeping the most confident version. The
+    branches of a chain stay apart."""
+    merged: list[Place] = []
     for group in groups:
         for place in group:
             k = place_key(place.name)
-            current = merged.get(k)
-            if current is None:
-                merged[k] = place.model_copy(deep=True)
+            at = next(
+                (
+                    i
+                    for i, p in enumerate(merged)
+                    if place_key(p.name) == k and not _other_branch(p, place)
+                ),
+                None,
+            )
+            if at is None:
+                merged.append(place.model_copy(deep=True))
                 continue
+            current = merged[at]
             best = place if place.confidence > current.confidence else current
             other = current if best is place else place
             combined = best.model_copy(deep=True)
@@ -63,8 +84,8 @@ def merge_places(groups: Sequence[Sequence[Place]]) -> list[Place]:
             if len(other.why) > len(combined.why):
                 combined.why = other.why
             combined.evidence = sorted(set(combined.evidence) | set(other.evidence))
-            merged[k] = combined
-    return sorted(merged.values(), key=lambda p: (p.timestamp is None, p.timestamp or 0))
+            merged[at] = combined
+    return sorted(merged, key=lambda p: (p.timestamp is None, p.timestamp or 0))
 
 
 def image_groups(frames: Sequence[Frame], per_call: int, max_calls: int = 4) -> list[list[Frame]]:

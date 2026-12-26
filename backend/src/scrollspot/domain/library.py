@@ -275,7 +275,7 @@ def _numbered_address(address: str | None) -> str | None:
     return " ".join(re.findall(r"\w+", address.casefold()))
 
 
-def _house_numbers(address: str | None) -> set[str]:
+def house_numbers(address: str | None) -> set[str]:
     """The numbers in an address but its postcode. Every map writes the rest its own way."""
     return set(re.findall(r"(?<!\d)\d{1,4}(?!\d)", address or ""))
 
@@ -345,7 +345,7 @@ class SavedPlace(PlaceFields):
         if self.google_place_id and new.google_place_id:
             return self.google_place_id == new.google_place_id
         if self.lat is None or self.lon is None or new.lat is None or new.lon is None:
-            a, b = _house_numbers(self.address), _house_numbers(new.address)
+            a, b = house_numbers(self.address), house_numbers(new.address)
             return not a or not b or not a.isdisjoint(b)
         return metres((self.lat, self.lon), (new.lat, new.lon)) <= BRANCH_METRES
 

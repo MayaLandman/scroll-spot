@@ -11,10 +11,14 @@ _GENERIC = re.compile(r"\b(the|ristorante|trattoria|osteria|pizzeria|bar|cafe|ca
 def place_key(name: str) -> str:
     """A name reduced to what identifies it: no accents, case, punctuation or words like
     "trattoria", so "Trattoria Da Enzo" and "da enzo" match. Names in other scripts are
-    compared as written, lowercased."""
-    text = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
+    compared as written, lowercased: a number alone is not what is left of "כיכר 44"."""
+    plain = unicodedata.normalize("NFKD", name)
+    text = plain.encode("ascii", "ignore").decode().lower()
     text = _GENERIC.sub(" ", text)
-    return re.sub(r"[^a-z0-9]+", "", text) or name.strip().lower()
+    key = re.sub(r"[^a-z0-9]+", "", text)
+    if key.isdigit() and any(c.isalpha() and not c.isascii() for c in plain):
+        return name.strip().lower()
+    return key or name.strip().lower()
 
 
 def city_country(address: str | None) -> tuple[str | None, str | None]:

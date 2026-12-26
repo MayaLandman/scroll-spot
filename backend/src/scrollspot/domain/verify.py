@@ -20,6 +20,7 @@ from collections.abc import Sequence
 from difflib import SequenceMatcher
 
 from scrollspot.domain.models import ResolvedPlace
+from scrollspot.domain.transliteration import sounds_like
 
 GENERIC = set(
     "the ristorante restaurant trattoria osteria pizzeria pizza bar caffe cafe coffee "  # noqa: SIM905
@@ -29,6 +30,7 @@ GENERIC = set(
 )
 FAR_KM = 50
 MISMATCH_BELOW = 0.5
+SOUNDS_ALIKE = 0.6
 
 
 def _script(text: str) -> str:
@@ -45,6 +47,9 @@ def _tokens(text: str) -> list[str]:
     to Latin letters, a Hebrew name was left with its numbers only."""
     decomposed = unicodedata.normalize("NFKD", text)
     plain = "".join(c for c in decomposed if not unicodedata.combining(c)).casefold()
+    # Hebrew writes a sound or an abbreviation with a mark ("ג'ירף", "חב״ד") that is often
+    # left out, and is never where a word ends.
+    plain = re.sub(r"(?<=[א-ת])['’׳\"”״](?=[א-ת])", "", plain)
     return [t for t in re.findall(r"[^\W_]+", plain) if t not in GENERIC]
 
 
@@ -73,6 +78,19 @@ def name_similarity(a: str, b: str) -> float | None:
     overlap = shared / min(len(ta), len(tb))
     jaccard = shared / (len(ta) + len(tb) - shared)
     return round(0.85 * overlap + 0.15 * jaccard, 2)
+
+
+def sound_alike(a: str, b: str) -> bool | None:
+    """Whether two names in different scripts share the sound of the whole or of one
+    distinctive word ("רוסקיולי", "Salumeria Roscioli"). None when they are in one script,
+    or too short to tell."""
+    if _script(a) == _script(b):
+        return None
+    ta, tb = _tokens(a), _tokens(b)
+    pairs = [(" ".join(ta), " ".join(tb))]
+    pairs += [(x, y) for x in ta for y in tb if min(len(x), len(y)) >= 3]
+    scores = [s for x, y in pairs if (s := sounds_like(x, y)) is not None]
+    return max(scores) >= SOUNDS_ALIKE if scores else None
 
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
