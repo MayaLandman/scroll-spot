@@ -22,6 +22,13 @@ export interface Preferences {
     revision: number;
     days: Record<number, PlannedStop[]>;
   };
+  /** The stop IDs of each day once another suggestion was asked for, and the orders each
+   * day has already shown. */
+  picked?: {
+    revision: number;
+    days: string[][];
+    seen: Record<number, string[]>;
+  };
 }
 export const defaults: Preferences = {
   start: 9 * 60,
@@ -95,7 +102,7 @@ export function journey(stops: PlannedStop[]) {
   return { km, minutes };
 }
 
-interface Candidate {
+export interface Candidate {
   item: PlannedStop;
   windows: Window[][];
   duration: number;
@@ -153,7 +160,7 @@ function candidate(item: PlannedStop, days: Date[], prefs: Preferences, keep: bo
   };
 }
 
-interface DayRoute {
+export interface DayRoute {
   order: Candidate[];
   times: Window[];
   cost: number;
@@ -162,7 +169,7 @@ interface DayRoute {
 /** Work backwards for the latest feasible start at each stop, then forward for the
  * actual times. A meal can wait for lunch without crowding out a later closing time.
  * Existing appointments have a single exact window. All travel includes a 5 min buffer. */
-function fit(order: Candidate[], day: number, prefs: Preferences): DayRoute | null {
+export function fit(order: Candidate[], day: number, prefs: Preferences): DayRoute | null {
   const travel: number[] = [0];
   let cost = 0;
   for (let i = 1; i < order.length; i++) {
@@ -227,10 +234,9 @@ function fit(order: Candidate[], day: number, prefs: Preferences): DayRoute | nu
   return { order, times, cost };
 }
 
-/** Insert the least flexible visits first. Compare every position on every feasible
- * day by extra travel, idle time and day load. A bounded daily limit keeps insertion
- * cheap. Nothing moves in the saved trip until the user approves the preview. */
-export function propose(trip: TripDetail, prefs: Preferences): Proposal {
+/** What a plan starts from: the days that stay as they are, and the stops still to place,
+ * least flexible first. */
+export function prepare(trip: TripDetail, prefs: Preferences) {
   const days = tripDays(trip);
   const original = planOf(trip);
   const pool = prefs.rebuild
@@ -253,16 +259,41 @@ export function propose(trip: TripDetail, prefs: Preferences): Proposal {
         Number(hasHours(b.item.place)) - Number(hasHours(a.item.place)) ||
         b.duration - a.duration,
     );
-  // Spreading the first two neighbours over two days can strand the next town.
-  // Also try keeping neighbours together. Compare the completed plans on the
-  // same criteria, with the number of feasible visits taking priority.
-  const balanced = insert(base, candidates, prefs, 0);
-  const grouped = days.length > 1 ? insert(base, candidates, prefs, 65) : balanced;
+  return { original, pool, base, candidates, untouched };
+}
+
+/** The days as the traveller last picked them, or null when they no longer fit, for
+ * example after opening hours arrived. */
+function restore(
+  base: (DayRoute | null)[],
+  candidates: Candidate[],
+  prefs: Preferences,
+  picked: string[][],
+) {
+  const stops = new Map(
+    [...base.flatMap((route) => route?.order ?? []), ...candidates].map((c) => [c.item.stop.id, c]),
+  );
+  const routes: (DayRoute | null)[] = [];
+  for (const [day, route] of base.entries()) {
+    const order = picked[day].flatMap((id) => stops.get(id) ?? []);
+    const next = route && fit(order, day, prefs);
+    if (route && !next) return null;
+    routes.push(next);
+  }
+  const placed = new Set(picked.flat());
+  const left = candidates.filter((c) => !placed.has(c.item.stop.id));
+  const reasons = new Map(left.map((c) => [c.item.stop.id, c.reason ?? "noRoom"]));
+  return { routes, reasons, added: candidates.length - left.length };
+}
+
+/** Insert the least flexible visits first. Compare every position on every feasible
+ * day by extra travel, idle time and day load. A bounded daily limit keeps insertion
+ * cheap. Nothing moves in the saved trip until the user approves the preview. */
+export function propose(trip: TripDetail, prefs: Preferences): Proposal {
+  const { original, pool, base, candidates, untouched } = prepare(trip, prefs);
+  const picked = prefs.picked?.revision === trip.updated_at ? prefs.picked.days : null;
   const { routes, reasons, added } =
-    grouped.added > balanced.added ||
-    (grouped.added === balanced.added && grouped.cost < balanced.cost)
-      ? grouped
-      : balanced;
+    (picked && restore(base, candidates, prefs, picked)) ?? arrange(base, candidates, prefs);
   const plan: Plan = {
     shortlist: pool
       .filter((item) => reasons.has(item.stop.id))
@@ -304,7 +335,19 @@ export function propose(trip: TripDetail, prefs: Preferences): Proposal {
   return { plan, reasons, added, untouched };
 }
 
-function insert(
+function arrange(base: (DayRoute | null)[], candidates: Candidate[], prefs: Preferences) {
+  // Spreading the first two neighbours over two days can strand the next town.
+  // Also try keeping neighbours together. Compare the completed plans on the
+  // same criteria, with the number of feasible visits taking priority.
+  const balanced = insert(base, candidates, prefs, 0);
+  const grouped = base.length > 1 ? insert(base, candidates, prefs, 65) : balanced;
+  return grouped.added > balanced.added ||
+    (grouped.added === balanced.added && grouped.cost < balanced.cost)
+    ? grouped
+    : balanced;
+}
+
+export function insert(
   base: (DayRoute | null)[],
   candidates: Candidate[],
   prefs: Preferences,
