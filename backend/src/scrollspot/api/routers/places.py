@@ -8,7 +8,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Query
 
 from scrollspot.api.deps import DiscoveryDep, LibraryDep, Owner, Places, Trips
-from scrollspot.api.schemas import Language, PlacePatch, SavePlaces
+from scrollspot.api.schemas import AppLanguage, PlacePatch, SavePlaces
 from scrollspot.domain.discovery import FoundPlace, Kind, PlaceAbout, PlaceDetails
 from scrollspot.domain.library import SavedPlace
 from scrollspot.domain.trips import Destination
@@ -18,7 +18,7 @@ SEARCH_MAX = 60
 
 router = APIRouter(prefix="/api/places", tags=["places"])
 
-AppLanguage = Annotated[Language, Query(description="The app's language")]
+Language = Annotated[AppLanguage, Query(description="The app's language")]
 Lat = Annotated[float, Query(ge=-90, le=90)]
 Lon = Annotated[float, Query(ge=-180, le=180)]
 UNAVAILABLE = "map search is unavailable"
@@ -34,7 +34,7 @@ def search_places(
     q: Annotated[str, Query(min_length=2, max_length=200)],
     discovery: DiscoveryDep,
     owner: Owner,
-    lang: AppLanguage = "en",
+    lang: Language = "en",
     lat: Lat | None = None,
     lon: Lon | None = None,
     limit: Annotated[int, Query(ge=1, le=SEARCH_MAX, description="More on asking")] = 10,
@@ -48,7 +48,7 @@ def search_places(
 
 @router.get("/nearby", summary="The best places of a kind around a point")
 def nearby_places(
-    kind: Kind, lat: Lat, lon: Lon, discovery: DiscoveryDep, owner: Owner, lang: AppLanguage = "en"
+    kind: Kind, lat: Lat, lon: Lon, discovery: DiscoveryDep, owner: Owner, lang: Language = "en"
 ) -> list[FoundPlace]:
     try:
         return discovery.nearby(kind, (lat, lon), lang, owner)
@@ -58,7 +58,7 @@ def nearby_places(
 
 @router.get("/recommended", summary="Places videos recommend around a point, most praised first")
 def recommended_places(
-    lat: Lat, lon: Lon, discovery: DiscoveryDep, owner: Owner, lang: AppLanguage = "en"
+    lat: Lat, lon: Lon, discovery: DiscoveryDep, owner: Owner, lang: Language = "en"
 ) -> list[FoundPlace]:
     """From every video analysed with the app (public videos only), each with what its
     video says and a link to it."""
@@ -72,7 +72,7 @@ def recommended_places(
 def destinations(
     q: Annotated[str, Query(min_length=2, max_length=100)],
     discovery: DiscoveryDep,
-    lang: AppLanguage = "en",
+    lang: Language = "en",
 ) -> list[Destination]:
     try:
         return discovery.destinations(q, lang)
@@ -84,7 +84,7 @@ def destinations(
 def place_details(
     ref: Annotated[str, Query(pattern=r"^(google|osm|catalog):[\w/-]+$")],
     discovery: DiscoveryDep,
-    lang: AppLanguage = "en",
+    lang: Language = "en",
 ) -> PlaceDetails:
     try:
         details = discovery.details(ref, lang)
@@ -101,7 +101,7 @@ def place_about(
     lat: Annotated[float, Query(ge=-90, le=90)],
     lon: Annotated[float, Query(ge=-180, le=180)],
     discovery: DiscoveryDep,
-    lang: AppLanguage = "en",
+    lang: Language = "en",
     wikipedia: Annotated[str | None, Query(max_length=300)] = None,
 ) -> PlaceAbout | None:
     return discovery.about(name, lat, lon, lang, wikipedia)
@@ -109,7 +109,7 @@ def place_about(
 
 @router.get("/{place_id}/details", summary="A saved place's photo, rating, hours and phone")
 def saved_place_details(
-    place_id: str, discovery: DiscoveryDep, owner: Owner, lang: AppLanguage = "en"
+    place_id: str, discovery: DiscoveryDep, owner: Owner, lang: Language = "en"
 ) -> PlaceDetails:
     try:
         details = discovery.details_of(place_id, owner, lang)

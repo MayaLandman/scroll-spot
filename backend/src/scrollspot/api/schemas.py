@@ -16,12 +16,12 @@ from scrollspot.domain.trips import Dates, Destination, Trip
 MAX_BATCH = 20
 MAX_SAVED_AT_ONCE = 500
 
-Language = Literal["he", "en"]
+AppLanguage = Literal["he", "en"]
 """The languages the app is in. It reaches prompts and cache keys, so nothing else may."""
 
 
 class _Analysis(JobOptions):
-    language: Language = "he"
+    language: AppLanguage = "he"
 
 
 class JobRequest(_Analysis):
@@ -51,7 +51,7 @@ class Health(Schema):
 
 
 class TranslateRequest(Schema):
-    language: Language
+    language: AppLanguage
 
 
 class Removed(Schema):
