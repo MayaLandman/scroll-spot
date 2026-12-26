@@ -1,7 +1,6 @@
 import { clsx } from "clsx";
 import {
   Check,
-  ChevronDown,
   LayoutGrid,
   Link2,
   List as ListIcon,
@@ -52,6 +51,7 @@ import { NoteMark } from "../google/NoteMark";
 import { categoryLabel } from "../../lib/categories";
 import { useKindOf } from "./useKindOf";
 import { QueryFeedback } from "../../components/QueryFeedback";
+import { SelectMenu } from "../../components/SelectMenu";
 import { Sheet } from "../../components/Sheet";
 import { LibraryCards } from "./LibraryCards";
 
@@ -75,6 +75,15 @@ export function ListsPage() {
     () => groupByCity(all, t.lists.unknownCity, lang),
     [all, t.lists.unknownCity, lang],
   );
+  const cityOptions = [
+    { value: "", label: t.experience.allCities, lead: <MapPinned className="size-4" /> },
+    ...cities.map((group) => ({
+      value: group.key,
+      label: group.city,
+      lead: flag(group.countryCode),
+      detail: group.places.length,
+    })),
+  ];
   const cityCount = knownCities(cities).length;
   // Places by kind as the user's own Google Maps lists divide them ("יוגורט").
   const kindOf = useKindOf();
@@ -242,27 +251,14 @@ export function ListsPage() {
               </button>
             )}
           </label>
-          <div className="relative min-w-0 max-w-[45%] sm:max-w-64">
-            <select
-              aria-label={t.experience.cityLabel}
-              value={city}
-              onChange={(e) => filter("city", e.target.value)}
-              className="city-picker h-12 w-full min-w-28 cursor-pointer appearance-none truncate rounded-2xl bg-surface ps-3 pe-9 text-start text-[15px] font-semibold text-ink ring-1 ring-hairline hover:ring-brand"
-            >
-              <option value="">{t.experience.allCities}</option>
-              {cities.map((group) => (
-                <option key={group.key} value={group.key}>
-                  {[group.city, flag(group.countryCode), group.places.length]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              aria-hidden
-              className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-secondary"
-            />
-          </div>
+          <SelectMenu
+            label={t.experience.cityLabel}
+            options={cityOptions}
+            value={city}
+            onChange={(value) => filter("city", value)}
+            className="min-w-0 max-w-[45%] sm:max-w-64"
+            buttonClassName="h-12 w-full min-w-28 gap-2 rounded-2xl bg-surface px-3 text-[15px] font-semibold text-ink ring-1 ring-hairline hover:ring-brand aria-expanded:ring-brand"
+          />
         </div>
         {kinds.length > 1 && (
           <div className="flex items-start gap-1">
