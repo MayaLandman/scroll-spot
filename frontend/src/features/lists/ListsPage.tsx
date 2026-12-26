@@ -22,7 +22,7 @@ import { Button } from "../../components/Button";
 import { InfoTip } from "../../components/InfoTip";
 import { CategoryBadge } from "../../components/CategoryIcon";
 import { Fold } from "../../components/Fold";
-import { MapView } from "../../components/MapView";
+import { MapView } from "../../components/LazyMap";
 import { PlaceCard } from "../../components/place/PlaceCard";
 import { savedCard, type MapPoint } from "../../lib/cards";
 import { useI18n } from "../../i18n/context";
