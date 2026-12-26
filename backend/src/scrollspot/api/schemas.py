@@ -14,18 +14,26 @@ from scrollspot.domain.library import NewPlace, SavedPlace
 from scrollspot.domain.trips import Dates, Destination, Trip
 
 MAX_BATCH = 20
+MAX_SAVED_AT_ONCE = 500
+
+Language = Literal["he", "en"]
+"""The languages the app is in. It reaches prompts and cache keys, so nothing else may."""
 
 
-class JobRequest(JobOptions):
+class _Analysis(JobOptions):
+    language: Language = "he"
+
+
+class JobRequest(_Analysis):
     url: HttpUrl
 
 
-class BatchRequest(JobOptions):
+class BatchRequest(_Analysis):
     urls: list[HttpUrl] = Field(min_length=1, max_length=MAX_BATCH)
 
 
 class SavePlaces(Schema):
-    places: list[NewPlace]
+    places: list[NewPlace] = Field(max_length=MAX_SAVED_AT_ONCE)
 
 
 class PlacePatch(Schema):
@@ -40,6 +48,10 @@ class Health(Schema):
     queue: str
     demo: bool = False
     google_maps: bool = Field(default=False, description="Saving lists to Google Maps is set up")
+
+
+class TranslateRequest(Schema):
+    language: Language
 
 
 class Removed(Schema):

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
+import type { Lang } from "../i18n/strings";
 import { api, unwrap } from "./client";
 import { keys, usePlaces } from "./hooks";
 import { tripKeys } from "./trips";
@@ -10,7 +11,7 @@ import { tripKeys } from "./trips";
  * and trips are fetched again. English is asked for too, whatever the language: cities
  * are grouped by their English name, so "Roma" from a map and "Rome" from a video land
  * in one list. */
-export function useTranslateSaved(lang: string) {
+export function useTranslateSaved(lang: Lang) {
   const client = useQueryClient();
   const asked = useRef(new Set<string>());
   const places = usePlaces().data;
@@ -21,7 +22,7 @@ export function useTranslateSaved(lang: string) {
     .sort()
     .join(",");
   const translate = useMutation({
-    mutationFn: async (language: string) =>
+    mutationFn: async (language: Lang) =>
       unwrap(await api.POST("/api/translate", { body: { language } })),
     onSuccess: (done) => {
       if (done.places) void client.invalidateQueries({ queryKey: keys.places });
@@ -33,7 +34,7 @@ export function useTranslateSaved(lang: string) {
   useEffect(() => {
     // A moment's wait, so saving several places asks once.
     const wait = setTimeout(() => {
-      for (const language of new Set([lang, "en"])) {
+      for (const language of new Set<Lang>([lang, "en"])) {
         const key = `${language}|${saved}`;
         if (asked.current.has(key)) continue;
         asked.current.add(key);

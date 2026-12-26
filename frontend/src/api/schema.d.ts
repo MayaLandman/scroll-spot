@@ -31,7 +31,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Forget cached results */
+        /**
+         * Forget cached results
+         * @description Only where the app has one user: with accounts, the results are everyone's.
+         */
         delete: operations["clear_cache_api_cache_delete"];
         options?: never;
         head?: never;
@@ -629,8 +632,9 @@ export interface components {
             /**
              * Language
              * @default he
+             * @enum {string}
              */
-            language?: string;
+            language?: "he" | "en";
             /**
              * Transcribe
              * @default true
@@ -1118,8 +1122,9 @@ export interface components {
             /**
              * Language
              * @default he
+             * @enum {string}
              */
-            language?: string;
+            language?: "he" | "en";
             /**
              * Transcribe
              * @default true
@@ -2001,8 +2006,11 @@ export interface components {
         };
         /** TranslateRequest */
         TranslateRequest: {
-            /** Language */
-            language: string;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "he" | "en";
         };
         /** Translated */
         Translated: {
