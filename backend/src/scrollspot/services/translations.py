@@ -113,6 +113,7 @@ class Translations:
     def _trips(self, owner: str, language: str) -> int:
         texts = []
         updates: dict[str, dict[int, str]] = {}
+        pending: dict[str, list[Callable[[str], None]]] = {}
         for trip in self.trips.all(owner):
             for i, where in enumerate([trip.destination, *trip.additional_destinations]):
                 if where.name_in(language) or _written_in(where.label) == language:
@@ -129,7 +130,14 @@ class Translations:
                 if known:
                     keep(known)
                 else:
-                    texts.append(_Text(where.label, keep))
+                    pending.setdefault(where.label, []).append(keep)
+        for label, callbacks in pending.items():
+
+            def distribute(result: str, receivers: list[Callable[[str], None]] = callbacks) -> None:
+                for receiver in receivers:
+                    receiver(result)
+
+            texts.append(_Text(label, distribute))
         self._run(texts, language, names=True)
         done = 0
         for key, changes in updates.items():

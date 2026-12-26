@@ -171,15 +171,20 @@ describe("suggested itinerary", () => {
     expect(screen.getByText("09:00–09:40")).toBeVisible();
   });
 
-  it("unlocks save after closing a pending check and avoids retrying on reopen", async () => {
-    const get = vi.spyOn(api, "GET").mockImplementation(() => new Promise(() => {}));
+  it("retries a cancelled check and unlocks save without repeating completed attempts", async () => {
+    const get = vi
+      .spyOn(api, "GET")
+      .mockImplementationOnce(() => new Promise(() => {}))
+      .mockRejectedValue(new Error("no match"));
     const user = show();
     await user.click(button("Build my itinerary"));
     expect(button("Save itinerary")).toBeDisabled();
     await user.click(screen.getByText("Discard preview"));
     await user.click(button("Build my itinerary"));
     expect(button("Save itinerary")).toBeEnabled();
-    expect(get).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByText("Discard preview"));
+    await user.click(button("Build my itinerary"));
+    expect(get).toHaveBeenCalledTimes(2);
   });
 
   it("handles a failed hours lookup without inventing opening times", async () => {

@@ -7,6 +7,8 @@ import os
 import sqlite3
 import tempfile
 import time
+from collections.abc import Iterable
+from contextlib import closing
 from pathlib import Path
 from string import Template
 
@@ -46,14 +48,14 @@ SELECT e.name,count(*),count(distinct creator),
 )
 
 
-def rows(items):
+def rows(items: Iterable[Iterable[object]]) -> str:
     return "".join(
         "<tr>" + "".join(f"<td>{html.escape(str(v))}</td>" for v in item) + "</tr>"
         for item in items
     )
 
 
-def render(db, owner, watch=False):
+def render(db: sqlite3.Connection, owner: str, watch: bool = False) -> str:
     params = {"owner": owner}
     db.execute("BEGIN")
     counts = dict(db.execute(Path(__file__).with_name("data-quality.sql").read_text(), params))
@@ -103,7 +105,7 @@ def render(db, owner, watch=False):
     )
 
 
-if __name__ == "__main__":
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("output", type=Path)
     parser.add_argument("--owner", required=True)
@@ -111,17 +113,23 @@ if __name__ == "__main__":
     parser.add_argument(
         "--db", type=Path, default=Path.home() / ".local/share/scrollspot/scrollspot.db"
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.output.suffix != ".html":
         parser.error("Select an HTML output")
-    db = sqlite3.connect(args.db.resolve().as_uri() + "?mode=ro", uri=True)
-    while True:
-        result = render(db, args.owner, args.watch)
-        with tempfile.NamedTemporaryFile(
-            dir=args.output.parent, mode="w", encoding="utf8", delete=False
-        ) as f:
-            f.write(result)
-        os.replace(f.name, args.output)
-        if not args.watch:
-            break
-        time.sleep(60)
+    if args.output.resolve() == args.db.resolve():
+        parser.error("Output must differ from the database")
+    with closing(sqlite3.connect(args.db.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        while True:
+            result = render(db, args.owner, args.watch)
+            with tempfile.NamedTemporaryFile(
+                dir=args.output.parent, mode="w", encoding="utf8", delete=False
+            ) as f:
+                f.write(result)
+            os.replace(f.name, args.output)
+            if not args.watch:
+                break
+            time.sleep(60)
+
+
+if __name__ == "__main__":
+    main()

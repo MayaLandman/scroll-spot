@@ -3,11 +3,14 @@
 import json
 import sqlite3
 
-from scrollspot.monitor import render
+import pytest
+
+from scrollspot.monitor import main, render
 
 
-def test_local_report_is_scoped_and_counts_distinct_videos() -> None:
-    db = sqlite3.connect(":memory:")
+def test_local_report_is_scoped_and_counts_distinct_videos(tmp_path) -> None:
+    dbpath = tmp_path / "sample.db"
+    db = sqlite3.connect(dbpath)
     db.executescript("""
         CREATE TABLE saved_places(owner_id,id,city,country_code,lat,lon);
         CREATE TABLE saved_place_sources(owner_id,place_id);
@@ -37,3 +40,10 @@ def test_local_report_is_scoped_and_counts_distinct_videos() -> None:
     assert "<td>3</td><td>3</td><td>3</td>" in a
     assert "<strong>4</strong>" in a and "<strong>4</strong>" not in b
     db.close()
+
+    output = tmp_path / "test.html"
+    options = ["--owner", "alice", "--db", str(dbpath)]
+    main([str(output), *options])
+    assert "&lt;Cafe&gt;" in output.read_text() and "Other" not in output.read_text()
+    with pytest.raises(SystemExit):
+        main([str(tmp_path / "bad.csv"), *options])

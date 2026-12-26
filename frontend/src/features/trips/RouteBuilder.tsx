@@ -590,7 +590,6 @@ function HoursCheck({
           if (signal.aborted) break;
           if (i > 0) await new Promise((resolve) => setTimeout(resolve, 1050));
           if (signal.aborted) break;
-          client.setQueryData(["hours-attempt", id], Date.now());
           try {
             const { data } = await api.GET("/api/places/{place_id}/details", {
               params: { path: { place_id: id }, query: { lang } },
@@ -598,9 +597,11 @@ function HoursCheck({
             });
             if (data?.hours?.always_open || data?.hours?.periods?.length) found = true;
           } catch {
-            if (signal.aborted) break;
+            // A cancelled preview can retry immediately. A timeout consumes the budget.
+            if (controller.signal.aborted) return;
           }
           if (controller.signal.aborted) return;
+          client.setQueryData(["hours-attempt", id], Date.now());
           setProgress({ count: i + 1, total: pending.length });
         }
         if (found)

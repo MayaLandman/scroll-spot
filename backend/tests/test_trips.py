@@ -324,8 +324,11 @@ def test_places_saved_before_localized_keep_their_translations() -> None:
 def test_trip_destinations_follow_the_language(make_app) -> None:
     app = make_app()
 
+    requested = []
+
     class Echo:
         def translate(self, texts, language, names=False):
+            requested.extend(texts)
             return [{"רומא": "Rome", "פריז": "Paris"}.get(t, t) for t in texts]
 
     app.state.container.translations.translator = Echo()
@@ -335,7 +338,10 @@ def test_trip_destinations_follow_the_language(make_app) -> None:
         json={"destination": {"label": "רומא"}, "additional_destinations": [{"label": "פריז"}]},
     ).json()
     assert trip["destination"]["names"] == {"he": "רומא"}
-    assert client.post("/api/translate", json={"language": "en"}).json()["trips"] == 1
+    other = client.post("/api/trips", json={"destination": {"label": "פריז"}}).json()
+    assert client.post("/api/translate", json={"language": "en"}).json()["trips"] == 2
+    assert requested.count("פריז") == 1
+    assert client.get(f"/api/trips/{other['id']}").json()["destination"]["names"]["en"] == "Paris"
     trip = client.get(f"/api/trips/{trip['id']}").json()
     assert trip["destination"]["names"] == {"he": "רומא", "en": "Rome"}
     assert trip["additional_destinations"][0]["names"] == {"he": "פריז", "en": "Paris"}

@@ -395,7 +395,7 @@ export function ListsPage() {
           className="google-tools"
           onToggle={(event) => setGoogleOpen(event.currentTarget.open)}
         >
-          <summary className="cursor-pointer py-2 text-[17px] font-bold text-ink">
+          <summary className="cursor-pointer py-2 text-[17px] font-bold text-accent">
             {t.experience.googleTitle}
             <span className="mt-1 block text-[14px] font-normal text-secondary">
               {t.experience.googleBody}
