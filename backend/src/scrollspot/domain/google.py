@@ -148,6 +148,12 @@ class GoogleList(Schema):
             return "kind"
         return "own" if guess_category(self.title) else None
 
+    def with_imported(self, places: list[GooglePlace]) -> GoogleList:
+        """The list with these places among those saved from it once."""
+        return self.model_copy(
+            update={"imported": sorted({*self.imported, *(p.key for p in places)})}
+        )
+
     def learned(self, fresh: GoogleList) -> GoogleList:
         """The list as read again from Google Maps, with what was learned of it here kept."""
         return fresh.model_copy(

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from sqlalchemy import CursorResult, delete, select, update
 from sqlalchemy.orm import Session
 
@@ -106,6 +108,17 @@ class SqlTripRepository(_Repo):
                 s.add(row)
             elif row.owner_id != owner:
                 raise PermissionError(trip.id)
+            write(s, row, trip)
+        return trip
+
+    def change(self, trip_id: str, owner: str, change: Callable[[Trip], Trip]) -> Trip | None:
+        """The trip as it is now, changed and kept in one step: of two changes made at once,
+        the second is made to what the first left. None for a trip that isn't there."""
+        with self.session() as s, s.begin():
+            row = self._held(s, TripRow, TripRow.owner_id == owner, TripRow.id == trip_id)
+            if row is None:
+                return None
+            trip = change(to_model(row))
             write(s, row, trip)
         return trip
 
