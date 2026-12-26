@@ -10,6 +10,7 @@ import {
   Clock3,
   MapPinned,
   Plus,
+  RefreshCw,
   Route,
   Undo2,
   X,
@@ -33,6 +34,7 @@ import {
   type Preferences,
   type Proposal,
 } from "../../lib/itinerary";
+import { anotherDay } from "../../lib/anotherDay";
 import { refineDay, TravelProblem, type Mode } from "../../lib/travel";
 import { nameOf } from "../../lib/localize";
 import { dayColor, formatDay, transfer, planOf, tripDays, type PlannedStop } from "../../lib/trips";
@@ -68,6 +70,7 @@ export function RouteBuilder({
   const days = tripDays(trip);
   const saved = planOf(trip);
   const scheduled = saved.days.flat();
+  const keptIds = new Set(scheduled.map((s) => s.stop.id));
   const total = scheduled.length + saved.shortlist.length;
   const timed = scheduled.filter((s) => s.stop.visit).length;
   const scroll = () =>
@@ -187,7 +190,19 @@ export function RouteBuilder({
   );
   const update = (partial: Partial<Preferences>) => {
     setIssue(null);
-    onChange({ ...settings!, checked: undefined, ...partial });
+    onChange({ ...settings!, checked: undefined, picked: undefined, ...partial });
+  };
+  const suggestAnother = (day: number) => {
+    if (!settings || !proposal) return;
+    const next = anotherDay(trip, settings, proposal, day);
+    if (next) {
+      setIssue(null);
+      onChange(next);
+      return;
+    }
+    const allKept =
+      !settings.rebuild && proposal.plan.days[day].every(({ stop }) => keptIds.has(stop.id));
+    setIssue({ day, message: allKept ? p.anotherKept : p.anotherNone });
   };
   const canPlan = !!total && !!days.length;
   const Icon = !total ? Plus : !days.length ? CalendarDays : Route;
@@ -456,14 +471,6 @@ export function RouteBuilder({
                             )}
                           </p>
                         )}
-                        {issue?.day === index && (
-                          <p
-                            role="alert"
-                            className="rounded-xl bg-warning-soft p-3 text-sm text-warning"
-                          >
-                            {issue.message}
-                          </p>
-                        )}
                       </div>
                     )
                   }
@@ -471,6 +478,9 @@ export function RouteBuilder({
                   date={days[index]}
                   untouched={proposal.untouched.includes(index)}
                   focused={focusedDay === index}
+                  issue={issue?.day === index ? issue.message : null}
+                  busy={busy || checking}
+                  onAnother={() => suggestAnother(index)}
                   onMap={() => onMap(index)}
                 />
               ))}
@@ -658,6 +668,9 @@ function PreviewDay({
   date,
   untouched,
   focused,
+  issue,
+  busy,
+  onAnother,
   onMap,
 }: {
   list: PlannedStop[];
@@ -666,6 +679,9 @@ function PreviewDay({
   date: Date;
   untouched: boolean;
   focused: boolean;
+  issue: string | null;
+  busy: boolean;
+  onAnother: () => void;
   onMap: () => void;
 }) {
   const { t, lang } = useI18n();
@@ -696,17 +712,34 @@ function PreviewDay({
             )}
           </p>
         </div>
-        {list.some((s) => hasPin(s.place)) && (
-          <Button
-            variant="secondary"
-            icon={<MapPinned className="size-4" aria-hidden />}
-            onClick={onMap}
-          >
-            {t.planner.dayMap}
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {list.length > 0 && !untouched && (
+            <Button
+              variant="secondary"
+              icon={<RefreshCw className="size-4" aria-hidden />}
+              disabled={busy}
+              onClick={onAnother}
+            >
+              {t.planner.another}
+            </Button>
+          )}
+          {list.some((s) => hasPin(s.place)) && (
+            <Button
+              variant="secondary"
+              icon={<MapPinned className="size-4" aria-hidden />}
+              onClick={onMap}
+            >
+              {t.planner.dayMap}
+            </Button>
+          )}
+        </div>
       </header>
       {controls}
+      {issue && (
+        <p role="alert" className="mt-2 rounded-xl bg-warning-soft p-3 text-sm text-ink">
+          {issue}
+        </p>
+      )}
       {untouched && (
         <p className="mt-2 rounded-xl bg-warning-soft p-2 text-sm">{t.planner.untouched}</p>
       )}
