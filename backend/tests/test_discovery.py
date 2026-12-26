@@ -325,6 +325,35 @@ def test_routes_follow_the_streets_or_fall_back_to_straight_lines(settings, fail
         assert len(calls) == 1  # kept
 
 
+def test_street_times_between_two_places_are_asked_once(settings) -> None:
+    asked = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.path)
+        if len(asked) == 1:
+            return httpx.Response(503)
+        points = request.url.path.rsplit("/", 1)[1].split(";")
+        # Each leg takes as long as the place it goes to is far east.
+        legs = [{"duration": float(p.split(",")[0]) * 60, "distance": 900} for p in points[1:]]
+        return httpx.Response(200, json={"routes": [{"legs": legs}]})
+
+    router = OsrmRouter(settings, client=httpx.Client(transport=httpx.MockTransport(answer)))
+    router.base = "https://router.example"  # no waiting between requests
+    routes = Routes(router)
+    a, b, c = (41.0, 11.0), (41.0, 12.0), (41.0, 13.0)
+
+    def minutes(points, mode="walk"):
+        times = routes.times(points, mode, None)
+        return times and [t.minutes for t in times]
+
+    assert minutes([a, b, c]) is None  # the router was down, which is not kept
+    assert minutes([a, b, c]) == [12, 13] and len(asked) == 2
+    assert minutes([a, b, c]) == [12, 13] and minutes([b, c]) == [13] and len(asked) == 2
+    assert minutes([c, b]) == [12] and len(asked) == 3  # the way back is another way
+    drive = routes.times([a, b], "drive", None)
+    assert drive and drive[0].mode == "drive" and len(asked) == 4
+
+
 def test_osm_names_cities_and_finds_destinations(settings) -> None:
     def answer(request: httpx.Request) -> httpx.Response:
         params = request.url.params
