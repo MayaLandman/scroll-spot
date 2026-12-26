@@ -45,6 +45,8 @@ On 7,686 Israeli streets named in both, 97.7% of the pairs score above it, and s
 _STREET_WORDS = re.compile(
     r"(?<!\w)(?:street|avenue|road|route|highway|boulevard|sderot|derech|שדרות|דרך|כביש)(?!\w)"
 )
+_INSIDE = re.compile(r"(?<!\w)(?:floor|level|unit|suite|apt|apartment|קומה|דירה)(?!\w)")
+"""A number inside the building, not on the street."""
 
 Point = tuple[float, float]
 Hit = TypeVar("Hit")
@@ -174,16 +176,16 @@ def _sounds_elsewhere(street: str, number: str, address: str) -> bool:
         return sounds_like(name, re.sub(r"\d+\w?", "", _STREET_WORDS.sub("", part)))
 
     # A part that opens with four digits or more is a postcode and its town.
-    parts = [p for p in map(_street, parts) if not re.match(r"\d{4}", p)]
+    parts = [p for p in map(_street, parts) if not re.match(r"\d{4}", p) and not _INSIDE.search(p)]
     numbered = [p for p in parts if _numbered(p)]
-    # The number may be a floor's ("Floor 2, Dizengoff St"), with none for the street.
-    if any((alike(p) or 0) >= SOUNDS_ALIKE for p in parts if p not in numbered):
-        return False
     same_number = [p for p in numbered if number in re.findall(r"\d+", p)]
     if same_number:
         scores = [alike(p) for p in same_number]
         return all(s is not None and s < OTHER_STREET_BELOW for s in scores)
-    return bool(numbered)
+    # The number may be a building's ("Building 5, Dizengoff St"), with none for the street.
+    return bool(numbered) and not any(
+        (alike(p) or 0) >= SOUNDS_ALIKE for p in parts if p not in numbered
+    )
 
 
 def branch_matches(place: Place, name: str | None, address: str | None) -> bool:
