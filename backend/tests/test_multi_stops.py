@@ -7,7 +7,7 @@ import pytest
 
 from scrollspot.adapters.llm.grounded import grounded
 from scrollspot.adapters.maps.google_places import GooglePlacesGeocoder
-from scrollspot.adapters.maps.matching import branch_matches
+from scrollspot.adapters.maps.matching import branch_matches, other_address
 from scrollspot.adapters.maps.nominatim import NominatimGeocoder
 from scrollspot.domain.models import Frame, Place, ResolvedPlace
 from scrollspot.services.draft import Draft
@@ -134,6 +134,75 @@ def test_openstreetmap_pins_a_venue_mapped_twice_and_a_long_street(settings, mon
     # With no city to go by, two towns' cafés of one name are a guess: left to the web research.
     hits[:] = [hit("Bean", "York", 53.95), hit("Bean", "London", 51.5)]
     assert geo.locate(Place(name="Bean", category="cafe")) is None
+
+
+def test_a_hebrew_address_picks_the_branch_on_a_map_in_english():
+    streets = ["50 Dizengoff St", "99 Rothschild Blvd", "Dizengoff St 99"]
+    geo = _google(lambda query: [("גולדה", f"{s}, Tel Aviv-Yafo", 32.07, 34.77) for s in streets])
+    golda = Place(name="גולדה", city="Tel Aviv", address_hint="דיזנגוף 99")
+    assert geo.locate(golda).address == "Dizengoff St 99, Tel Aviv-Yafo"
+    assert geo.locate(golda.model_copy(update={"address_hint": "דיזנגוף 7"})) is None
+
+
+@pytest.mark.parametrize(
+    ("hint", "address", "other"),
+    [
+        ("דיזנגוף 99", "99, Dizengoff Street, Lev HaIr, Tel Aviv, 6439602, Israel", False),
+        ("דיזנגוף 99", "50, Dizengoff Street, Tel Aviv, Israel", True),
+        ("Dizengoff 99", "דיזנגוף 99, תל אביב", False),
+        ("Dizengoff 99", "אלנבי 99, תל אביב", True),
+        ("דרך יפו 12", "Jaffa Road 12, Jerusalem", False),
+        ("דיזנגוף 99", "Dizengoff Center, Tel Aviv", False),  # no number to tell by
+        ("דיזנגוף 99", "Floor 2, Dizengoff St, Tel Aviv", False),  # nor by a floor's
+        ("דיזנגוף 2", "Floor 2, Dizengoff St, Tel Aviv", False),
+        ("דיזנגוף 50", "Dizengoff Center, Rothschild Blvd 50, Tel Aviv", True),
+        ("דיזנגוף 99", "Gate 5, Dizengoff St, Tel Aviv", False),
+        ("דיזנגוף 5", "Building 5, Dizengoff St, Tel Aviv", False),
+        ("דיזנגוף 9", "Dizengoff St 50 Floor 2, Tel Aviv", True),
+        ("דיזנגוף 99", "Floor 2, Allenby St 5, Tel Aviv", True),
+        ("כביש 90", "Route 90, Ein Gedi", False),
+        ("דאמראק 5", "Damrak, 1012 LG Amsterdam", False),  # a postcode is not one
+    ],
+)
+def test_an_address_in_another_script(hint, address, other):
+    assert other_address(hint, address) is other
+
+
+def test_the_name_that_sounds_like_the_videos_comes_before_the_maps_first_guess():
+    names = ["Da Enzo", "Salumeria Roscioli"]
+    geo = _google(lambda query: [(n, "Roma", 41.9, 12.47) for n in names])
+    assert geo.locate(Place(name="רוסקיולי", city="Rome")).name == "Salumeria Roscioli"
+    names = ["Carmel Market"]  # a translation is still taken
+    assert geo.locate(Place(name="שוק הכרמל", city="Tel Aviv")).name == "Carmel Market"
+    names = ["Machane Food"]
+    assert geo.locate(Place(name="שוק האוכל", city="Tel Aviv")).name == "Machane Food"
+
+
+def test_openstreetmap_finds_a_place_by_any_of_its_names(settings, monkeypatch):
+    steps = {
+        "name": "Scalinata di Trinità dei Monti",
+        "display_name": "Scalinata di Trinità dei Monti, Roma, Italia",
+        "lat": 41.906,
+        "lon": 12.483,
+        "namedetails": {
+            "name:en": "Spanish Steps",
+            "name:he": "המדרגות הספרדיות",
+            "old_name": "Fontana Vecchia",
+        },
+    }
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        assert request.url.params.get("namedetails") == "1"
+        return httpx.Response(200, json=[steps])
+
+    geo = NominatimGeocoder(settings, client=httpx.Client(transport=httpx.MockTransport(answer)))
+    monkeypatch.setattr(geo, "_throttle", lambda: None)
+    for name in ("Spanish Steps", "המדרגות הספרדיות", "Scalinata di Trinità dei Monti"):
+        match = geo.locate(Place(name=name, city="Rome"))
+        assert match and match.name == name and not match.approximate
+    # Its Hebrew name settles it, where a Latin one alone could not be compared.
+    assert geo.locate(Place(name="הקולוסיאום", city="Rome")) is None
+    assert geo.locate(Place(name="Fontana Vecchia", city="Rome")) is None
 
 
 def test_hebrew_itinerary(post):
