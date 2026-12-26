@@ -211,7 +211,7 @@ One image runs every role: the API by default, a worker with `scrollspot worker`
 
 ## Measuring quality
 
-`scrollspot eval` runs the pipeline over labelled posts and reports precision, recall and F1 of the extracted place names, with fuzzy one-to-one matching. Use it before and after changing a prompt, a model or a frame setting, and keep the change only if the numbers improve.
+`scrollspot eval` runs the pipeline over labelled posts and reports precision, recall and F1 of the extracted place names, with fuzzy one-to-one matching. Places labelled with a verified pin also measure whether the right branch was found. Use it before and after changing a prompt, a model or a frame setting, and keep the change only if the numbers improve.
 
 ```bash
 cd backend

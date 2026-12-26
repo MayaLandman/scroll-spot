@@ -16,12 +16,13 @@ import httpx
 from scrollspot.adapters.maps.matching import (
     TOWN_METRES,
     branch_matches,
+    confirmed_first,
     in_city,
     landmark_query,
+    matching_name,
     other_address,
     place_search_url,
     queries,
-    same_name,
 )
 from scrollspot.domain.discovery import (
     FoundPlace,
@@ -198,21 +199,14 @@ class GooglePlacesGeocoder:
                 {"textQuery": query, "languageCode": self.language, "pageSize": 5},
                 PIN_FIELDS,
             )
-            for hit in hits:
-                name, address = _text(hit.get("displayName")), hit.get("formattedAddress") or ""
-                loc = hit.get("location") or {}
-                if not name or not loc or not same_name(place, name):
-                    continue
-                if not branch_matches(place, name, address):
-                    continue
-                if place.city and place.city not in query:
-                    at = (loc["latitude"], loc["longitude"])
-                    if not in_city(place, address, at, self._centre):
-                        continue
+            valid = [h for h in hits if self._is_in_video(place, h, query)]
+            if valid:
+                hit = confirmed_first(place, valid, lambda h: h["displayName"]["text"])[0]
+                loc = hit["location"]
                 return GeoMatch(
                     provider="google",
-                    name=name,
-                    address=address or None,
+                    name=hit["displayName"]["text"],
+                    address=hit.get("formattedAddress") or None,
                     lat=loc["latitude"],
                     lon=loc["longitude"],
                     # Both open exactly this place in Google Maps, one tap from "Save".
@@ -238,6 +232,18 @@ class GooglePlacesGeocoder:
                 approximate=True,
             )
         return None
+
+    def _is_in_video(self, place: Place, hit: dict[str, Any], query: str) -> bool:
+        """Whether a hit can be the place: its name, its branch and its city."""
+        name, address = _text(hit.get("displayName")), hit.get("formattedAddress") or ""
+        loc = hit.get("location")
+        if not name or not loc or matching_name(place, [name]) is None:
+            return False
+        if not branch_matches(place, name, address):
+            return False
+        if not place.city or place.city in query:
+            return True
+        return in_city(place, address, (loc["latitude"], loc["longitude"]), self._centre)
 
     def locate_address(self, address: str) -> tuple[float, float] | None:
         loc = (self._first(address) or {}).get("location")

@@ -349,14 +349,23 @@ def eval_cmd(
     threshold: Annotated[float, typer.Option(help="Name similarity needed to match.")] = 0.8,
     backend: Annotated[str, typer.Option(help="LLM backend to evaluate.")] = "auto",
     transcribe: Annotated[bool, typer.Option(help="Transcribe speech with Whisper.")] = True,
+    research: Annotated[
+        bool, typer.Option(help="Search the web for places not on the map (costs more).")
+    ] = False,
     min_f1: Annotated[
         float | None, typer.Option(help="Exit with an error if F1 is below this (for CI).")
     ] = None,
 ) -> None:
-    """Measure precision and recall of place extraction on labelled posts."""
+    """Measure how well places are identified and pinned on labelled posts."""
     import json
 
-    from scrollspot.services.evaluate import evaluate, predictions_from_file
+    from scrollspot.services.evaluate import (
+        Predicted,
+        evaluate,
+        interval,
+        load_dataset,
+        predictions_from_file,
+    )
 
     setup_logging("WARNING")
     if predictions:
@@ -365,10 +374,11 @@ def eval_cmd(
         from scrollspot.bootstrap import make_pipeline
 
         pipeline = make_pipeline(get_settings(backend=backend))
-        options = Options(transcribe=transcribe, geocode=False, use_cache=False)
+        pins = any(p.lat is not None for item in load_dataset(dataset) for p in item.places)
+        options = Options(transcribe=transcribe, geocode=pins, research=research, use_cache=False)
 
-        def predict(source: str) -> list[str]:
-            return [p.name for p in pipeline.run(source, options).places]
+        def predict(source: str) -> list[Predicted]:
+            return [Predicted.of(p) for p in pipeline.run(source, options).places]
 
     def show(item) -> None:
         mark = "[red]error[/]" if item.error else f"P {item.precision:.2f}  R {item.recall:.2f}"
@@ -377,6 +387,8 @@ def eval_cmd(
             console.print(f"    [yellow]missed[/] {name}")
         for name in item.extra:
             console.print(f"    [magenta]extra[/]  {name}")
+        for name in item.misplaced:
+            console.print(f"    [red]misplaced[/] {name}")
         if item.error:
             console.print(f"    {item.error}")
 
@@ -385,6 +397,14 @@ def eval_cmd(
         f"\n[bold]{len(result.items)} posts · precision {result.precision:.2f} · "
         f"recall {result.recall:.2f} · F1 {result.f1:.2f}[/]"
     )
+    for label, part in [("all", result), *result.by_language().items()]:
+        found = interval(part.tp, part.expected)
+        line = f"{label}: found {part.tp}/{part.expected} (95% {found[0]:.0%}-{found[1]:.0%})"
+        if part.located:
+            low, high = interval(part.pinned, part.located)
+            line += f" · right branch {part.pinned}/{part.located} (95% {low:.0%}-{high:.0%})"
+            line += f" · wrong pins not marked for review {part.unflagged}"
+        console.print(line)
     if report:
         report.write_text(json.dumps(result.to_dict(), ensure_ascii=False, indent=2))
     if min_f1 is not None and result.f1 < min_f1:

@@ -14,7 +14,7 @@ from scrollspot.domain.models import (
     Post,
     ResolvedPlace,
 )
-from scrollspot.domain.verify import name_similarity, review
+from scrollspot.domain.verify import name_similarity, review, sound_alike
 
 
 def _place(name, geo_name=None, lat=41.9, lon=12.48, confidence=0.9):
@@ -38,6 +38,21 @@ def test_name_similarity() -> None:
     assert name_similarity("כיכר 44", "כיכר") < 0.5
     assert name_similarity("Da Enzo al 29", "Da Enzo") >= 0.5  # its words tell it apart
     assert name_similarity("Caffè Greco", "Antico Caffe Greco") >= 0.9
+
+
+def test_a_hebrew_mark_left_out_is_the_same_name() -> None:
+    assert name_similarity("ג'ירף", "גירף") == 1
+    assert name_similarity("בית חב״ד", "בית חבד") == 1
+    # Letters that sound alike are kept apart: these are different places.
+    assert name_similarity("התחנה", "הטחנה") < 0.5
+
+
+def test_names_in_two_scripts_are_compared_by_sound() -> None:
+    assert sound_alike("רוסקיולי", "Salumeria Roscioli")
+    assert sound_alike("משה דיין", "Dayan Moshe")
+    assert sound_alike("רוסקיולי", "Da Enzo") is False
+    assert sound_alike("Roscioli", "Da Enzo") is None  # one script: compared as written
+    assert sound_alike("אי", "Io") is None  # nothing to compare
 
 
 def test_review_flags_suspicious_places() -> None:

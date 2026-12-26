@@ -119,6 +119,18 @@ def test_image_groups() -> None:
     assert len(groups) == 4 and sum(map(len, groups)) == 100
 
 
+def test_merge_keeps_the_branches_of_a_chain_apart() -> None:
+    def at(address: str | None, city: str = "Tel Aviv", name: str = "גולדה") -> Place:
+        return Place(name=name, city=city, address_hint=address, confidence=0.8)
+
+    calls = [[at("דיזנגוף 99"), at("אבן גבירול 30")], [at("Dizengoff 99"), at(None)]]
+    assert [p.address_hint for p in merge_places(calls)] == ["דיזנגוף 99", "אבן גבירול 30"]
+    assert len(merge_places([[at(None)], [at(None, city="Haifa")]])) == 2
+    assert len(merge_places([[at("ליד הים")], [at("דיזנגוף 99")]])) == 1
+    # A number is not all there is to a Hebrew name.
+    assert len(merge_places([[at(None, name="כיכר 44")], [at(None, name="בר 44")]])) == 2
+
+
 def test_merge_keeps_unique_places(place) -> None:
     other = Place(
         name="Trattoria Da Enzo al 29",

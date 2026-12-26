@@ -16,12 +16,13 @@ from scrollspot.adapters.maps.matching import (
     TOWN_METRES,
     VENUES,
     branch_matches,
+    confirmed_first,
     in_city,
     landmark_query,
+    matching_name,
     other_address,
     place_search_url,
     queries,
-    same_name,
     search_url,
 )
 from scrollspot.core.config import Settings
@@ -40,6 +41,8 @@ PHRASES: dict[Kind, list[str]] = {
     "cafes": ["cafe"],
     "bars": ["bar", "pub"],
 }
+# Names in use now: "old_name" is what a place was, often another place's name today.
+_NAME_TAGS = frozenset({"name", "alt_name", "official_name", "short_name", "int_name"})
 NEARBY_DEGREES = 0.04  # about 4 km around the trip
 SEARCH_DEGREES = 0.4  # names are searched further out, the near ones first
 
@@ -74,10 +77,24 @@ def _name(hit: dict[str, Any]) -> str | None:
     return hit.get("name") or (hit.get("display_name") or "").split(",")[0] or None
 
 
+def _names(hit: dict[str, Any]) -> list[str]:
+    """Every name the map has for a place, its main one first: a video says "Spanish
+    Steps" where the map's own name is "Scalinata di Trinità dei Monti"."""
+    names = [hit["name"]]
+    for tag, value in (hit.get("namedetails") or {}).items():
+        if tag.partition(":")[0] in _NAME_TAGS:
+            names += [v.strip() for v in value.split(";") if v.strip()]
+    return names
+
+
 def _first_of(tags: dict[str, str], *keys: str) -> str | None:
     """A tag's first value ("+39 06 123; +39 06 456" holds two numbers)."""
     value = next((tags[k] for k in keys if tags.get(k)), None)
     return value.split(";")[0].strip() if value else None
+
+
+def _match_name(place: Place, hit: dict[str, Any]) -> str:
+    return (hit.get("name") and matching_name(place, _names(hit))) or place.name
 
 
 def _plausible(place: Place, hit: dict[str, Any]) -> bool:
@@ -98,9 +115,9 @@ def _plausible(place: Place, hit: dict[str, Any]) -> bool:
         "fast_food",
     ):
         return False
-    return same_name(place, hit.get("name")) and branch_matches(
-        place, _name(hit), hit.get("display_name") or street_address(hit)
-    )
+    if hit.get("name") and matching_name(place, _names(hit)) is None:
+        return False
+    return branch_matches(place, _name(hit), hit.get("display_name") or street_address(hit))
 
 
 def _at(hit: dict[str, Any]) -> tuple[float, float]:
@@ -272,7 +289,7 @@ class NominatimGeocoder:
 
     def locate(self, place: Place) -> GeoMatch | None:
         for query in queries(place):
-            hits = self._get("search", q=query, limit=5)
+            hits = self._get("search", q=query, limit=5, namedetails=1)
             valid = [h for h in hits if _plausible(place, h)]
             if place.city and place.city not in query:
                 valid = [
@@ -283,10 +300,10 @@ class NominatimGeocoder:
             if not place.city and any(metres(_at(valid[0]), _at(h)) > TOWN_METRES for h in valid):
                 return None  # Namesakes in different towns, and nothing says which.
             if valid:
-                hit = valid[0]
+                hit = confirmed_first(place, valid, lambda h: _match_name(place, h))[0]
                 return GeoMatch(
                     provider="nominatim",
-                    name=hit.get("name") or place.name,
+                    name=_match_name(place, hit),
                     address=hit.get("display_name"),
                     lat=float(hit["lat"]),
                     lon=float(hit["lon"]),

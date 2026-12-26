@@ -1,2 +1,2 @@
 # One labelled post per line. Replace with posts you have watched and list every place they recommend.
-{"url": "https://www.tiktok.com/@USER/video/VIDEO_ID", "places": ["First place", "Second place"], "note": "describe what makes this post hard"}
+{"url": "https://www.tiktok.com/@USER/video/VIDEO_ID", "language": "he", "places": [{"name": "First place", "aliases": ["שם בעברית"], "lat": 0.0, "lon": 0.0, "verified": "https://WHERE-YOU-CHECKED"}, "Second place, by name only"], "note": "describe what makes this post hard"}

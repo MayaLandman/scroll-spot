@@ -5,13 +5,15 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from typing import TypeVar
 from urllib.parse import quote_plus
 
 from scrollspot.domain.geo import metres
 from scrollspot.domain.library import has_hebrew
 from scrollspot.domain.models import Place
-from scrollspot.domain.verify import MISMATCH_BELOW, name_similarity
+from scrollspot.domain.transliteration import sounds_like
+from scrollspot.domain.verify import MISMATCH_BELOW, name_similarity, sound_alike
 
 # A venue is never a street, a square or a district. Without this, OpenStreetMap answers
 # a cafe called "כיכר 44" with a square ("כיכר" means square), and a Hebrew name can't
@@ -36,7 +38,13 @@ NOT_VENUES = frozenset(
 TOWN_METRES = 30_000.0
 """How far from a town's centre a place in it may be."""
 
+OTHER_STREET_BELOW = 0.4
+"""How little a street must sound like the video's to be another one, in another script.
+On 7,686 Israeli streets named in both, 97.7% of the pairs score above it."""
+_STREET_WORDS = re.compile(r"(?<!\w)(?:street|avenue|road|boulevard|sderot|derech|שדרות|דרך)(?!\w)")
+
 Point = tuple[float, float]
+Hit = TypeVar("Hit")
 
 
 def queries(place: Place) -> list[str]:
@@ -67,14 +75,24 @@ def landmark_query(place: Place) -> str | None:
     return ", ".join(x for x in (place.address_hint, place.city, place.country) if x)
 
 
-def same_name(place: Place, found_name: str | None) -> bool:
-    """A search returns its best guess even for a different place ("Palazzo Italia" for
-    "Palazzo Talìa"). A wrong pin is worse than none, so clearly different names are
-    rejected and the next query is tried."""
-    if not found_name:
-        return True
-    score = name_similarity(place.name, found_name)
-    return score is None or score >= MISMATCH_BELOW
+def matching_name(place: Place, names: Sequence[str]) -> str | None:
+    """The name, of those a map gives a place, that the video's name is, or None when it is
+    a different place. A search returns its best guess even then ("Palazzo Italia" for
+    "Palazzo Talìa"), and a wrong pin is worse than none, so the next query is tried.
+    The map's main name comes first, and stands when none is in the video's script."""
+    scores = [(name_similarity(place.name, name), name) for name in names]
+    told = [(score, name) for score, name in scores if score is not None]
+    if not told:
+        return names[0]
+    score, name = max(told, key=lambda t: t[0])
+    return name if score >= MISMATCH_BELOW else None
+
+
+def confirmed_first(place: Place, hits: list[Hit], name: Callable[[Hit], str]) -> list[Hit]:
+    """Hits in the map's order, but the ones in another script that don't sound like the
+    video's name last. They may be translations ("שוק הכרמל", "Carmel Market"), so they
+    are not rejected."""
+    return sorted(hits, key=lambda hit: sound_alike(place.name, name(hit)) is False)
 
 
 def search_url(name: str, where: str | None = None) -> str:
@@ -123,8 +141,8 @@ def _numbered(value: str) -> bool:
 
 def other_address(hint: str | None, address: str) -> bool:
     """Whether an address is plainly not the one the video gave: another street, or another
-    number on it. Nothing is plain where the map writes in another script ("99, דיזנגוף")
-    or has no house number."""
+    number on it. A map that writes in another script ("Dizengoff St 99") is compared by
+    sound. Nothing is plain where it has no house number."""
     target = next((t for t in map(_street, (hint or "").split(",")) if _numbered(t)), None)
     if target is None:
         return False
@@ -132,7 +150,7 @@ def other_address(hint: str | None, address: str) -> bool:
     number = words.pop(0 if words[0][0].isdigit() else -1)
     street = " ".join(words)
     if name_similarity(street, address) is None:
-        return False
+        return _sounds_elsewhere(street, re.sub(r"\D", "", number), address)
     on_street = re.search(
         rf"(?:\b(\d+)\w? )?(?<!\w){re.escape(street)}(?!\w)(?: (\d+)\w?)?", _street(address)
     )
@@ -141,6 +159,24 @@ def other_address(hint: str | None, address: str) -> bool:
     # Five digits beside a street are the postcode.
     found = {n for n in on_street.groups() if n and len(n) < 5}
     return bool(found) and re.sub(r"\D", "", number) not in found
+
+
+def _sounds_elsewhere(street: str, number: str, address: str) -> bool:
+    """`other_address` for a street written in one script and an address in another."""
+    # OpenStreetMap gives the number a part of its own: "99, Dizengoff Street, ...".
+    parts = re.sub(r"(^|,)\s*(\d{1,4}\w?),", r"\1 \2", address).split(",")
+    # A part that opens with four digits or more is a postcode and its town.
+    streets = [p for p in map(_street, parts) if _numbered(p) and not re.match(r"\d{4}", p)]
+    if not streets:
+        return False
+    same_number = [p for p in streets if number in re.findall(r"\d+", p)]
+    if not same_number:
+        return True
+    name = _STREET_WORDS.sub("", street)
+    scores = [
+        sounds_like(name, re.sub(r"\d+\w?", "", _STREET_WORDS.sub("", p))) for p in same_number
+    ]
+    return all(s is not None and s < OTHER_STREET_BELOW for s in scores)
 
 
 def branch_matches(place: Place, name: str | None, address: str | None) -> bool:

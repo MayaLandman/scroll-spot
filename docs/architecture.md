@@ -145,7 +145,7 @@ JSON is left only for what is read and written whole and never queried: an analy
 
 ## Quality and observability
 
-- **Evaluation.** `scrollspot eval` runs the pipeline on labelled videos and reports micro precision, recall and F1, matching names one-to-one with a fuzzy threshold. `--min-f1` makes it usable as a CI gate.
+- **Evaluation.** `scrollspot eval` runs the pipeline on labelled videos and reports micro precision, recall and F1, matching names one-to-one with a fuzzy threshold. Places labelled with a verified pin also measure whether the right branch was pinned, with 95% intervals and a breakdown by language. `--min-f1` makes it usable as a CI gate.
 - **Metrics.** Prometheus counters and histograms for stage durations, job outcomes, places found, places flagged for review, cache hits, LLM tokens and cost per backend.
 - **Logs.** Plain text by default, JSON lines with `SCROLLSPOT_LOG_FORMAT=json`, with job id and URL on every line.
 - **Cost.** Every result carries the token usage and cost reported by the backend, shown in the CLI and the web app.
