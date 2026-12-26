@@ -194,7 +194,7 @@ export function ListsPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6 pt-6 pb-10 sm:pt-8">
       <header className="trip-banner rounded-[26px] px-4 py-4 text-center text-ink sm:px-6">
-        <h1 className="!font-sans text-balance text-[30px] font-bold leading-tight tracking-tight sm:text-[34px]">
+        <h1 className="text-balance text-[30px] font-bold leading-tight tracking-tight sm:text-[34px]">
           {t.experience.libraryTitle}
         </h1>
         <p className="mt-1 text-sm font-semibold text-secondary">
@@ -387,9 +387,7 @@ export function ListsPage() {
           onToggle={setGoogleOpen}
           summary={
             <>
-              <h2 className="!font-sans text-[17px] font-bold text-accent">
-                {t.experience.googleTitle}
-              </h2>
+              <h2 className="text-[17px] font-bold text-accent">{t.experience.googleTitle}</h2>
               <p className="mt-1 text-[14px] text-secondary">{t.experience.googleBody}</p>
             </>
           }

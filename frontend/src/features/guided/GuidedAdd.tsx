@@ -64,7 +64,7 @@ function Steps({
   return finished ? (
     <div className="py-6 text-center">
       <CheckCircle2 className="mx-auto size-14 text-success" strokeWidth={1.6} aria-hidden />
-      <p className="mt-4 font-display text-[24px] font-semibold">{t.guided.doneTitle}</p>
+      <p className="mt-4 text-[24px] font-semibold">{t.guided.doneTitle}</p>
       <p className="mt-1 text-secondary">{t.guided.doneBody(added)}</p>
       <Button className="mt-6 w-full" size="lg" onClick={onClose}>
         {t.guided.close}
@@ -86,7 +86,7 @@ function Steps({
           />
         </div>
         <p className="mt-3 text-[13px] text-secondary">{t.guided.step(index + 1, items.length)}</p>
-        <p className="mt-1 font-display text-[28px] font-semibold leading-tight">{item.name}</p>
+        <p className="mt-1 text-[28px] font-semibold leading-tight">{item.name}</p>
         {item.place && <p className="text-secondary">{item.place}</p>}
         {item.why && <p className="mt-3 text-[15px] leading-relaxed">{item.why}</p>}
         <p className="mt-5 text-[15px] text-secondary">{how ?? t.guided.how}</p>

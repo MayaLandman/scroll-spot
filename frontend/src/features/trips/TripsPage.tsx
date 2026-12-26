@@ -23,7 +23,7 @@ export function TripsPage() {
     <div className="mx-auto max-w-6xl space-y-6 pt-6 pb-10 sm:pt-8">
       <header className="flex flex-wrap items-center justify-between gap-4 rounded-[26px] trip-banner px-5 py-6 text-ink sm:px-8 sm:py-7">
         <div className="max-w-lg">
-          <h1 className="font-sans text-[32px] font-bold leading-tight tracking-tight sm:text-[40px]">
+          <h1 className="text-[32px] font-bold leading-tight tracking-tight sm:text-[40px]">
             {t.trips.title}
           </h1>
           <p className="mt-2 text-[17px] leading-snug text-secondary">{t.planner.intro}</p>
@@ -39,7 +39,7 @@ export function TripsPage() {
       {!list.length && (
         <div className="mx-auto max-w-sm py-10 text-center">
           <MapPinned className="mx-auto size-10 text-accent" aria-hidden />
-          <h2 className="mt-3 font-sans text-2xl font-bold">{t.trips.emptyTitle}</h2>
+          <h2 className="mt-3 text-2xl font-bold">{t.trips.emptyTitle}</h2>
           <p className="mt-2 text-secondary">{t.trips.emptyBody}</p>
         </div>
       )}
@@ -80,10 +80,7 @@ function TripCard({ trip }: { trip: Trip }) {
           >
             {emblem || <MapPinned className="size-5 text-accent" />}
           </span>
-          <h2
-            title={title}
-            className="min-w-0 truncate font-sans text-[23px] font-bold leading-tight"
-          >
+          <h2 title={title} className="min-w-0 truncate text-[23px] font-bold leading-tight">
             <bdi>{title}</bdi>
           </h2>
         </div>

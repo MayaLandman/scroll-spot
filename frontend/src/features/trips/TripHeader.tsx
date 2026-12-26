@@ -77,7 +77,7 @@ export function TripHeader({
             onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
             aria-label={t.trips.title}
             maxLength={120}
-            className="min-w-0 flex-1 rounded-xl bg-transparent font-sans text-[28px] font-bold leading-tight outline-none focus:bg-soft sm:text-[32px]"
+            className="min-w-0 flex-1 rounded-xl bg-transparent text-[28px] font-bold leading-tight outline-none focus:bg-soft sm:text-[32px]"
           />
         </div>
         {route.length > 1 && (

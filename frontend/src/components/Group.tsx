@@ -17,7 +17,7 @@ export function Group({
     <section className={clsx("space-y-3", className)}>
       {(title || aside) && (
         <div className="flex items-end justify-between gap-4 px-1">
-          {title && <h2 className="!font-sans text-[21px] font-bold">{title}</h2>}
+          {title && <h2 className="text-[21px] font-bold">{title}</h2>}
           {aside}
         </div>
       )}
