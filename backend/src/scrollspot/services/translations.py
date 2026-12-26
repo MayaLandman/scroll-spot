@@ -144,6 +144,7 @@ class Translations:
         for key, changes in updates.items():
 
             def named(trip: Trip, changes: dict[int, str] = changes) -> Trip:
+                # A trip's destinations are fixed once it is made, so the indexes hold.
                 route = [trip.destination, *trip.additional_destinations]
                 for index, name in changes.items():
                     names = {**route[index].names, language: name}

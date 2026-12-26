@@ -48,7 +48,7 @@ class _Repo:
         only at the first write, so there the row is first written as it is."""
         if s.get_bind().dialect.name == "sqlite":
             [key, *_] = table.__table__.primary_key
-            same = update(table).where(*where).values({key.name: key})
+            same = update(table).where(*where).values({key.name: key})  # its own value
             s.execute(same.execution_options(synchronize_session=False))
         return s.scalars(select(table).where(*where).with_for_update()).one_or_none()
 

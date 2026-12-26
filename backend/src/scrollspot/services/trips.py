@@ -119,6 +119,7 @@ class TripService:
                 break
 
             def pinned(current: Trip, i: int = i, located: Destination = located) -> Trip:
+                # A trip's destinations are fixed once it is made, so the index holds.
                 route = [current.destination, *current.additional_destinations]
                 route[i] = located.model_copy(update={"names": route[i].names})
                 return current.model_copy(

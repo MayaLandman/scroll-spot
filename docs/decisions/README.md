@@ -18,3 +18,4 @@ Short notes on the choices that shape the project: the context, what was decided
 | [0012](0012-real-tables.md) | Real tables for what people keep: owners, a column per fact, a table per list | Accepted |
 | [0013](0013-untrusted-content.md) | A post is data, and the model that reads it can reach nothing else | Accepted |
 | [0014](0014-trip-destinations.md) | Preserve the primary destination and store ordered additional destinations | Proposed |
+| [0016](0016-changes-in-one-step.md) | A trip or a list is changed in one step, on the row as it is | Proposed |
