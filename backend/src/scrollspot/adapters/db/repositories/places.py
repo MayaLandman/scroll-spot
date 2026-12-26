@@ -5,16 +5,20 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import CursorResult, delete, select
+from sqlalchemy import CursorResult, case, delete, select, update
 from sqlalchemy.orm import Session
 
 from scrollspot.adapters.db.repositories.base import _moment, _Repo, _seconds
 from scrollspot.adapters.db.tables import (
+    ListDeclinedRow,
+    ListVerdictRow,
     PlaceFactsRow,
     PlaceListNoteRow,
     PlaceSourceRow,
     PlaceTextRow,
     SavedPlaceRow,
+    TripRow,
+    TripStopRow,
 )
 from scrollspot.domain.library import NewPlace, SavedPlace, place_id
 
@@ -159,27 +163,64 @@ class SqlPlaceRepository(_Repo):
             return bool(result.rowcount)
 
     def transfer(self, from_owner: str, to_owner: str) -> int:
-        """Move a guest's saved places into an account, merging places saved in both."""
-        moved = 0
+        """Move a guest's saved places into an account. A place saved in both becomes one;
+        another branch of a chain the account has is a place of its own, as when saving."""
+        renamed: dict[str, str] = {}
         with self.session() as s, s.begin():
             self._ensure_owner(s, to_owner)
             rows = s.scalars(select(SavedPlaceRow).where(SavedPlaceRow.owner_id == from_owner))
-            for row in rows.all():
+            guests = rows.all()
+            for row in guests:
                 theirs = to_model(row)
-                existing = s.get(SavedPlaceRow, (to_owner, row.id), with_for_update=True)
                 s.delete(row)
                 s.flush()
-                if existing is None:
-                    _new(s, theirs, to_owner)
+                ids = dict.fromkeys(
+                    [
+                        theirs.id,
+                        place_id(theirs.name, theirs.city),
+                        place_id(theirs.name, theirs.city, theirs.branch),
+                        # Free even if other places of the account hold all of these.
+                        place_id(theirs.name, theirs.city, f"{from_owner}/{theirs.id}"),
+                    ]
+                )
+                there = {i: s.get(SavedPlaceRow, (to_owner, i), with_for_update=True) for i in ids}
+                same = next(
+                    (r for r in there.values() if r and to_model(r).same_spot(theirs)), None
+                )
+                if same is not None:
+                    write(s, same, to_model(same).joined_with(theirs))
+                    kept = same.id
                 else:
-                    mine = to_model(existing)
-                    merged = mine.model_copy(
-                        update={
-                            "sources": list(dict.fromkeys(mine.sources + theirs.sources)),
-                            "in_google": mine.in_google or theirs.in_google,
-                            "why": mine.why or theirs.why,
-                        }
-                    )
-                    write(s, existing, merged)
-                moved += 1
-        return moved
+                    kept = next(i for i, r in there.items() if r is None)
+                    _new(s, theirs.model_copy(update={"id": kept}), to_owner)
+                if kept != theirs.id:
+                    renamed[theirs.id] = kept
+            _follow(s, from_owner, renamed)
+        return len(guests)
+
+
+def _follow(s: Session, owner: str, renamed: dict[str, str]) -> None:
+    """The owner's trips and linked lists point at their places by the ids they now have.
+    All at once: one place's old id can be another's new one."""
+    if not renamed:
+        return
+    trips = select(TripRow.id).where(TripRow.owner_id == owner)
+    for table, theirs in (
+        (TripStopRow, TripStopRow.trip_id.in_(trips)),
+        (ListDeclinedRow, ListDeclinedRow.owner_id == owner),
+    ):
+        now = case(renamed, value=table.place_id)
+        s.execute(update(table).where(theirs, table.place_id.in_(renamed)).values(place_id=now))
+
+    # One verdict to a place in a list: two places that became one keep one of theirs.
+    mine = select(ListVerdictRow).where(ListVerdictRow.owner_id == owner)
+    rows = s.scalars(mine).all()
+    verdicts = {(r.list_id, renamed.get(r.place_id, r.place_id)): r.fits for r in rows}
+    for row in rows:
+        s.delete(row)
+    s.flush()
+    s.expunge_all()
+    s.add_all(
+        ListVerdictRow(owner_id=owner, list_id=list_id, place_id=pid, fits=fits)
+        for (list_id, pid), fits in verdicts.items()
+    )

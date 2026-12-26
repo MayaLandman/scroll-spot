@@ -16,6 +16,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - Places are pinned again where the map lookup had become too strict: a chain with several branches in the city, a venue OpenStreetMap holds twice, a city the map names in its own language ("Roma" for Rome), and an address the map writes in another script. The address in the video still picks the branch, and a branch the map does not know is pinned at its address, marked as approximate.
 - A place already saved shows as saved when another video or list wrote its address differently, and is not saved a second time.
 - A typed city matching saved places in a single country uses their location and translated city name. Ambiguous matches across countries no longer combine different cities on a single shortlist.
+- Signing in keeps every place saved as a guest. A second branch of a chain the account already had was merged into the first one and lost, and the guest's trips then pointed at the wrong branch. A place saved in both now also takes the pin, address and Google id that the account's copy lacked.
 - Trips and destination suggestions distinguish cities with the same name in different countries, so Rome in Georgia does not pick up saved places from Rome in Italy.
 - A YouTube video shared from a playlist downloads that video, not the whole playlist. Links to a whole channel, profile or playlist are refused.
 - YouTube watch links retain their video ID in cache keys, so different videos cannot reuse each other's results.
