@@ -1,7 +1,8 @@
-import { ArrowUpLeft, ChevronDown, ChevronLeft } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 import { Logo, Wordmark } from "../../app/Logo";
 import { usePlaces } from "../../api/hooks";
+import { Explainer } from "../../components/Explainer";
 import { useI18n } from "../../i18n/context";
 import { groupByCity } from "../../lib/grouping";
 import { flag } from "../../lib/places";
@@ -42,11 +43,7 @@ export function Welcome({
           saved={saved}
           onSearch={(q) => navigate("/lists?" + new URLSearchParams({ q }))}
         />
-        <details className="group mx-auto mt-4 max-w-xl">
-          <summary className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 text-[15px] font-semibold text-secondary hover:text-accent">
-            {x.previewLabel}
-            <ChevronDown className="size-4 group-open:rotate-180" aria-hidden />
-          </summary>
+        <Explainer title={x.previewLabel} className="mx-auto mt-4 max-w-xl text-[15px]">
           <ol className="mt-2 space-y-3 rounded-2xl border border-hairline bg-surface p-5 text-start">
             {[x.stepSaveBody, x.stepFindBody, x.stepGoBody].map((line, i) => (
               <li key={line} className="flex gap-3 text-base">
@@ -55,7 +52,7 @@ export function Welcome({
               </li>
             ))}
           </ol>
-        </details>
+        </Explainer>
       </section>
       {cities.length > 0 && (
         <section className="space-y-3 border-t border-hairline pt-6">
@@ -63,10 +60,10 @@ export function Welcome({
             <h2 className="!font-sans text-[21px] font-bold">{x.readyTitle}</h2>
             <Link
               to="/lists"
-              className="inline-flex items-center gap-1 text-sm font-semibold text-accent hover:underline"
+              className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-accent hover:underline"
             >
               {x.seeAll}
-              <ArrowUpLeft className="size-4 ltr:rotate-90" aria-hidden />
+              <ChevronLeft className="size-4 shrink-0 ltr:rotate-180" aria-hidden />
             </Link>
           </div>
           <div className="grid gap-2 sm:grid-flow-col sm:auto-cols-fr">

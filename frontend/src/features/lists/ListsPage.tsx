@@ -20,6 +20,7 @@ import { useDeletePlace, useMe, usePlaces, useUpdatePlace } from "../../api/hook
 import { Button } from "../../components/Button";
 import { InfoTip } from "../../components/InfoTip";
 import { CategoryBadge } from "../../components/CategoryIcon";
+import { EmptyState } from "../../components/EmptyState";
 import { Fold } from "../../components/Fold";
 import { MapView } from "../../components/MapView";
 import { PlaceCard } from "../../components/place/PlaceCard";
@@ -36,6 +37,7 @@ import {
 import { groupByKind, type Kind } from "../../lib/kinds";
 import { nameOf, whyOf } from "../../lib/localize";
 import { flag } from "../../lib/places";
+import { usePageTitle } from "../../lib/pageTitle";
 import { listTitle } from "../../lib/listTitle";
 import { kindNamed, placeMatches } from "../../lib/search";
 import { useGoogleEnabled, useInLists, type LinkedList } from "../../api/google";
@@ -58,6 +60,7 @@ import { LibraryCards } from "./LibraryCards";
 export function ListsPage() {
   const { t, lang } = useI18n();
   const places = usePlaces();
+  usePageTitle(t.lists.title);
   const guest = useMe().data?.guest ?? false;
   const [params, setParams] = useSearchParams();
   const q = params.get("q") ?? "";
@@ -174,11 +177,8 @@ export function ListsPage() {
     return <QueryFeedback onRetry={() => void places.refetch()} />;
   if (all.length === 0) {
     return (
-      <div className="mx-auto max-w-sm pt-24 text-center">
-        <MapPinned className="mx-auto size-12 text-tertiary" strokeWidth={1.4} aria-hidden />
-        <h1 className="mt-4 text-[22px] font-semibold">{t.lists.emptyTitle}</h1>
-        <p className="mt-2 text-secondary">{t.lists.emptyBody}</p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
+      <>
+        <EmptyState title={t.lists.emptyTitle} body={t.lists.emptyBody}>
           <Link
             to="/"
             className="inline-flex h-12 items-center rounded-full bg-action px-6 font-medium text-action-ink"
@@ -193,9 +193,9 @@ export function ListsPage() {
           >
             {t.addPlace.button}
           </Button>
-        </div>
+        </EmptyState>
         {addPlace}
-      </div>
+      </>
     );
   }
 
@@ -237,7 +237,7 @@ export function ListsPage() {
               value={q}
               onChange={(e) => search(e.target.value)}
               aria-label={t.lists.search}
-              placeholder={t.lists.search}
+              placeholder={t.experience.searchSaved}
               className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-tertiary [&::-webkit-search-cancel-button]:hidden"
             />
             {q && (
@@ -314,10 +314,8 @@ export function ListsPage() {
             <SignInPanel onSignedIn={() => undefined} message={t.account.guestPrompt} />
           </div>
         )}
-        {q && !named && (
-          <p className="px-1 text-[15px] text-secondary">
-            {countries.length ? t.lists.results(q) : t.lists.noResults}
-          </p>
+        {q && !named && countries.length > 0 && (
+          <p className="px-1 text-[15px] text-secondary">{t.lists.results(q)}</p>
         )}
         {kind && kind.key !== "other" && (
           <KindSummary
@@ -328,7 +326,9 @@ export function ListsPage() {
         {visible.length === 0 && (
           <div className="rounded-3xl border border-dashed border-hairline py-14 text-center">
             <Search className="mx-auto mb-3 size-8 text-secondary" aria-hidden />
-            <p className="mb-4 text-secondary">{t.experience.filteredEmpty}</p>
+            <p className="mb-4 text-secondary">
+              {q && !named && !city && !kind ? t.lists.noResults : t.experience.filteredEmpty}
+            </p>
             <Button
               variant="secondary"
               onClick={() => {
@@ -379,22 +379,23 @@ export function ListsPage() {
           ))}
       </div>
       <aside className="rounded-3xl border border-hairline bg-surface px-5 py-3 sm:px-6">
-        <details
-          className="google-tools"
-          onToggle={(event) => setGoogleOpen(event.currentTarget.open)}
+        <Fold
+          onToggle={setGoogleOpen}
+          summary={
+            <>
+              <h2 className="!font-sans text-[17px] font-bold text-accent">
+                {t.experience.googleTitle}
+              </h2>
+              <p className="mt-1 text-[14px] text-secondary">{t.experience.googleBody}</p>
+            </>
+          }
         >
-          <summary className="cursor-pointer py-2 text-[17px] font-bold text-accent">
-            {t.experience.googleTitle}
-            <span className="mt-1 block text-[14px] font-normal text-secondary">
-              {t.experience.googleBody}
-            </span>
-          </summary>
           {googleOpen && (
             <div className="border-t border-hairline pt-5 pb-3">
               <GoogleLists />
             </div>
           )}
-        </details>
+        </Fold>
       </aside>
       <Sheet
         open={!!selected}
@@ -534,6 +535,9 @@ function CountrySection({
   );
 }
 
+/** Up to this many places, a city opens with all of them showing: no kinds to open first. */
+const SHORT_CITY = 4;
+
 function CitySection({
   group,
   open,
@@ -607,7 +611,7 @@ function CitySection({
       {kinds.map(({ kind, places }) => (
         <Fold
           key={kind.key}
-          defaultOpen={open}
+          defaultOpen={open || group.places.length <= SHORT_CITY}
           className="rounded-3xl bg-soft px-3 py-1"
           summary={
             <h4 className="flex items-center gap-2.5 text-[19px] font-semibold">

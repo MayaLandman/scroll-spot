@@ -1,4 +1,4 @@
-import { AlertCircle, UserRound } from "lucide-react";
+import { AlertCircle, ArrowRight, UserRound } from "lucide-react";
 import { useSearchParams } from "react-router";
 
 import { useEffect, useRef } from "react";
@@ -6,6 +6,8 @@ import { useEffect, useRef } from "react";
 import { useAnalyze, useJob, useMe, useRecentJobs } from "../../api/hooks";
 import { Button } from "../../components/Button";
 import { useI18n } from "../../i18n/context";
+import { latestVideos } from "../../lib/latestVideos";
+import { usePageTitle } from "../../lib/pageTitle";
 import { useOpenAccount } from "../account/openAccount";
 import { JobProgress } from "./JobProgress";
 import { Welcome } from "./Welcome";
@@ -31,6 +33,7 @@ export function AnalyzePage() {
     analyze.mutate({ urls, language: lang }, { onSuccess: (jobs) => open(jobs[0]?.id ?? null) });
 
   const current = job.data;
+  usePageTitle(jobId ? current?.result?.summary : null);
   const finished = current?.status === "done" || current?.status === "failed";
   // Places appear while the job runs: the description is read first, then each pin lands.
   const hasPlaces = !finished && (current?.result?.places.length ?? 0) > 0;
@@ -76,7 +79,11 @@ export function AnalyzePage() {
 
       {jobId && (
         <section className="space-y-6 pt-6">
-          <Button variant="plain" onClick={() => open(null)}>
+          <Button
+            variant="plain"
+            icon={<ArrowRight className="size-4 ltr:rotate-180" aria-hidden />}
+            onClick={() => open(null)}
+          >
             {t.result.newSearch}
           </Button>
           {job.isError && <p className="text-pin">{t.errors.generic}</p>}
@@ -95,10 +102,7 @@ export function AnalyzePage() {
         </section>
       )}
 
-      <RecentJobs
-        jobs={(recent.data ?? []).filter((j) => j.id !== jobId).slice(0, 3)}
-        onOpen={open}
-      />
+      <RecentJobs jobs={latestVideos(recent.data ?? [], jobId, current?.url)} onOpen={open} />
     </div>
   );
 }

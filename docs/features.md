@@ -14,7 +14,7 @@ Code: `features/analyze`, `services/pipeline.py`, `adapters/llm`, `adapters/medi
 - **Pinning.** The map is asked by name, address and city, from specific to loose. An address in the video picks the right branch of a chain, also when the video is in Hebrew and the map in English. A place is found by any name OpenStreetMap has for it. When the name is not on the map, the pin goes to the address or landmark the video gave, marked as approximate.
 - **Web research.** For places still without an exact pin (a seasonal market, a pop-up, a misheard name), Claude searches the web for the venue and its address, up to 12 a video, and the source page is kept. It needs the Claude API or Claude Code, so it does not run with the local model.
 - **Checks.** A place is marked for review when the name found differs, the pin is over 50 km from the others, the pin is approximate, nothing was found, or the model was unsure. Paid posts are labelled, and a notice says when part of the analysis failed.
-- **Results.** A map beside the list, each place with its card, the moment in the video, and saving one or all. Results download as CSV, KML, GeoJSON or JSON. The same link is answered from a cache for 30 days.
+- **Results.** The title and save buttons, then a map beside the list (on a phone, above it), each place with its card, the moment in the video, and saving one or all. Results download as CSV, KML, GeoJSON or JSON. The same link is answered from a cache for 30 days.
 
 ## 2. My lists
 

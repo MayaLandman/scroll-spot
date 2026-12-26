@@ -27,6 +27,7 @@ export function DateRangeField({
   const wide = useMediaQuery("(min-width: 640px)");
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const calendar = useRef<HTMLDivElement>(null);
   const range: DateRange | undefined = start
     ? { from: parseDay(start), to: end ? parseDay(end) : undefined }
     : undefined;
@@ -36,6 +37,11 @@ export function DateRangeField({
           parseDay(iso),
         )
       : "";
+
+  // The calendar opens under the field, where a phone's bottom bar can hide its buttons.
+  useEffect(() => {
+    if (open) calendar.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -80,7 +86,10 @@ export function DateRangeField({
         ))}
       </button>
       {open && (
-        <div className="absolute top-full left-1/2 z-30 mt-2 w-max -translate-x-1/2">
+        <div
+          ref={calendar}
+          className="absolute top-full left-1/2 z-30 mt-2 w-max -translate-x-1/2 scroll-mt-28 max-sm:pb-20"
+        >
           <div className="rounded-3xl bg-surface p-4 shadow-[var(--shadow-card)] ring-1 ring-hairline">
             <DayPicker
               mode="range"

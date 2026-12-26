@@ -211,6 +211,12 @@ details.fold[open] > summary .fold-chevron {
 .maplibregl-marker.pin-active {
   z-index: 3;
 }
+/* A phone's map is too narrow for whole names: they end in an ellipsis, not at its edge. */
+@media (width < 40rem) {
+  .pin-name {
+    max-width: 92px;
+  }
+}
 /* The place whose card is open stands out; places out of focus step back. */
 .pin-active .pin-dot {
   transform: scale(1.25);

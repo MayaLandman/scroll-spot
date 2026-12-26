@@ -59,7 +59,7 @@ export function TripHeader({
   return (
     <header>
       <span className="sr-only">{destinationName(trip.destination, lang, places)}</span>
-      <TripCover trip={trip} className="h-44 sm:h-52 rounded-3xl [&>div]:pb-6" />
+      <TripCover trip={trip} className="h-36 sm:h-52 rounded-3xl [&>div]:pb-6" />
       <div
         className={`relative mx-4 -mt-6 space-y-2.5 rounded-3xl bg-surface p-4 shadow-[var(--shadow-card)] ring-1 ring-hairline sm:mx-6 sm:p-5`}
       >
@@ -95,7 +95,7 @@ export function TripHeader({
             disabled={preview}
             onClick={() => onEdit(!editing)}
             aria-expanded={editing}
-            className="flex items-center gap-1.5 rounded-full font-semibold text-ink hover:text-accent"
+            className="-my-2 flex min-h-11 items-center gap-1.5 rounded-full font-semibold text-ink hover:text-accent"
           >
             <CalendarDays className="size-4" aria-hidden />
             {trip.start_date && trip.end_date

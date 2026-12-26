@@ -118,10 +118,10 @@ export function Planner({ trip }: { trip: TripDetail }) {
     >
       <div inert={phoneMap} className={clsx("lg:overflow-y-auto", phoneMap && "invisible")}>
         <div className="mx-auto max-w-2xl space-y-5 pb-32 lg:pb-16">
-          <div className="px-5 pt-4">
+          <div className="px-5 pt-1.5">
             <Link
               to="/trips"
-              className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-secondary hover:text-ink"
+              className="inline-flex min-h-11 items-center gap-1.5 text-[15px] font-semibold text-secondary hover:text-ink"
             >
               <ArrowRight className="size-4 ltr:rotate-180" aria-hidden />
               {t.trips.back}

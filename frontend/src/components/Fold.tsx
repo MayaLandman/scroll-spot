@@ -8,14 +8,20 @@ export function Fold({
   children,
   className,
   defaultOpen = false,
+  onToggle,
 }: {
   summary: ReactNode;
   children: ReactNode;
   className?: string;
   defaultOpen?: boolean;
+  onToggle?: (open: boolean) => void;
 }) {
   return (
-    <details className={clsx("fold", className)} open={defaultOpen || undefined}>
+    <details
+      className={clsx("fold", className)}
+      open={defaultOpen || undefined}
+      onToggle={onToggle && ((event) => onToggle(event.currentTarget.open))}
+    >
       <summary className="flex cursor-pointer list-none items-center gap-3 rounded-2xl px-1 py-2 [&::-webkit-details-marker]:hidden">
         <div className="min-w-0 flex-1">{summary}</div>
         <ChevronDown

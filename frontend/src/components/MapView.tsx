@@ -97,6 +97,13 @@ function boundsOf(points: { lat: number; lon: number }[]): maplibregl.LngLatBoun
   return bounds;
 }
 
+/** The room to leave around framed places. A pin's name hangs off its right, and a map pane
+ * has a bar floating over its top. */
+function roomAround(map: maplibregl.Map, pane: boolean) {
+  const narrow = map.getContainer().clientWidth < 480;
+  return { top: pane ? 96 : 64, bottom: 64, left: narrow ? 40 : 64, right: narrow ? 112 : 176 };
+}
+
 function whenLoaded(map: maplibregl.Map, then: () => void) {
   if (map.isStyleLoaded()) then();
   else map.once("load", then);
@@ -252,10 +259,8 @@ export function MapView({
     if (!instance || inFrame.length === 0) return;
     instance.fitBounds(boundsOf(inFrame), {
       padding: {
-        top: 64,
-        bottom: active ? Math.max(64, cardSpace() + 24) : 64,
-        left: 64,
-        right: 64,
+        ...roomAround(instance, fill),
+        ...(active ? { bottom: Math.max(64, cardSpace() + 24) } : {}),
       },
       maxZoom: 15,
       duration: framed.current ? 500 : 0,
@@ -355,8 +360,8 @@ export function MapView({
     if (nearest > NEARBY_KM) return;
     const bounds = boundsOf(points);
     bounds.extend(position);
-    instance.fitBounds(bounds, { padding: 64, maxZoom: 15, duration: 600 });
-  }, [position, points]);
+    instance.fitBounds(bounds, { padding: roomAround(instance, fill), maxZoom: 15, duration: 600 });
+  }, [position, points, fill]);
 
   if (blank) return null;
   const current = active ? points.find((p) => p.id === active) : undefined;

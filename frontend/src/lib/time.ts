@@ -11,7 +11,7 @@ export function timeAgo(iso: string, lang: string, now = Date.now()): string {
   for (const [unit, size] of STEPS) {
     if (Math.abs(seconds) >= size) return tidy(format.format(Math.round(seconds / size), unit));
   }
-  return tidy(format.format(0, "minute"));
+  return format.format(0, "second");
 }
 
 /** Hebrew ICU writes the singular as "לפני דקה (1)"; the number in brackets says nothing. */

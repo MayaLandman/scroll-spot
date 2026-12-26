@@ -76,7 +76,19 @@ export function PlanSection({
               isOver && stops.length === 0 && "bg-accent-soft",
             )}
           >
-            {stops.length === 0 && (
+            {stops.length === 0 && day !== null && (
+              // One line a day: a new trip is all empty days, and they shouldn't fill the screen.
+              <li className="flex flex-wrap items-center justify-between gap-x-3 rounded-3xl border-2 border-dashed border-hairline py-2 ps-5 pe-2">
+                <p className="text-[15px] text-secondary">{empty}</p>
+                <AddButton onClick={onAdd} />
+                {emptyHint && (
+                  <p className="hidden basis-full pb-1 text-[13px] text-tertiary lg:block">
+                    {emptyHint}
+                  </p>
+                )}
+              </li>
+            )}
+            {stops.length === 0 && day === null && (
               <li className="flex flex-col items-center gap-3 rounded-3xl border-2 border-dashed border-hairline px-5 py-5 text-center">
                 <p className="text-[15px] text-secondary">{empty}</p>
                 <button
@@ -87,7 +99,6 @@ export function PlanSection({
                   <Plus className="size-4" aria-hidden />
                   {t.trips.addPlace}
                 </button>
-                {emptyHint && <p className="text-[13px] text-tertiary">{emptyHint}</p>}
               </li>
             )}
             {stops.map((planned, i) => (
@@ -109,19 +120,26 @@ export function PlanSection({
         </SortableContext>
         {stops.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={onAdd}
-              className="flex h-10 items-center gap-2 rounded-full px-4 text-[15px] font-semibold text-accent hover:bg-accent-soft"
-            >
-              <Plus className="size-4" aria-hidden />
-              {t.trips.addPlace}
-            </button>
+            <AddButton onClick={onAdd} />
             {extra}
           </div>
         )}
       </Fold>
     </section>
+  );
+}
+
+function AddButton({ onClick }: { onClick: () => void }) {
+  const { t } = useI18n();
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex h-10 items-center gap-2 rounded-full px-4 text-[15px] font-semibold text-accent hover:bg-accent-soft"
+    >
+      <Plus className="size-4" aria-hidden />
+      {t.trips.addPlace}
+    </button>
   );
 }
 
