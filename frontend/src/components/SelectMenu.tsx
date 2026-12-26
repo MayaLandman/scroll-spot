@@ -46,7 +46,8 @@ export function SelectMenu({
         aria-label={label}
         className={clsx("flex items-center text-start", buttonClassName)}
       >
-        <span className="min-w-0 flex-1 truncate">{options[selected]?.label}</span>
+        {/* A value that is no longer offered (an old link to a city) reads as the first choice. */}
+        <span className="min-w-0 flex-1 truncate">{(options[selected] ?? options[0])?.label}</span>
         <ChevronDown
           aria-hidden
           className={clsx(

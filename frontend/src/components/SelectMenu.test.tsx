@@ -10,10 +10,10 @@ const options = ["Barcelona", "Rome", "Salou", "Tel Aviv"].map((label) => ({
   label,
 }));
 
-function show() {
+function show(initial = "rome") {
   const picked = vi.fn();
   function Field() {
-    const [value, setValue] = useState("rome");
+    const [value, setValue] = useState(initial);
     return (
       <SelectMenu
         label="City"
@@ -88,5 +88,13 @@ describe("SelectMenu", () => {
     expect(current(field)).toHaveTextContent("Tel Aviv");
     await user.keyboard("{Enter}");
     expect(picked).toHaveBeenCalledExactlyOnceWith("tel aviv");
+  });
+
+  it("shows the first choice when its value is no longer offered", async () => {
+    const { picked, user, field } = show("paris");
+    expect(field).toHaveTextContent("Barcelona");
+    await user.click(field);
+    await user.click(screen.getByRole("option", { name: "Barcelona" }));
+    expect(picked).toHaveBeenCalledExactlyOnceWith("barcelona");
   });
 });
