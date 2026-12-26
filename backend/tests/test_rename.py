@@ -1,7 +1,10 @@
 """The project was renamed from reel2map; old settings and data must keep working."""
 
+import os
 import sqlite3
-from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
 
 from scrollspot.core import config
 from scrollspot.core.config import Settings, apply_legacy_env, database_path, session_secret
@@ -58,15 +61,27 @@ def test_fresh_install_gets_new_name(monkeypatch, tmp_path):
     assert not (tmp_path / "scrollspot.db").exists()
 
 
-def test_the_session_key_is_made_once_and_is_its_owners_alone(settings, monkeypatch) -> None:
-    written = []
-    write = Path.write_text
+def test_the_session_key_is_made_once_and_is_its_owners_alone(settings) -> None:
+    old = os.umask(0)  # nothing but the app keeps it private
+    try:
+        key = session_secret(settings)
+    finally:
+        os.umask(old)
+    file = settings.data_dir / "session.key"
+    assert len(key) > 40 and file.stat().st_mode & 0o777 == 0o600
+    assert session_secret(settings) == key
 
-    def watched(path: Path, text: str) -> int:
-        written.append(path.stat().st_mode & 0o777)
-        return write(path, text)
 
-    monkeypatch.setattr(Path, "write_text", watched)
-    key = session_secret(settings)
-    assert len(key) > 40 and written == [0o600]
-    assert session_secret(settings) == key and len(written) == 1
+def test_servers_that_start_together_share_a_session_key(settings, monkeypatch) -> None:
+    with ThreadPoolExecutor(8) as pool:
+        assert len(set(pool.map(session_secret, [settings] * 8))) == 1
+
+    # One that finds the file before the other wrote into it waits, and never signs with "".
+    file = settings.data_dir / "session.key"
+    file.write_text("")
+    monkeypatch.setattr(config.time, "sleep", lambda _: file.write_text("theirs"))
+    assert session_secret(settings) == "theirs"
+    file.write_text("")
+    monkeypatch.setattr(config.time, "sleep", lambda _: None)
+    with pytest.raises(RuntimeError, match="is empty"):
+        session_secret(settings)

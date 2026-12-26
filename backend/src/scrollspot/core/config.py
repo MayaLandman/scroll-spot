@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 import os
 import shutil
+import time
 from pathlib import Path
 from typing import Literal
 
@@ -189,11 +190,19 @@ def session_secret(settings: Settings) -> str:
     import secrets
 
     path = settings.data_dir / "session.key"
-    if not path.exists():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.touch(mode=0o600)  # its owner's alone before the key is in it
-        path.write_text(secrets.token_urlsafe(48))
-    return path.read_text().strip()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:  # Of servers that start together, one writes the key and all of them read it.
+        file = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        pass
+    else:
+        with open(file, "w") as key:
+            key.write(secrets.token_urlsafe(48))
+    for _ in range(20):
+        if written := path.read_text().strip():
+            return written
+        time.sleep(0.1)
+    raise RuntimeError(f"{path} is empty: delete it to have a new key made")
 
 
 def get_settings(**overrides: object) -> Settings:
