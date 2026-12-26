@@ -14,7 +14,6 @@
   <img src="docs/images/home.png" width="23%" alt="Paste a link">
   <img src="docs/images/result.png" width="23%" alt="Places on a map">
   <img src="docs/images/guided.png" width="23%" alt="Adding places to Google Maps one by one">
-  <img src="docs/images/lists-dark.png" width="23%" alt="Saved lists by city, dark mode">
 </p>
 
 **Try it in one command**, with sample results and no API keys: `make demo`, then open http://127.0.0.1:8000.
@@ -27,9 +26,9 @@
 - **Type-safe end to end:** mypy on the backend, strict TypeScript on the frontend, and an API client generated from the OpenAPI schema. CI fails if the two drift apart.
 - **Trust, but verify:** every map match gets a similarity score and is flagged when the name, distance or confidence looks wrong ([ADR 0003](docs/decisions/0003-verify-geocoding.md)).
 - **Measured, not guessed:** an evaluation harness reports precision, recall and F1; CI runs real frame selection and OCR on generated clips, and every backend test on real Postgres.
-- **A product, not a script:** an installable PWA in Hebrew and English with dark mode, share-to-app on Android, and a guided way into Google Maps lists, which have no public API ([ADR 0006](docs/decisions/0006-google-maps-lists.md)).
+- **A product, not a script:** an installable PWA in Hebrew and English, share-to-app on Android, and a guided way into Google Maps lists, which have no public API ([ADR 0006](docs/decisions/0006-google-maps-lists.md)).
 
-Design notes: [architecture](docs/architecture.md) · [decision records](docs/decisions/) · [changelog](CHANGELOG.md)
+[What the app does](docs/features.md) · Design notes: [architecture](docs/architecture.md) · [decision records](docs/decisions/) · [changelog](CHANGELOG.md)
 
 ### Tech stack
 
@@ -165,11 +164,12 @@ uv run scrollspot extract URL --no-cache
 
 ### Web app
 
-The web app is a single-page app in Hebrew and English that installs to the home screen.
+The web app is a single-page app in Hebrew and English that installs to the home screen. [docs/features.md](docs/features.md) lists everything it does.
 
 - **Search:** paste one or several links. Each one moves through its stages live, then opens on a map whose numbered pins drop in one by one and match the list below. Places that failed verification are marked with the reason.
 - **Add to Google Maps:** a guided sheet walks through the places one at a time: open the place, save it to a list in Google Maps, come back, next. It is the fastest honest path while Google Maps has no API for saved lists.
 - **My lists:** saved places by city, with category filters, a map per city, and a check mark for what is already in Google Maps.
+- **Trips:** saved places at a destination become a day-by-day plan, arranged by hand or by an automatic route that follows opening hours, distances and the pace the user picks.
 - **Accounts:** Sign in with Google keeps lists and history on every device. It asks Google for identity only (name, email, picture), never for access to Maps or anything else. Without signing in, each browser is a guest; signing in moves the guest's history and lists into the account, merging places saved in both.
 - **Share to ScrollSpot:** on Android, installing the app adds it to the share sheet, so sharing a TikTok goes straight to results. On iOS the same works through a Shortcut that opens `/share?url=…`.
 

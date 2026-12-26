@@ -9,12 +9,20 @@ This file is the single source of instructions for AI coding agents. Codex reads
 
 ## Working agreement
 
+- Read `docs/features.md` before starting, to know what the app already does.
 - Implement only the requested scope. Do not add features, options, controls or on-screen explanations that were not requested.
 - At the end of each task, propose one improvement to the product, with a preference for advanced uses of AI. Do not implement it without explicit approval.
 - Some features were removed intentionally. Review the "Removed" sections of `CHANGELOG.md` before reintroducing one.
 - Keep code clean and efficient, in small files with a single responsibility. Reuse existing modules (`frontend/src/components`, `frontend/src/lib`, `backend/src/scrollspot/domain`) before adding new ones, and delete code that a change makes obsolete.
 - Use free infrastructure only at this stage. Paid keys (Google Places, the Claude API) remain optional and require a free fallback.
 - Cover new behaviour with tests.
+
+## Pull requests
+
+- Make every change on its own branch and open a pull request into `main`. Never push to `main` directly.
+- Describe what changed, why, and how it was tested.
+- Request a review from the other agent, in a comment on the pull request: Claude Code writes `@codex review`, and Codex writes `@claude review`.
+- Resolve the findings, or explain why one does not apply. Merge only with explicit approval.
 
 ## Commands
 
@@ -53,7 +61,7 @@ Single frontend test: `cd frontend && npx vitest run src/lib/search.test.ts`
 ## Definition of done
 
 - `make check` passes.
-- Notable changes are listed under "Unreleased" in `CHANGELOG.md`.
+- Notable changes are listed under "Unreleased" in `CHANGELOG.md`, and `docs/features.md` describes the app as it is after the change.
 - Architectural decisions are recorded under the next number in `docs/decisions/`.
 - The commit title describes the resulting behaviour, for example "A saved place is found on the map in its own name's language".
 - No keys, cookies or `.env` files are committed.
