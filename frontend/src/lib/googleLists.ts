@@ -2,7 +2,7 @@ import type { LinkedList, SaveToMaps } from "../api/google";
 import type { ListsBy } from "../api/preferences";
 import type { SavedPlace } from "../api/client";
 import { byName } from "./alphabet";
-import { cityKey, groupByCity, type CityGroup } from "./grouping";
+import { cityKey, groupByCity, knownCities, type CityGroup } from "./grouping";
 import { groupByKind, type Kind, type KindOf } from "./kinds";
 import { listTitle } from "./listTitle";
 
@@ -64,7 +64,7 @@ export function listsToCreate(
   // The app's kinds of some places, those a list of the user's holds as its own aside.
   const kinds = (of: SavedPlace[]) =>
     groupByKind(of, kindOf).filter(({ kind }) => kind.category !== "other" && !isOwn(kind));
-  const cities = groupByCity(places, "", lang).filter((c) => c.city && cityKey(c.places[0]!));
+  const cities = knownCities(groupByCity(places, "", lang));
   const groups: ListToCreate[] =
     by === "kind"
       ? kinds(places)

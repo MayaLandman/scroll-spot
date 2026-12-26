@@ -30,6 +30,7 @@ import {
   cityKey,
   groupByCity,
   groupByCountry,
+  knownCities,
   type CityGroup,
   type CountryGroup,
 } from "../../lib/grouping";
@@ -74,7 +75,7 @@ export function ListsPage() {
     () => groupByCity(all, t.lists.unknownCity, lang),
     [all, t.lists.unknownCity, lang],
   );
-  const cityCount = cities.filter((group) => cityKey(group.places[0]) !== null).length;
+  const cityCount = knownCities(cities).length;
   // Places by kind as the user's own Google Maps lists divide them ("יוגורט").
   const kindOf = useKindOf();
   const groups = useMemo(() => groupByKind(all, kindOf), [all, kindOf]);
