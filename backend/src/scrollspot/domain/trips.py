@@ -153,6 +153,7 @@ class Trip(Dates):
         default=None, description="A name the user gave; none: named after the destination"
     )
     destination: Destination
+    additional_destinations: list[Destination] = Field(default_factory=list, max_length=19)
     cover: CoverName | None = Field(
         default=None,
         description="The drawing on its cover when where and when call for one (a ski "

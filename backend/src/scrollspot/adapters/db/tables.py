@@ -229,6 +229,7 @@ class TripRow(Base):
         Text, ForeignKey("owners.id", ondelete="CASCADE"), index=True
     )
     title: Mapped[str | None] = mapped_column(Text)
+    additional_destinations: Mapped[list[dict[str, Any]] | None] = mapped_column(JsonType)
     destination_label: Mapped[str] = mapped_column(Text)
     destination_city: Mapped[str | None] = mapped_column(Text)
     destination_country_code: Mapped[str | None] = mapped_column(Text)

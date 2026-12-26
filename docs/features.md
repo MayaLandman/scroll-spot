@@ -18,6 +18,7 @@ Code: `features/analyze`, `services/pipeline.py`, `adapters/llm`, `adapters/medi
 
 Code: `features/lists`, `features/notes`, `components/place`, `services/library.py`.
 
+- **Saved places** shows the place and known city counts above two centered actions for planning a trip and adding a place. Google Maps lists appear under the terracotta heading.
 - **Three views**: grouped by country, city and kind, on a map, or as cards with photos. Search, a city filter and kind filters apply to all three.
 - **The place card**: rating, price, hours, address, phone, website and booking from Google or OpenStreetMap, a photo, why it was saved, and its videos, which play in the app.
 - **Adding by hand**: find any place by name on the map and save it.
@@ -28,9 +29,10 @@ Code: `features/lists`, `features/notes`, `components/place`, `services/library.
 
 Code: `features/trips`, `lib/itinerary.ts`, `lib/travel.ts`, `services/trips.py`, `services/routes.py`.
 
-- **A trip** has a destination and optional dates. Every saved place there joins its shortlist.
+- **A trip** can include up to 20 ordered destinations and optional dates. Saved places across them join the shortlist once. A cover shows up to three destination illustrations unless the traveller picks one.
+- **Adding places** groups saved places by city or type. Select a whole group or only search matches. Bulk selection skips places already in the target.
 - **Planning by hand**: drag places between the shortlist and the days, or move them from a menu. Each day shows its stops on the map with the route and the travel time between them.
-- **Automatic route**: choose the hours of the day and a pace (up to 3, 5 or 7 places a day). The app spreads the places over the days by opening hours, usual visit length and distance. It is a preview until saved, it can be undone, and visits already scheduled stay fixed unless replanning is chosen.
+- **Automatic route**: choose the hours of the day and a pace (up to 3, 5 or 7 places a day). The app spreads the places over the days by opening hours, usual visit length and distance. Opening the preview checks opening hours for up to three places in the background within a 12-second budget. Save at the top or bottom. It is a preview until saved, it can be undone, and visits already scheduled stay fixed unless replanning is chosen.
 - **Travel times** by walking or driving (OSRM), and by public transport (MOTIS) where `SCROLLSPOT_TRANSIT_URL` is set.
 - **Finding more places**: the best sights, restaurants, cafés and bars around the destination, any place by name, and places that other analysed public videos recommend there.
 - **Notes**, a cover drawing, and each day or the whole trip out to Google Maps.
@@ -58,6 +60,7 @@ Code: `features/account`, `i18n`, `services/accounts.py`, `services/translations
 - **Command line**: `scrollspot extract`, `serve`, `worker`, `eval`, `migrate`, `google-check`, `reset-account`.
 - **Models**: the Claude API, Claude Code or a free local model through Ollama, chosen by configuration. What a post says is treated as data, never as instructions, and Claude Code can open only the images of the video it reads.
 - **Demo mode** (`make demo`) runs the whole app on sample results, with no keys.
+- **Local SQLite diagnostics** — run `cd backend && uv run python -m scrollspot.monitor report.html --owner OWNER` with a local owner ID. Optional `--watch` refreshes every minute. Keep reports private. Counts represent analyses, including retries, not confirmed shares.
 
 ## Where data is kept
 

@@ -30,6 +30,7 @@ import {
   cityKey,
   groupByCity,
   groupByCountry,
+  knownCities,
   type CityGroup,
   type CountryGroup,
 } from "../../lib/grouping";
@@ -74,6 +75,7 @@ export function ListsPage() {
     () => groupByCity(all, t.lists.unknownCity, lang),
     [all, t.lists.unknownCity, lang],
   );
+  const cityCount = knownCities(cities).length;
   // Places by kind as the user's own Google Maps lists divide them ("יוגורט").
   const kindOf = useKindOf();
   const groups = useMemo(() => groupByKind(all, kindOf), [all, kindOf]);
@@ -190,41 +192,31 @@ export function ListsPage() {
 
   // The collection comes first. Google Maps tools are secondary and disclose on demand.
   return (
-    <div className="mx-auto max-w-6xl space-y-7 pt-8 pb-10 sm:pt-12">
-      <header className="trip-banner rounded-[30px] px-5 py-6 text-ink sm:px-9 sm:py-9">
-        <p className="mb-4 text-[12px] font-bold tracking-widest uppercase text-accent">
-          {t.experience.libraryEyebrow}
+    <div className="mx-auto max-w-6xl space-y-6 pt-6 pb-10 sm:pt-8">
+      <header className="trip-banner rounded-[26px] px-4 py-4 text-center text-ink sm:px-6">
+        <h1 className="!font-sans text-balance text-[30px] font-bold leading-tight tracking-tight sm:text-[34px]">
+          {t.experience.libraryTitle}
+        </h1>
+        <p className="mt-1 text-sm font-semibold text-secondary">
+          {t.lists.count(all.length)}
+          {cityCount > 0 && <> · {t.experience.cities(cityCount)}</>}
         </p>
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="relative max-w-2xl">
-            <h1 className="!font-sans text-balance text-[34px] font-bold leading-[1.1] tracking-tight sm:text-[48px]">
-              {t.experience.libraryTitle}
-            </h1>
-            <p className="mt-3 hidden max-w-xl text-[16px] leading-relaxed text-secondary sm:block">
-              {t.experience.libraryBody}
-            </p>
-            <p className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-1 text-[14px] font-semibold text-secondary">
-              <span>{t.lists.count(all.length)}</span>
-              <span>{t.experience.cities(cities.length)}</span>
-            </p>
-          </div>
-          <div className="relative flex flex-wrap gap-2">
-            <Link
-              to="/trips/new"
-              className="inline-flex h-11 items-center gap-2 rounded-full bg-accent px-4 text-[15px] font-bold text-accent-ink hover:brightness-105"
-            >
-              <Luggage className="size-4" aria-hidden />
-              {t.experience.makeTrip}
-            </Link>
-            <button
-              type="button"
-              onClick={startAdding}
-              className="inline-flex h-11 items-center gap-2 rounded-full border border-accent/50 text-accent px-4 text-[15px] font-bold hover:bg-surface"
-            >
-              <Plus className="size-4" aria-hidden />
-              {t.addPlace.button}
-            </button>
-          </div>
+        <div className="mx-auto mt-3 grid max-w-sm grid-cols-2 gap-2">
+          <Link
+            to="/trips/new"
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-accent px-2 py-2 text-sm sm:text-[15px] font-bold text-accent-ink hover:brightness-105"
+          >
+            <Luggage className="size-4 shrink-0" aria-hidden />
+            {t.experience.makeTrip}
+          </Link>
+          <button
+            type="button"
+            onClick={startAdding}
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-accent/50 text-accent px-2 py-2 text-sm sm:text-[15px] font-bold hover:bg-surface"
+          >
+            <Plus className="size-4 shrink-0" aria-hidden />
+            {t.addPlace.button}
+          </button>
         </div>
       </header>
       <section className="space-y-4" aria-label={t.experience.viewLabel}>
@@ -395,7 +387,7 @@ export function ListsPage() {
           className="google-tools"
           onToggle={(event) => setGoogleOpen(event.currentTarget.open)}
         >
-          <summary className="cursor-pointer py-2 text-[17px] font-bold text-ink">
+          <summary className="cursor-pointer py-2 text-[17px] font-bold text-accent">
             {t.experience.googleTitle}
             <span className="mt-1 block text-[14px] font-normal text-secondary">
               {t.experience.googleBody}

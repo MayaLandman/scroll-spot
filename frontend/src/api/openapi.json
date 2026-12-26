@@ -1951,7 +1951,7 @@
               "type": "string"
             },
             "type": "array",
-            "maxItems": 200,
+            "maxItems": 1000,
             "minItems": 1,
             "title": "Place Ids"
           },
@@ -4156,6 +4156,14 @@
           },
           "destination": {
             "$ref": "#/components/schemas/Destination-Input"
+          },
+          "additional_destinations": {
+            "items": {
+              "$ref": "#/components/schemas/Destination-Input"
+            },
+            "type": "array",
+            "maxItems": 19,
+            "title": "Additional Destinations"
           }
         },
         "type": "object",
@@ -5813,6 +5821,14 @@
           "destination": {
             "$ref": "#/components/schemas/Destination-Output"
           },
+          "additional_destinations": {
+            "items": {
+              "$ref": "#/components/schemas/Destination-Output"
+            },
+            "type": "array",
+            "maxItems": 19,
+            "title": "Additional Destinations"
+          },
           "cover": {
             "anyOf": [
               {
@@ -5833,6 +5849,7 @@
                   "frangipani",
                   "phonebox",
                   "skyline",
+                  "liberty",
                   "pomegranate",
                   "hat",
                   "houses",
@@ -5893,6 +5910,7 @@
           "id",
           "title",
           "destination",
+          "additional_destinations",
           "cover",
           "cover_chosen_for",
           "notes",
@@ -5947,6 +5965,14 @@
           "destination": {
             "$ref": "#/components/schemas/Destination-Output"
           },
+          "additional_destinations": {
+            "items": {
+              "$ref": "#/components/schemas/Destination-Output"
+            },
+            "type": "array",
+            "maxItems": 19,
+            "title": "Additional Destinations"
+          },
           "cover": {
             "anyOf": [
               {
@@ -5967,6 +5993,7 @@
                   "frangipani",
                   "phonebox",
                   "skyline",
+                  "liberty",
                   "pomegranate",
                   "hat",
                   "houses",
@@ -6034,6 +6061,7 @@
           "id",
           "title",
           "destination",
+          "additional_destinations",
           "cover",
           "cover_chosen_for",
           "notes",
@@ -6092,6 +6120,7 @@
                   "frangipani",
                   "phonebox",
                   "skyline",
+                  "liberty",
                   "pomegranate",
                   "hat",
                   "houses",

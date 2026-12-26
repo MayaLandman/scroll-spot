@@ -3,6 +3,10 @@ import type { OpeningHours } from "../api/client";
 const DAY = 24 * 60;
 const WEEK = 7 * DAY;
 
+export const hoursCooldown = DAY * 60_000;
+export const hoursAttemptKey = (placeId?: string) =>
+  placeId === undefined ? ["hours-attempt"] : ["hours-attempt", placeId];
+
 /** A day of the week, 0 for Sunday, as Google and JavaScript both count. */
 type Weekday = number;
 

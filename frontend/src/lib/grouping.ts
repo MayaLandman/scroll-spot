@@ -19,6 +19,10 @@ export function cityKey(place: SavedPlace): string | null {
   return city ? `${place.country_code ?? ""}|${city.toLowerCase()}` : null;
 }
 
+export function knownCities(groups: CityGroup[]): CityGroup[] {
+  return groups.filter(({ city, places }) => city && places.length && cityKey(places[0]) !== null);
+}
+
 /** Saved places grouped by city, the cities in the alphabet's order (a city unknown
  * last), places as they came. */
 export function groupByCity(places: SavedPlace[], unknown: string, lang = "he"): CityGroup[] {

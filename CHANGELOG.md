@@ -8,6 +8,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - A video cannot give the AI orders. Captions, comments, on-screen text and web pages are marked as data in every prompt, and Claude Code runs with only the tools each job needs: it opens the images of the video it reads and no other file, and web research has only the web. Before, an instruction hidden in a video could have had it read files on the machine that runs the app. The `claude-code` backend now needs Claude Code 2.1.248 or later (ADR 0013).
 
 ### Fixed
+- Downgrading migration 0011 maps manual Statue of Liberty artwork to the previous skyline artwork and clears automatic Liberty selections so the earlier app can still read every trip.
 - Places are pinned again where the map lookup had become too strict: a chain with several branches in the city, a venue OpenStreetMap holds twice, a city the map names in its own language ("Roma" for Rome), and an address the map writes in another script. The address in the video still picks the branch, and a branch the map does not know is pinned at its address, marked as approximate.
 - A place already saved shows as saved when another video or list wrote its address differently, and is not saved a second time.
 - A typed city matching saved places in a single country uses their location and translated city name. Ambiguous matches across countries no longer combine different cities on a single shortlist.
@@ -20,6 +21,8 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - Sign-in invitations are hidden when Google sign-in is not configured.
 
 ### Added
+- Multi-destination trips, city and category bulk selection, illustrated trip cards and automatic opening-hour checks with save actions at both ends of the preview.
+- A local per-owner SQLite report for repeated analyses and video mentions.
 - **`docs/features.md`**, everything the app does today in one place, and a way of working for AI agents: each change is a pull request that the other agent reviews strictly, with suggestions for better and more efficient code, and again after every fix. `@claude review` in a pull request asks Claude for one (`.github/workflows/claude.yml`).
 - **Instructions for AI agents** in `AGENTS.md`: the project's working rules, commands and layer rules, in one file that both Codex and Claude Code read (`CLAUDE.md` imports it).
 - Automatic trip previews distribute saved stops over dated days using weekly opening windows, category-based visit durations, distances and estimated travel. Pick a daily time range and pace, look up missing hours on demand, review the map for each day, and save or undo. Existing appointments stay fixed unless replanning is selected. Migration 0009 adds nullable local visit times to trip stops. Manual reordering clears times on affected days and moving the start date clears outdated times.
@@ -39,6 +42,8 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - **A place's summary copies as it reads**: why it was saved, then "Saved from the video: vt.tiktok.com/…" and "Saved from the list “…” in Google Maps", lines of words with the link only on the link, and no "Watch the video" button among them. A list's sheet shows it under each place it offers, outside the button that opens the place, to copy into the note in Google Maps.
 
 ### Changed
+- The Google Maps lists heading uses the terracotta accent. A compact library header shows place and city counts above two centered, equal-width actions. Search keeps the navigation in place. Library cards reserve consistent photo space and older trips can recover a missing flag from unambiguous stops.
+- Opening the preview replaces the manual hours button with a bounded background check.
 - **How the lists are divided moved off the top of "My lists in Google Maps"** into a sheet behind a quiet chip beside the lists ("By kind · general kinds"), and is asked once by itself when the first list is linked, the moment it starts to matter. A choice made once and rarely changed stays near what it shapes without standing above the lists, as Apple's and Android's guidelines advise for settings; the chip says what is chosen now.
 - **Linked lists with places that fit them come first**, then the rest, each in the alphabet's order: what there is to do is in view without unfolding all the lists.
 - **Migrations are checked before they run**: Squawk reads the SQL each new migration runs on Postgres (`make lint-migrations`, part of `make lint` and CI). On Postgres a migration waits at most 5 seconds for a lock and runs at most 5 minutes, so one that would hold every request behind it fails instead. `alembic upgrade <from>:<to> --sql` writes a migration out as SQL.

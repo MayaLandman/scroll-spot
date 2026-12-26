@@ -1,9 +1,10 @@
+import { hasCustomCover } from "../../lib/trips";
 import { clsx } from "clsx";
 import type { ReactNode } from "react";
 
 import type { TripDetail } from "../../api/trips";
 import { ART, horizon } from "./covers/art";
-import { artFor, horizonFor } from "./covers/choose";
+import { artFor, horizonFor, landmarkFor } from "./covers/choose";
 
 /** A trip's cover: one thing its destination and season are known for, drawn flat on a
  * bold ground, like a travel book's cover (lemons for Italy, the Colosseum for Rome, skis
@@ -13,25 +14,40 @@ export function TripCover({
   className,
   children,
 }: {
-  trip: Pick<TripDetail, "destination" | "cover">;
+  trip: Pick<TripDetail, "destination" | "cover"> &
+    Partial<Pick<TripDetail, "additional_destinations" | "cover_chosen_for">>;
   className?: string;
   children?: ReactNode;
 }) {
-  const { destination } = trip;
-  // Chosen on the server for where and when (a ski trip in December); else the
-  // destination's own, by its city or country.
-  const name = trip.cover ?? artFor(destination);
-  const art = name ? ART[name] : horizon(...horizonFor(destination.label));
+  const fixed = hasCustomCover({ ...trip, cover_chosen_for: trip.cover_chosen_for ?? null });
+  const panels = fixed
+    ? [trip.destination]
+    : [trip.destination, ...(trip.additional_destinations ?? [])].slice(0, 3);
   return (
-    <div className={clsx("relative overflow-hidden", className)} style={{ background: art.ground }}>
-      <svg
-        aria-hidden
-        viewBox="0 0 400 130"
-        preserveAspectRatio="xMidYMin slice"
-        className="absolute inset-0 size-full"
-      >
-        {art.draw()}
-      </svg>
+    <div className={clsx("relative flex overflow-hidden", className)}>
+      {panels.map((destination, i) => {
+        const name = fixed
+          ? trip.cover
+          : (landmarkFor(destination) ?? (i === 0 ? trip.cover : null) ?? artFor(destination));
+        const art = name ? ART[name] : horizon(...horizonFor(destination.label));
+        return (
+          <div
+            key={i}
+            data-cover={name ?? "horizon"}
+            className="min-w-0 flex-1"
+            style={{ background: art.ground }}
+          >
+            <svg
+              aria-hidden
+              viewBox="95 -8 210 134"
+              preserveAspectRatio="xMidYMid meet"
+              className="size-full"
+            >
+              {art.draw()}
+            </svg>
+          </div>
+        );
+      })}
       {children}
     </div>
   );

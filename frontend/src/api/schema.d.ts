@@ -1476,6 +1476,8 @@ export interface components {
              */
             title?: string | null;
             destination: components["schemas"]["Destination-Input"];
+            /** Additional Destinations */
+            additional_destinations?: components["schemas"]["Destination-Input"][];
         };
         /** OpeningHours */
         OpeningHours: {
@@ -2042,11 +2044,13 @@ export interface components {
              */
             title: string | null;
             destination: components["schemas"]["Destination-Output"];
+            /** Additional Destinations */
+            additional_destinations: components["schemas"]["Destination-Output"][];
             /**
              * Cover
              * @description The drawing on its cover when where and when call for one (a ski resort in winter); none for the destination's own
              */
-            cover: ("lemons" | "colosseum" | "fuji" | "eiffel" | "oranges" | "sagrada" | "amphora" | "lotus" | "cactus" | "palm" | "sardines" | "sun" | "frangipani" | "phonebox" | "skyline" | "pomegranate" | "hat" | "houses" | "pyramids" | "olives" | "peaks" | "balloon" | "canal" | "ski" | "beach" | "grapes") | null;
+            cover: ("lemons" | "colosseum" | "fuji" | "eiffel" | "oranges" | "sagrada" | "amphora" | "lotus" | "cactus" | "palm" | "sardines" | "sun" | "frangipani" | "phonebox" | "skyline" | "liberty" | "pomegranate" | "hat" | "houses" | "pyramids" | "olives" | "peaks" | "balloon" | "canal" | "ski" | "beach" | "grapes") | null;
             /**
              * Cover Chosen For
              * @description The rule, place and dates the cover was chosen for
@@ -2081,11 +2085,13 @@ export interface components {
              */
             title: string | null;
             destination: components["schemas"]["Destination-Output"];
+            /** Additional Destinations */
+            additional_destinations: components["schemas"]["Destination-Output"][];
             /**
              * Cover
              * @description The drawing on its cover when where and when call for one (a ski resort in winter); none for the destination's own
              */
-            cover: ("lemons" | "colosseum" | "fuji" | "eiffel" | "oranges" | "sagrada" | "amphora" | "lotus" | "cactus" | "palm" | "sardines" | "sun" | "frangipani" | "phonebox" | "skyline" | "pomegranate" | "hat" | "houses" | "pyramids" | "olives" | "peaks" | "balloon" | "canal" | "ski" | "beach" | "grapes") | null;
+            cover: ("lemons" | "colosseum" | "fuji" | "eiffel" | "oranges" | "sagrada" | "amphora" | "lotus" | "cactus" | "palm" | "sardines" | "sun" | "frangipani" | "phonebox" | "skyline" | "liberty" | "pomegranate" | "hat" | "houses" | "pyramids" | "olives" | "peaks" | "balloon" | "canal" | "ski" | "beach" | "grapes") | null;
             /**
              * Cover Chosen For
              * @description The rule, place and dates the cover was chosen for
@@ -2115,7 +2121,7 @@ export interface components {
              * Cover
              * @description A drawing chosen for the cover, kept as chosen; 'auto' to have it chosen for the destination and season again
              */
-            cover?: ("lemons" | "colosseum" | "fuji" | "eiffel" | "oranges" | "sagrada" | "amphora" | "lotus" | "cactus" | "palm" | "sardines" | "sun" | "frangipani" | "phonebox" | "skyline" | "pomegranate" | "hat" | "houses" | "pyramids" | "olives" | "peaks" | "balloon" | "canal" | "ski" | "beach" | "grapes") | "auto" | null;
+            cover?: ("lemons" | "colosseum" | "fuji" | "eiffel" | "oranges" | "sagrada" | "amphora" | "lotus" | "cactus" | "palm" | "sardines" | "sun" | "frangipani" | "phonebox" | "skyline" | "liberty" | "pomegranate" | "hat" | "houses" | "pyramids" | "olives" | "peaks" | "balloon" | "canal" | "ski" | "beach" | "grapes") | "auto" | null;
         };
         /** User */
         User: {

@@ -1,7 +1,8 @@
+import { Plus, X } from "lucide-react";
 import { clsx } from "clsx";
 import { useNavigate } from "react-router";
 
-import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 
 import { usePlaces } from "../../api/hooks";
 import { useDestinations } from "../../api/places";
@@ -16,6 +17,14 @@ import { destinationsOf, type DestinationOption } from "../../lib/trips";
 
 const norm = (s: string) => s.normalize("NFKC").toLocaleLowerCase().trim();
 
+function sameDestination(a: DestinationOption, b: DestinationOption) {
+  return (
+    norm(a.city || a.label) === norm(b.city || b.label) &&
+    (!a.country_code || !b.country_code || a.country_code === b.country_code) &&
+    (!a.region || !b.region || a.region === b.region)
+  );
+}
+
 /** "Where to?" and, optionally, when. Offered first are the places the user has saved
  * places in (the new trip opens with them on its shortlist), then any country, then any
  * city or town in the world, all named in the app's language. */
@@ -27,6 +36,8 @@ export function NewTripPage() {
   const list = useId();
   const [where, setWhere] = useState("");
   const [picked, setPicked] = useState<DestinationOption | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const [route, setRoute] = useState<DestinationOption[]>([]);
   const [open, setOpen] = useState(false);
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
@@ -51,8 +62,10 @@ export function NewTripPage() {
     const cities: DestinationOption[] = (world ?? [])
       .filter((d) => !taken.has(`${d.country_code}|${norm(d.city ?? "")}`))
       .map((d) => ({ ...d, count: 0 }));
-    return [...saved, ...countries, ...cities].slice(0, 8);
-  }, [places, lang, where, world]);
+    return [...saved, ...countries, ...cities]
+      .filter((o) => !route.some((d) => sameDestination(o, d)))
+      .slice(0, 8);
+  }, [places, lang, where, world, route]);
 
   const choose = (option: DestinationOption) => {
     setPicked(option);
@@ -60,27 +73,32 @@ export function NewTripPage() {
     setOpen(false);
   };
 
+  const current = picked ?? { label: where.trim(), city: null, country_code: null, count: 0 };
+  const canAppend = !!current.label && !route.some((d) => sameDestination(d, current));
+  const destinations = canAppend ? [...route, current] : route;
+  const invalid = !destinations.length || (!!where.trim() && !canAppend);
+  const canPlan = !!(start || end) && destinations.some((d) => d.count > 0);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const label = where.trim();
-    if (!label) return;
+    if (invalid) return;
+    const [destination, ...additional_destinations] = destinations.map(
+      ({ label, city, country_code, region, lat, lon, names }) => ({
+        label,
+        city,
+        country_code,
+        region: region ?? null,
+        lat: lat ?? null,
+        lon: lon ?? null,
+        names: names ?? {},
+      }),
+    );
     const preview = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "auto";
     // One date given means a one-day trip; the server needs both or neither.
     const [from, to] = [start || end, end || start].sort();
     create.mutate(
       {
-        destination:
-          picked?.label === label
-            ? {
-                label,
-                city: picked.city,
-                country_code: picked.country_code,
-                region: picked.region ?? null,
-                lat: picked.lat ?? null,
-                lon: picked.lon ?? null,
-                names: picked.names ?? {},
-              }
-            : { label },
+        destination,
+        additional_destinations,
         start_date: from || null,
         end_date: to || null,
       },
@@ -100,6 +118,27 @@ export function NewTripPage() {
         <p className="mx-auto mt-2 max-w-sm text-secondary">{t.planner.datesHelp}</p>
       </header>
 
+      {route.length > 0 && (
+        <ol className="flex flex-wrap gap-2">
+          {route.map((d, i) => (
+            <li
+              key={i}
+              className="flex items-center gap-2 rounded-2xl border border-hairline bg-surface ps-3 font-semibold"
+            >
+              <span className="text-accent">{i + 1}</span>
+              <bdi className="break-all">{d.label}</bdi>
+              <button
+                type="button"
+                aria-label={t.trips.removeDestination + " " + d.label}
+                className="grid size-10 shrink-0 place-items-center rounded-full hover:bg-soft"
+                onClick={() => setRoute(route.filter((_, j) => i !== j))}
+              >
+                <X className="size-4" />
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
       <div className="relative">
         <label className={clsx(field, "flex h-14 items-center gap-3 px-5")}>
           <span className="shrink-0 text-[17px] font-semibold">{t.trips.where}</span>
@@ -117,7 +156,8 @@ export function NewTripPage() {
             onBlur={() => setOpen(false)}
             placeholder={t.trips.wherePlaceholder}
             autoComplete="off"
-            required
+            ref={input}
+            required={!route.length}
             className="min-w-0 flex-1 bg-transparent text-[17px] outline-none placeholder:text-tertiary"
           />
         </label>
@@ -158,6 +198,23 @@ export function NewTripPage() {
         )}
       </div>
 
+      {route.length < 19 && (
+        <button
+          type="button"
+          disabled={!canAppend || create.isPending}
+          className="flex min-h-10 items-center gap-1.5 rounded-full px-3 text-[15px] font-semibold text-accent hover:bg-soft disabled:text-secondary disabled:opacity-60"
+          onClick={() => {
+            setRoute(destinations);
+            setWhere("");
+            setAsked("");
+            setPicked(null);
+            input.current?.focus();
+          }}
+        >
+          <Plus className="size-4" />
+          {t.trips.addDestination}
+        </button>
+      )}
       <div className="space-y-1.5">
         <p className="px-1 text-[13px] font-semibold text-secondary">{t.trips.dates}</p>
         <DateRangeField
@@ -172,16 +229,16 @@ export function NewTripPage() {
 
       {create.isError && <p className="text-center text-[15px] text-pin">{t.errors.generic}</p>}
       <div className="flex flex-wrap justify-center gap-3 pt-4">
-        {(start || end) && !!picked?.count && (
-          <Button type="submit" value="auto" size="lg" disabled={create.isPending}>
+        {canPlan && (
+          <Button type="submit" value="auto" size="lg" disabled={create.isPending || invalid}>
             {t.planner.build}
           </Button>
         )}
         <Button
           type="submit"
-          variant={(start || end) && !!picked?.count ? "secondary" : "primary"}
+          variant={canPlan ? "secondary" : "primary"}
           size="lg"
-          disabled={create.isPending || !where.trim()}
+          disabled={create.isPending || invalid}
           className="min-w-56"
         >
           {t.trips.create}

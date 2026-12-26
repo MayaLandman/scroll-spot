@@ -35,21 +35,47 @@ class TripService:
         self.chooser = chooser
         self._unlocatable: set[str] = set()
 
-    def create(self, title: str | None, destination: Destination, dates: Dates, owner: str) -> Trip:
+    def create(
+        self,
+        title: str | None,
+        destination: Destination,
+        dates: Dates,
+        owner: str,
+        additional_destinations: Sequence[Destination] = (),
+    ) -> Trip:
         """A new trip starts with every saved place at its destination on the shortlist,
         and the map centred on the destination before any place is added."""
         saved = self.places.all(owner)
-        matches = [p for p in reversed(saved) if destination.includes(p)]
-        where = self._located(self._saved_city(destination, matches)).with_known_names()
-        codes = {p.country_code for p in matches if p.country_code}
-        if len(codes) > 1:
-            # Never merge homonymous cities when a free-text search is ambiguous.
-            matches = [
-                p for p in matches if where.country_code and p.country_code == where.country_code
-            ]
-        shortlist = [p.id for p in matches]
-        trip = Trip(title=title, destination=where, **dates.model_dump())
-        trip = trip.with_places(shortlist, day=None)
+        route: list[Destination] = []
+        shortlist: dict[str, None] = {}
+        requested: list[Destination] = []
+        for target in (destination, *additional_destinations):
+            if target in requested:
+                continue
+            requested.append(target)
+            matches = [p for p in reversed(saved) if target.includes(p)]
+            # Only the primary destination may need a remote lookup on creation.
+            where = self._saved_city(target, matches)
+            if not route:
+                where = self._located(where)
+            where = where.with_known_names()
+            if where in route:
+                continue
+            route.append(where)
+            # Resolve homonyms within each destination, never across the whole trip.
+            codes = {p.country_code for p in matches if p.country_code}
+            for place in matches:
+                if len(codes) <= 1 or (
+                    where.country_code and place.country_code == where.country_code
+                ):
+                    shortlist[place.id] = None
+        trip = Trip(
+            title=title,
+            destination=route[0],
+            additional_destinations=route[1:],
+            **dates.model_dump(),
+        )
+        trip = trip.with_places(list(shortlist), day=None)
         return self.trips.save(self.with_cover(trip, saved), owner)
 
     @staticmethod
@@ -84,11 +110,24 @@ class TripService:
         trip = self.trips.get(trip_id, owner)
         if trip is None:
             raise TripNotFound(trip_id)
-        if trip.destination.lat is None and trip.destination.label not in self._unlocatable:
-            # Trips made before destinations had a point get one the first time they open.
-            located = self._located(trip.destination)
-            if located.lat is not None:
-                trip = self.trips.save(trip.model_copy(update={"destination": located}), owner)
+        # Resolve at most one missing point per read, including legacy destinations.
+        for i, target in enumerate([trip.destination, *trip.additional_destinations]):
+            if target.lat is not None or target.label in self._unlocatable:
+                continue
+            located = self._located(target)
+            if located.lat is None:
+                break
+            current = self.trips.get(trip_id, owner)
+            if current is None:
+                raise TripNotFound(trip_id)
+            route = [current.destination, *current.additional_destinations]
+            route[i] = located.model_copy(update={"names": route[i].names})
+            return self.trips.save(
+                current.model_copy(
+                    update={"destination": route[0], "additional_destinations": route[1:]}
+                ),
+                owner,
+            )
         return trip
 
     def _located(self, destination: Destination) -> Destination:

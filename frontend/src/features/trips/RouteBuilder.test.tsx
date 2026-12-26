@@ -1,12 +1,14 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { createQueryClient } from "../../app/queryClient";
 import { api } from "../../api/client";
 import { arranged, useTrip, tripKeys, type TripDetail, type Layout } from "../../api/trips";
 import { I18nProvider } from "../../i18n/I18n";
+import { hoursAttemptKey } from "../../lib/hours";
 import { propose, type Preferences } from "../../lib/itinerary";
 import { savedPlace } from "../../test/savedPlace";
 import { RouteBuilder } from "./RouteBuilder";
@@ -17,6 +19,7 @@ const trip: TripDetail = {
   notes: "",
   created_at: 1,
   updated_at: 1,
+  additional_destinations: [],
   destination: {
     label: "Rome",
     city: "Rome",
@@ -55,9 +58,8 @@ function Host() {
 }
 
 function show(data = trip) {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
-  });
+  const client = createQueryClient();
+  client.setDefaultOptions({ queries: { retry: false, staleTime: Infinity } });
   client.setQueryData(tripKeys.trip(trip.id), data);
   render(
     <QueryClientProvider client={client}>
@@ -104,9 +106,12 @@ describe("suggested itinerary", () => {
 
   it("does not mutate the trip while changing options, viewing the map or discarding", async () => {
     const put = vi.spyOn(api, "PUT");
-    const get = vi.spyOn(api, "GET");
+    const get = vi.spyOn(api, "GET").mockRejectedValue(new Error("no hours"));
     const user = show();
     await user.click(button("Build my itinerary"));
+    expect(button("Save itinerary")).toBeVisible();
+    await user.click(screen.getByText("How is the order chosen?"));
+    expect(screen.getByText(/Ratings and video counts/)).toBeVisible();
     expect(screen.getByText("09:00–09:40")).toBeVisible();
     await user.click(button("Map"));
     expect(map).toHaveBeenCalledWith(0);
@@ -123,7 +128,7 @@ describe("suggested itinerary", () => {
     await user.click(screen.getByText("Discard preview"));
     expect(button("Build my itinerary")).toBeVisible();
     expect(put).not.toHaveBeenCalled();
-    expect(get).not.toHaveBeenCalled();
+    expect(get).toHaveBeenCalledTimes(1);
   });
 
   it("saves once on approval, then restores the exact original layout on undo", async () => {
@@ -167,6 +172,22 @@ describe("suggested itinerary", () => {
     expect(screen.getByText("09:00–09:40")).toBeVisible();
   });
 
+  it("retries a cancelled check and unlocks save without repeating completed attempts", async () => {
+    const get = vi
+      .spyOn(api, "GET")
+      .mockImplementationOnce(() => new Promise(() => {}))
+      .mockRejectedValue(new Error("no match"));
+    const user = show();
+    await user.click(button("Build my itinerary"));
+    expect(button("Save itinerary")).toBeDisabled();
+    await user.click(screen.getByText("Discard preview"));
+    await user.click(button("Build my itinerary"));
+    expect(button("Save itinerary")).toBeEnabled();
+    await user.click(screen.getByText("Discard preview"));
+    await user.click(button("Build my itinerary"));
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
   it("handles a failed hours lookup without inventing opening times", async () => {
     const get = vi
       .spyOn(api, "GET")
@@ -174,10 +195,26 @@ describe("suggested itinerary", () => {
       .mockResolvedValue({ data: trip, response: new Response() });
     const user = show();
     await user.click(button("Build my itinerary"));
-    await user.click(button("Look up hours for 1 place"));
-    expect(await screen.findByText("Found hours for 0 of 1 checked.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Look up hours/ })).toBeNull();
     expect(get.mock.calls[0][0]).toBe("/api/places/{place_id}/details");
     expect(screen.getByText("Verify hours")).toBeVisible();
     expect(button("Save itinerary")).toBeEnabled();
   });
+});
+
+it("retains unattended hours attempts past five minutes and expires them after a day", () => {
+  vi.useFakeTimers();
+  const client = createQueryClient();
+  try {
+    const key = hoursAttemptKey("cafe");
+    const now = Date.now();
+    client.setQueryData(key, now);
+    vi.advanceTimersByTime(6 * 60 * 1000);
+    expect(client.getQueryData(key)).toBe(now);
+    vi.advanceTimersByTime(24 * 60 * 60 * 1000);
+    expect(client.getQueryData(key)).toBeUndefined();
+  } finally {
+    client.clear();
+    vi.useRealTimers();
+  }
 });

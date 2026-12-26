@@ -276,6 +276,27 @@ export const ART = {
       </>
     ),
   },
+  liberty: {
+    ground: "#98C5E8",
+    draw: () => (
+      <g>
+        <circle cx="221" cy="40" r="25" fill="#FFE292" />
+        <path fill="#FDF3DF" d="M148 72h28q-5-9-12-5-9-9-16 5m83 9h29q-6-8-12-5-8-8-17 5" />
+        <path fill="#213F70" d="M175 111h50v-5h-5l-3-13h-34l-3 13h-5z" />
+        <path fill="#F8C39B" d="M181 92h38v5h-38zM177 105h46v3h-46z" />
+        <path fill="#276E91" d="M184 92l6-32-12-29 6-2 14 22h10l10 8 1 16-6 1 3 16z" />
+        <path fill="#408FAF" d="M183 30l16 23-8 11-12-33zm19 21l-14 39 18-24 4 26h6l-5-35z" />
+        <path
+          fill="#174D79"
+          d="M193 51l1-12-10-5 11 1-6-10 9 8 3-14 2 14 10-9-6 12 12-2-11 6 1 12z"
+        />
+        <path fill="#75BED2" d="M196 40q5-4 10 0l-1 8-4 5-4-5zM190 61l18-10-16 17z" />
+        <path fill="#194A73" d="M175 23h12l-4 9h-5zM204 70l10-15 8 4-9 16z" />
+        <path fill="#ED6536" d="M178 23q-6-5 4-16-1 8 3 9 3 5-2 7z" />
+        <path fill="#FFE292" d="M179 23l2-7 2 7z" />
+      </g>
+    ),
+  },
   skyline: {
     ground: "#F3A15A",
     draw: () => (

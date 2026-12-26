@@ -9,6 +9,8 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from alembic import command
+from alembic.config import Config
 from sqlalchemy import Engine, inspect, text, update
 
 from scrollspot.adapters.db import (
@@ -21,7 +23,9 @@ from scrollspot.adapters.db import (
     make_engine,
     migrate,
 )
+from scrollspot.adapters.db.engine import MIGRATIONS
 from scrollspot.adapters.db.tables import ResultRow
+from scrollspot.domain.covers import COVER_NAMES
 from scrollspot.domain.jobs import Job, JobOptions, JobStatus
 from scrollspot.domain.library import NewPlace
 from scrollspot.domain.models import ExtractionResult, Platform, Post, ResolvedPlace
@@ -284,12 +288,102 @@ def test_a_sqlite_file_is_copied_aside_before_it_is_migrated(tmp_path: Path) -> 
     engine = make_engine(f"sqlite:///{path}")
     _documents_at_0007(engine)
     migrate(engine)
-    copy = tmp_path / "app.db.before-0010"
+    copy = tmp_path / "app.db.before-0011"
     with sqlite3.connect(copy) as conn:
         assert conn.execute("SELECT version_num FROM alembic_version").fetchone() == ("0007",)
         assert conn.execute("SELECT count(*) FROM saved_places").fetchone() == (1,)
     migrate(engine)  # up to date: nothing more is copied
     assert sorted(p.name for p in tmp_path.iterdir() if ".before-" in p.name) == [copy.name]
+
+
+def test_downgrade_restores_a_cover_supported_by_the_previous_version(engine: Engine) -> None:
+    trips = SqlTripRepository(engine)
+    liberty = trips.save(
+        Trip(
+            destination=Destination(label="New York"),
+            additional_destinations=[Destination(label="Boston")],
+            cover="liberty",
+            cover_chosen_for="by hand",
+            title="East Coast",
+        ),
+        owner="guest:1",
+    )
+    other = trips.save(
+        Trip(destination=Destination(label="Paris"), cover="eiffel", cover_chosen_for="by hand"),
+        owner="guest:2",
+    )
+    automatic = trips.save(
+        Trip(
+            destination=Destination(label="New York"),
+            cover="liberty",
+            cover_chosen_for="automatic",
+        )
+    )
+    plain = trips.save(Trip(destination=Destination(label="Rome")))
+    # Freeze the 0010 cover vocabulary, not the current model's supported list.
+    legacy_covers = {
+        "lemons",
+        "colosseum",
+        "fuji",
+        "eiffel",
+        "oranges",
+        "sagrada",
+        "amphora",
+        "lotus",
+        "cactus",
+        "palm",
+        "sardines",
+        "sun",
+        "frangipani",
+        "phonebox",
+        "skyline",
+        "pomegranate",
+        "hat",
+        "houses",
+        "pyramids",
+        "olives",
+        "peaks",
+        "balloon",
+        "canal",
+        "ski",
+        "beach",
+        "grapes",
+    }
+    assert set(COVER_NAMES) == legacy_covers | {"liberty"}
+    cfg = Config()
+    cfg.set_main_option("script_location", str(MIGRATIONS))
+    with engine.begin() as conn:
+        cfg.attributes["connection"] = conn
+        command.downgrade(cfg, "0010")
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0010"
+        assert "additional_destinations" not in {
+            column["name"] for column in inspect(conn).get_columns("trips")
+        }
+        covers = {
+            row.id: (row.cover, row.cover_chosen_for)
+            for row in conn.execute(text("SELECT id, cover, cover_chosen_for FROM trips"))
+        }
+        assert covers == {
+            liberty.id: ("skyline", "by hand"),
+            other.id: ("eiffel", "by hand"),
+            automatic.id: (None, None),
+            plain.id: (None, None),
+        }
+        assert all(cover is None or cover in legacy_covers for cover, _ in covers.values())
+
+    # Upgrading again can read the retained trips; only the documented extra destinations
+    # and the unsupported artwork were lost.
+    migrate(engine)
+    restored = trips.get(liberty.id, "guest:1")
+    assert restored is not None
+    assert restored.title == liberty.title
+    assert restored.destination == liberty.destination
+    assert restored.additional_destinations == []
+    assert restored.cover == "skyline" and restored.cover_chosen_for == "by hand"
+    assert trips.get(other.id, "guest:2") is not None
+    restored_auto = trips.get(automatic.id)
+    assert restored_auto is not None
+    assert restored_auto.cover is None and restored_auto.cover_chosen_for is None
 
 
 def _new_place(name: str, source: str) -> NewPlace:

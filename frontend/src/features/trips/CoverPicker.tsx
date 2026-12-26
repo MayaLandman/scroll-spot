@@ -1,4 +1,4 @@
-import { Paintbrush, Square } from "lucide-react";
+import { Paintbrush, WandSparkles } from "lucide-react";
 import { useState } from "react";
 
 import { useTripChanges, type TripDetail } from "../../api/trips";
@@ -41,7 +41,7 @@ export function CoverPicker({ trip }: { trip: TripDetail }) {
             aria-pressed={trip.cover_chosen_for !== "by hand"}
             className="flex w-full items-center gap-3 rounded-2xl bg-soft px-4 py-3 text-start font-semibold hover:bg-fill aria-pressed:ring-2 aria-pressed:ring-accent"
           >
-            <Square className="size-5 shrink-0 text-accent" aria-hidden />
+            <WandSparkles className="size-5 shrink-0 text-accent" aria-hidden />
             {t.trips.coverAuto}
           </button>
           <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
@@ -56,7 +56,11 @@ export function CoverPicker({ trip }: { trip: TripDetail }) {
                   className="block w-full overflow-hidden rounded-2xl ring-1 ring-hairline hover:ring-2 hover:ring-tertiary aria-pressed:ring-2 aria-pressed:ring-accent"
                 >
                   <TripCover
-                    trip={{ destination: trip.destination, cover: name }}
+                    trip={{
+                      destination: trip.destination,
+                      cover: name,
+                      cover_chosen_for: "by hand",
+                    }}
                     className="h-16"
                   />
                 </button>

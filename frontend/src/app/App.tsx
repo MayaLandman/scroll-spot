@@ -1,6 +1,7 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { createBrowserRouter, RouterProvider } from "react-router";
 
+import { createQueryClient } from "./queryClient";
 import { AnalyzePage } from "../features/analyze/AnalyzePage";
 import { ListsPage } from "../features/lists/ListsPage";
 import { SharePage } from "../features/share/SharePage";
@@ -11,9 +12,7 @@ import { VideoPlayerProvider } from "../components/VideoPlayer";
 import { I18nProvider } from "../i18n/I18n";
 import { Shell, type RouteHandle } from "./Shell";
 
-const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 10_000, retry: 1, refetchOnWindowFocus: true } },
-});
+const queryClient = createQueryClient();
 
 const router = createBrowserRouter([
   {

@@ -39,7 +39,13 @@ def list_trips(trips: Trips, owner: Owner) -> list[Trip]:
 @router.post("", status_code=201, summary="Plan a trip; saved places there join its shortlist")
 def create_trip(body: NewTrip, trips: Trips, owner: Owner) -> TripDetail:
     dates = Dates(start_date=body.start_date, end_date=body.end_date)
-    return _detail(trips, owner, lambda: trips.create(body.title, body.destination, dates, owner))
+    return _detail(
+        trips,
+        owner,
+        lambda: trips.create(
+            body.title, body.destination, dates, owner, body.additional_destinations
+        ),
+    )
 
 
 @router.get("/{trip_id}", summary="A trip with its places")

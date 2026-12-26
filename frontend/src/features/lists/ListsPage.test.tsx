@@ -28,12 +28,14 @@ const places = [
 
 const remove = vi.hoisted(() => vi.fn());
 const query = vi.hoisted(() => ({ isLoading: false, isError: false, refetch: vi.fn() }));
+let collection = places;
 afterEach(() => {
+  collection = places;
   query.isLoading = query.isError = false;
   query.refetch.mockReset();
 });
 vi.mock("../../api/hooks", () => ({
-  usePlaces: () => ({ data: query.isError ? undefined : places, ...query }),
+  usePlaces: () => ({ data: query.isError ? undefined : collection, ...query }),
   useMe: () => ({ data: { guest: false } }),
   useDeletePlace: () => ({ mutate: remove, isPending: false }),
   useUpdatePlace: () => ({ mutateAsync: vi.fn() }),
@@ -89,14 +91,35 @@ vi.mock("../google/SaveToGoogle", () => ({
 const { ListsPage } = await import("./ListsPage");
 
 describe("collection-first library", () => {
-  const show = () =>
+  const show = (lang: "he" | "en" = "en") =>
     render(
       <MemoryRouter initialEntries={["/lists"]}>
-        <I18nProvider lang="en">
+        <I18nProvider lang={lang}>
           <ListsPage />
         </I18nProvider>
       </MemoryRouter>,
     );
+
+  it("summarizes the collection once without repeating the navigation label", () => {
+    show();
+    const header = screen.getByRole("heading", { level: 1 }).closest("header");
+    expect(header).toHaveTextContent("Your saved places");
+    expect(header).toHaveTextContent("4 places · 2 cities");
+    expect(header).not.toHaveTextContent("My lists");
+  });
+
+  it("uses singular Hebrew for one place in one city", () => {
+    collection = [place("Roscioli", "restaurant", "Rome", "IT")];
+    show("he");
+    expect(screen.getByText("מקום אחד · עיר אחת")).toBeInTheDocument();
+  });
+
+  it("omits the separator and city count when the city is unknown", () => {
+    collection = [place("Cafe", "cafe", "", "IT")];
+    show();
+    const header = screen.getByRole("heading", { level: 1 }).closest("header");
+    expect(header?.querySelector("p")).toHaveTextContent(/^1 place$/);
+  });
 
   it("opens grouped by default and lets users switch to cards and see details", async () => {
     const user = userEvent.setup();

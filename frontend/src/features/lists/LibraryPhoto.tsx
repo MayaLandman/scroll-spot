@@ -1,3 +1,4 @@
+import { MapPin } from "lucide-react";
 import { useRef, useState } from "react";
 import type { SavedPlace } from "../../api/client";
 import { usePlaceDetails, usePlaceAbout } from "../../api/places";
@@ -26,11 +27,17 @@ export function LibraryPhoto({ place, onOpen }: { place: SavedPlace; onOpen: () 
   const photo = cached?.photo ?? local ?? wiki.data?.photo;
   const visible = photo && photo.url !== failed;
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative aspect-[2/1] w-full shrink-0 bg-soft">
+      {!visible && (
+        <button type="button" tabIndex={-1} aria-hidden="true"
+          className="grid size-full place-items-center text-accent" onClick={onOpen}>
+          <MapPin aria-hidden className="size-10" strokeWidth={1.4} />
+        </button>
+      )}
       {visible && (
         <>
           <button
-            aria-label={t.experience.openPlace(place.name)}
+            aria-hidden="true"
             tabIndex={-1}
             type="button"
             onClick={onOpen}
