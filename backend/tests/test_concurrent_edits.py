@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 from fastapi.testclient import TestClient
 
 from scrollspot.domain.google import GoogleList, GooglePlace
+from scrollspot.domain.trips import Destination, Trip
 
 RESORT = {"label": "Cervino", "city": "Cervino", "country_code": "IT", "region": "Aosta"}
 WINTER = {"start_date": "2026-12-11", "end_date": "2026-12-18"}
@@ -52,19 +54,22 @@ def test_a_cover_chosen_for_earlier_dates_is_not_kept(make_app) -> None:
     assert trip["cover"] is None and trip["start_date"] is None
 
 
-def test_places_added_to_a_trip_at_once_are_all_kept(make_app) -> None:
-    client = TestClient(make_app())
-    ids = _save(client, *(f"Place {i}" for i in range(12)))
-    trip = client.post("/api/trips", json={"destination": {"label": "Oslo"}}).json()
+def test_changes_made_to_a_trip_at_once_wait_for_each_other(make_app) -> None:
+    app = make_app()
+    ids = _save(TestClient(app), *(f"Place {i}" for i in range(6)))
+    trips = app.state.container.trips
+    trip = trips.save(Trip(destination=Destination(label="Oslo")))
 
-    def add(place_id: str) -> int:
-        body = {"place_ids": [place_id]}
-        return client.post(f"/api/trips/{trip['id']}/stops", json=body).status_code
+    def add(place_id: str) -> None:
+        def change(now: Trip) -> Trip:
+            time.sleep(0.02)  # long enough for the others to read the trip, if they could
+            return now.with_places([place_id], None)
+
+        trips.change(trip.id, "local", change)
 
     with ThreadPoolExecutor(6) as pool:
-        assert set(pool.map(add, ids)) == {200}
-    stops = client.get(f"/api/trips/{trip['id']}").json()["stops"]
-    assert sorted(s["place_id"] for s in stops) == sorted(ids)
+        list(pool.map(add, ids))
+    assert sorted(s.place_id for s in trips.get(trip.id).stops) == sorted(ids)
 
 
 def test_two_facts_of_a_place_changed_at_once_are_both_kept(make_app) -> None:
