@@ -22,7 +22,18 @@ This file is the single source of instructions for AI coding agents. Codex reads
 - Make every change on its own branch and open a pull request into `main`. Never push to `main` directly.
 - Describe what changed, why, and how it was tested.
 - Request a review from the other agent, in a comment on the pull request: Claude Code writes `@codex review`, and Codex writes `@claude review`.
-- Resolve the findings, or explain why one does not apply. Merge only with explicit approval.
+- Reply to every finding and suggestion on the pull request: fix it, or explain why it does not apply.
+- After pushing fixes, request the review again in a new comment, and repeat until the latest commit has a review with nothing left open. If the agents still disagree, leave the decision to the repository owner.
+- Merge only with explicit approval.
+
+## Code Review Rules
+
+These rules apply to every review, by either agent.
+
+- **Review strictly.** Read the whole diff and the code that depends on it. Look for incorrect behaviour, missed edge cases, security and privacy risks, lost data, broken project rules, and tests that would still pass without the change. Do not take the description's claims as proof.
+- **Suggest improvements.** Point out simpler code, duplication, reuse of an existing module, and unnecessary cost: queries, network requests, model calls, or bundle size. Treat a concrete improvement of this kind as P1 so that it is reported, and start it with "Suggestion:".
+- **Make each comment actionable.** Place it on the relevant line, and state the problem, when it happens or what it costs, and a proposed fix.
+- Leave formatting and lint to CI, and stay within the scope of the pull request. Do not invent findings: when there are none, say what was checked.
 
 ## Commands
 
