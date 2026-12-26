@@ -146,7 +146,9 @@ class SqlPlaceRepository(_Repo):
 
     def update(self, place_id: str, owner: str = "local", **fields: object) -> SavedPlace | None:
         with self.session() as s, s.begin():
-            row = s.get(SavedPlaceRow, (owner, place_id), with_for_update=True)
+            row = self._held(
+                s, SavedPlaceRow, SavedPlaceRow.owner_id == owner, SavedPlaceRow.id == place_id
+            )
             if row is None:
                 return None
             place = to_model(row).model_copy(update=fields)

@@ -3,6 +3,8 @@ language, and what was decided about the owner's places for it in rows of their 
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from sqlalchemy import CursorResult, delete, select
 from sqlalchemy.orm import Session
 
@@ -97,6 +99,21 @@ class SqlGoogleListRepository(_Repo):
                 _new(s, lst, owner)
             else:
                 write(s, row, lst)
+        return lst
+
+    def change(
+        self, list_id: str, owner: str, change: Callable[[GoogleList], GoogleList]
+    ) -> GoogleList | None:
+        """The list as it is now, changed and kept in one step (as `SqlTripRepository.change`).
+        None for a list not linked, or unlinked meanwhile."""
+        with self.session() as s, s.begin():
+            row = self._held(
+                s, GoogleListRow, GoogleListRow.owner_id == owner, GoogleListRow.id == list_id
+            )
+            if row is None:
+                return None
+            lst = change(to_model(row))
+            write(s, row, lst)
         return lst
 
     def delete(self, list_id: str, owner: str = "local") -> bool:

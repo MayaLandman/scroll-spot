@@ -117,17 +117,22 @@ class TripService:
             located = self._located(target)
             if located.lat is None:
                 break
-            current = self.trips.get(trip_id, owner)
-            if current is None:
-                raise TripNotFound(trip_id)
-            route = [current.destination, *current.additional_destinations]
-            route[i] = located.model_copy(update={"names": route[i].names})
-            return self.trips.save(
-                current.model_copy(
+
+            def pinned(current: Trip, i: int = i, located: Destination = located) -> Trip:
+                # A trip's destinations are fixed once it is made, so the index holds.
+                route = [current.destination, *current.additional_destinations]
+                route[i] = located.model_copy(update={"names": route[i].names})
+                return current.model_copy(
                     update={"destination": route[0], "additional_destinations": route[1:]}
-                ),
-                owner,
-            )
+                )
+
+            return self._change(trip_id, owner, pinned)
+        return trip
+
+    def _change(self, trip_id: str, owner: str, change: Callable[[Trip], Trip]) -> Trip:
+        trip = self.trips.change(trip_id, owner, change)
+        if trip is None:
+            raise TripNotFound(trip_id)
         return trip
 
     def _located(self, destination: Destination) -> Destination:
@@ -163,7 +168,8 @@ class TripService:
         return [p for p in self.places.all(owner) if p.id in wanted]
 
     def update(self, trip_id: str, owner: str, change: Callable[[Trip], Trip]) -> Trip:
-        return self.trips.save(change(self.get(trip_id, owner)), owner)
+        self.get(trip_id, owner)  # a destination not on the map yet is looked up first
+        return self._change(trip_id, owner, change)
 
     def rename(self, trip_id: str, owner: str, **fields: object) -> Trip:
         return self.update(trip_id, owner, lambda t: t.touched(**fields))
@@ -171,24 +177,34 @@ class TripService:
     def choose_cover(self, trip_id: str, owner: str, cover: CoverName | Literal["auto"]) -> Trip:
         """The cover the user picked, kept as it is; 'auto' gives the choice back."""
         if cover == "auto":
-            return self.update(
-                trip_id,
-                owner,
-                lambda t: self.with_cover(
-                    t.touched(cover=None, cover_chosen_for=None), self.places_of(t, owner)
-                ),
+            undone = self.update(
+                trip_id, owner, lambda t: t.touched(cover=None, cover_chosen_for=None)
             )
+            return self.covered(undone, owner)
         return self.update(
             trip_id, owner, lambda t: t.touched(cover=cover, cover_chosen_for=BY_HAND)
         )
 
     def reschedule(self, trip_id: str, owner: str, dates: Dates) -> Trip:
         """New dates can mean a new season, so the cover is chosen again."""
-        return self.update(
-            trip_id,
-            owner,
-            lambda t: self.with_cover(t.rescheduled(dates), self.places_of(t, owner)),
-        )
+        return self.covered(self.update(trip_id, owner, lambda t: t.rescheduled(dates)), owner)
+
+    def covered(self, trip: Trip, owner: str) -> Trip:
+        """The trip, kept with the cover chosen for it. Choosing asks a model and can take
+        seconds, so only the cover is kept, on the trip as it is by then, and only if the
+        trip is still what the cover was chosen for."""
+        chosen = self.with_cover(trip, self.places_of(trip, owner))
+        if chosen is trip:
+            return trip
+
+        def keep(now: Trip) -> Trip:
+            if now.cover_chosen_for == BY_HAND or self.cover_key(now) != self.cover_key(trip):
+                return now
+            return now.model_copy(
+                update={"cover": chosen.cover, "cover_chosen_for": chosen.cover_chosen_for}
+            )
+
+        return self.trips.change(trip.id, owner, keep) or trip
 
     @staticmethod
     def cover_key(trip: Trip) -> str:
@@ -262,10 +278,13 @@ class TripService:
         saved = {p.id for p in self.places.all(owner)}
         changed = 0
         for trip in self.trips.all(owner):
-            kept = trip.keeping(saved)
-            if len(kept.stops) != len(trip.stops):
-                self.trips.save(kept, owner)
-                changed += 1
+            gone = {s.place_id for s in trip.stops} - saved
+            if gone:
+
+                def without(now: Trip, gone: set[str] = gone) -> Trip:
+                    return now.keeping({s.place_id for s in now.stops} - gone)
+
+                changed += self.trips.change(trip.id, owner, without) is not None
         return changed
 
     def remove(self, trip_id: str, owner: str, stop_id: str) -> Trip:
