@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
+import type { Lang } from "../i18n/strings";
 import { api, unwrap, type Job, type NewPlace, type SavedPlace } from "./client";
 
 export const keys = {
@@ -69,7 +70,7 @@ export function useRecentJobs(limit = 8) {
 export function useAnalyze() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ urls, language }: { urls: string[]; language: string }) => {
+    mutationFn: async ({ urls, language }: { urls: string[]; language: Lang }) => {
       if (urls.length === 1) {
         return [unwrap(await api.POST("/api/jobs", { body: { url: urls[0], language } }))];
       }

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from sqlalchemy import text
@@ -34,5 +34,8 @@ def prometheus() -> Response:
 
 
 @router.delete("/api/cache", summary="Forget cached results")
-def clear_cache(cache: Cache) -> Removed:
+def clear_cache(cache: Cache, c: ContainerDep) -> Removed:
+    """Only where the app has one user: with accounts, the results are everyone's."""
+    if c.accounts is not None:
+        raise HTTPException(403, "the cache is shared by every account")
     return Removed(removed=cache.clear())

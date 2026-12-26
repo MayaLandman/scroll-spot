@@ -33,6 +33,7 @@
           "system"
         ],
         "summary": "Forget cached results",
+        "description": "Only where the app has one user: with accounts, the results are everyone's.",
         "operationId": "clear_cache_api_cache_delete",
         "responses": {
           "200": {
@@ -1978,6 +1979,10 @@
         "properties": {
           "language": {
             "type": "string",
+            "enum": [
+              "he",
+              "en"
+            ],
             "title": "Language",
             "default": "he"
           },
@@ -3262,6 +3267,10 @@
         "properties": {
           "language": {
             "type": "string",
+            "enum": [
+              "he",
+              "en"
+            ],
             "title": "Language",
             "default": "he"
           },
@@ -5197,6 +5206,7 @@
               "$ref": "#/components/schemas/NewPlace"
             },
             "type": "array",
+            "maxItems": 500,
             "title": "Places"
           }
         },
@@ -5690,7 +5700,10 @@
         "properties": {
           "language": {
             "type": "string",
-            "pattern": "^[a-z]{2}$",
+            "enum": [
+              "he",
+              "en"
+            ],
             "title": "Language"
           }
         },

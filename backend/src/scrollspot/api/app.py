@@ -17,7 +17,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.datastructures import MutableHeaders
 from starlette.middleware.sessions import SessionMiddleware
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from scrollspot import __version__
 from scrollspot.api.routers import (
@@ -41,6 +43,24 @@ log = logging.getLogger("scrollspot.api")
 BUNDLED_WEB = Path(__file__).parent / "web"
 # Running from a clone: serve frontend/dist after `npm run build`, no extra setting needed.
 REPO_WEB = Path(__file__).resolve().parents[4] / "frontend" / "dist"
+
+
+class ProtectiveHeaders:
+    """No other site may show the app inside its own page, where a click meant for that
+    page lands on the app, and a file is only ever what the server says it is."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        async def protected(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                headers["Content-Security-Policy"] = "frame-ancestors 'none'"
+                headers["X-Content-Type-Options"] = "nosniff"
+            await send(message)
+
+        await self.app(scope, receive, protected)
 
 
 def create_app(
@@ -94,6 +114,7 @@ def create_app(
         allow_headers=["*"],
         allow_credentials=True,
     )
+    app.add_middleware(ProtectiveHeaders)
     app.include_router(system.router)
     app.include_router(auth.router)
     app.include_router(jobs.router)

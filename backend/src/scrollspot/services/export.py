@@ -23,6 +23,11 @@ def _rows(results: Sequence[ExtractionResult]) -> list[tuple[ResolvedPlace, str]
     return [(p, r.post.url) for r in results for p in r.places]
 
 
+def _cell(text: str | None) -> str:
+    """Words from a video, for a spreadsheet: never run as a formula."""
+    return f"'{text}" if text and text[0] in "=+-@\t\r" else text or ""
+
+
 def to_csv(results: Sequence[ExtractionResult]) -> str:
     buf = io.StringIO()
     writer = csv.writer(buf)
@@ -45,14 +50,14 @@ def to_csv(results: Sequence[ExtractionResult]) -> str:
         geo = place.geo
         writer.writerow(
             [
-                place.name,
+                _cell(place.name),
                 place.category,
                 geo.lat if geo else "",
                 geo.lon if geo else "",
-                (geo.address if geo else None) or place.address_hint or "",
-                place.city or "",
-                place.country or "",
-                place.why,
+                _cell((geo.address if geo else None) or place.address_hint),
+                _cell(place.city),
+                _cell(place.country),
+                _cell(place.why),
                 f"{place.confidence:.2f}",
                 place.maps_url,
                 source,
