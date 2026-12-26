@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
-import { api, ApiError, unwrap, type Job, type NewPlace, type SavedPlace } from "./client";
+import { api, unwrap, type Job, type NewPlace, type SavedPlace } from "./client";
 import { OFFLINE_PLACES } from "./offline";
 
 export const keys = {
@@ -184,7 +184,7 @@ export function useSignOut() {
   return useMutation({
     mutationFn: async () => {
       const { response } = await api.POST("/api/auth/logout");
-      if (!response.ok) throw new ApiError(`HTTP ${response.status}`);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
       window.google?.accounts.id.disableAutoSelect();
     },
     onSuccess: () => forgetAccount(client),
