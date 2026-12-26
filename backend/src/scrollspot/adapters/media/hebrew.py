@@ -37,7 +37,8 @@ const files = JSON.parse(require("fs").readFileSync(0,"utf8"));
 
 MARGIN = 8
 BRIGHT = 200
-"""Titles on videos are near white, or dark on a near white label."""
+"""Titles on videos are near white, and come out black on white. Dark ones on a white label
+come out white on black, which Tesseract reads as well."""
 
 
 def _lines(path: Path) -> list[Image.Image]:
@@ -85,12 +86,12 @@ def enrich_hebrew(frames: Sequence[Frame], folder: Path | None) -> None:
                 check=True,
                 timeout=min(120, 10 + len(files)),
             )
-        texts = [json.loads(row) for row in proc.stdout.splitlines()]
+        texts = [json.loads(row) for row in proc.stdout.split("\n") if row]
         if len(texts) != len(files):
             return
         for frame, text in zip(owners, texts, strict=True):
             parts = frame.ocr_text.split(" | ") if frame.ocr_text else []
             if isinstance(text, str) and len(re.findall("[א-ת]", text)) >= 3 and text not in parts:
                 frame.ocr_text = " | ".join([*parts, text])
-    except (OCRUnavailable, OSError, subprocess.SubprocessError, ValueError):
-        log.warning("Hebrew OCR unavailable, retaining primary OCR")
+    except (OCRUnavailable, OSError, subprocess.SubprocessError, ValueError) as exc:
+        log.warning("Hebrew OCR failed (%s), retaining primary OCR", type(exc).__name__)

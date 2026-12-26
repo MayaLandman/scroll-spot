@@ -290,7 +290,7 @@ SCROLLSPOT_HEBREW_WHISPER_MODEL=ivrit-ai/whisper-large-v3-turbo-ct2
 | Words wrong in Hebrew speech (50 FLEURS recordings, 791 words) | 53% | 23% |
 | Hebrew titles read (100 names of Israeli venues, drawn over noise in 5 styles) | 0 | 78 |
 
-The recordings are clean read sentences and the titles are generated, so real videos will differ. The Hebrew model is slower: about 1.5 times the length of the audio on 4 CPU cores, against 0.6 for `small`.
+The recordings are clean read sentences and the titles are generated, so real videos will differ. The Hebrew model is slower: about 1.5 times the length of the audio on 4 CPU cores, against 0.6 for `small`. Both models stay in memory once used.
 
 ## Project layout
 

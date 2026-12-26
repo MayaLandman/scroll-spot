@@ -40,7 +40,9 @@ def _tesseract(monkeypatch, answers: list[str], seen: list[Image.Image] | None =
     def run(command, *, input, **_):
         if seen is not None:
             seen.extend(Image.open(path).copy() for path in json.loads(input))
-        return subprocess.CompletedProcess(command, 0, "\n".join(map(json.dumps, answers)), "")
+        return subprocess.CompletedProcess(
+            command, 0, "\n".join(json.dumps(a, ensure_ascii=False) for a in answers), ""
+        )
 
     monkeypatch.setattr(hebrew.subprocess, "run", run)
 
@@ -60,9 +62,9 @@ def test_each_line_is_read_without_the_picture_behind_it(monkeypatch, folder, fr
 def test_lines_go_back_to_their_own_frames(monkeypatch, folder, frames) -> None:
     boxes = iter([[(50, 40, 150, 60), (0, 0, 200, 100)], [(50, 40, 150, 60)]])
     monkeypatch.setattr(hebrew, "text_boxes", lambda image: next(boxes))
-    _tesseract(monkeypatch, ["מיזנון", "אלנבי 99", "גולדה"])
+    _tesseract(monkeypatch, ["מיזנון", "אלנבי\u202899", "גולדה"])
     hebrew.enrich_hebrew(frames, folder)
-    assert [f.ocr_text for f in frames] == ["מיזנון | אלנבי 99", "גולדה"]
+    assert [f.ocr_text for f in frames] == ["מיזנון | אלנבי\u202899", "גולדה"]
 
 
 def test_a_failed_reading_leaves_the_first_one(monkeypatch, folder, frames) -> None:
