@@ -355,9 +355,11 @@ class SavedPlace(PlaceFields):
         update: dict[str, object] = {
             "sources": list(dict.fromkeys(self.sources + other.sources)),
             "in_google": self.in_google or other.in_google,
+            "list_notes": {**other.list_notes, **self.list_notes},
         }
         if not self.why:
-            update |= {"why": other.why, "language": other.language}
+            words = {**self.localized, **other.localized}
+            update |= {"why": other.why, "language": other.language, "localized": words}
         for field in ("address", "country", "country_code", "google_place_id", "facts"):
             if getattr(self, field) is None:
                 update[field] = getattr(other, field)
