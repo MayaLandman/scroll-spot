@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
+import { hoursCooldown } from "../../app/queryClient";
 import { api } from "../../api/client";
 import { keys } from "../../api/hooks";
 import { tripKeys, useTripChanges, type Layout, type TripDetail } from "../../api/trips";
@@ -572,12 +573,10 @@ function HoursCheck({
     const controller = new AbortController();
     const run = async () => {
       // One per-place cooldown across trips in this QueryClient, including timeouts.
-      const cooldown = 24 * 60 * 60 * 1000;
-      client.setQueryDefaults(["hours-attempt"], { gcTime: cooldown, staleTime: cooldown });
       const pending = candidates
         .filter(
           (id) =>
-            Date.now() - (client.getQueryData<number>(["hours-attempt", id]) ?? 0) >= cooldown,
+            Date.now() - (client.getQueryData<number>(["hours-attempt", id]) ?? 0) >= hoursCooldown,
         )
         .slice(0, 3);
       if (!pending.length) return;

@@ -8,7 +8,7 @@ import pytest
 from scrollspot.monitor import main, render
 
 
-def test_local_report_is_scoped_and_counts_distinct_videos(tmp_path) -> None:
+def test_local_report_is_scoped_and_counts_distinct_videos(tmp_path, monkeypatch) -> None:
     dbpath = tmp_path / "sample.db"
     db = sqlite3.connect(dbpath)
     db.executescript("""
@@ -47,3 +47,14 @@ def test_local_report_is_scoped_and_counts_distinct_videos(tmp_path) -> None:
     assert "&lt;Cafe&gt;" in output.read_text() and "Other" not in output.read_text()
     with pytest.raises(SystemExit):
         main([str(tmp_path / "bad.csv"), *options])
+
+    before = set(tmp_path.iterdir())
+
+    def fail_replace(*args):
+        raise PermissionError
+
+    monkeypatch.setattr("scrollspot.monitor.os.replace", fail_replace)
+    with pytest.raises(PermissionError):
+        main([str(output), *options])
+    assert set(tmp_path.iterdir()) == before
+    assert output.stat().st_mode & 0o777 == 0o600

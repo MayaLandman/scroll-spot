@@ -121,11 +121,16 @@ def main(argv: list[str] | None = None) -> None:
     with closing(sqlite3.connect(args.db.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         while True:
             result = render(db, args.owner, args.watch)
-            with tempfile.NamedTemporaryFile(
-                dir=args.output.parent, mode="w", encoding="utf8", delete=False
-            ) as f:
-                f.write(result)
-            os.replace(f.name, args.output)
+            with tempfile.TemporaryDirectory(dir=args.output.parent) as staging:
+                report = Path(staging) / "report.html"
+                with open(
+                    report,
+                    "x",
+                    encoding="utf8",
+                    opener=lambda path, flags: os.open(path, flags, 0o600),
+                ) as f:
+                    f.write(result)
+                os.replace(report, args.output)
             if not args.watch:
                 break
             time.sleep(60)

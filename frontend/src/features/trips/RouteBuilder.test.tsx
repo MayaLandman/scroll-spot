@@ -1,4 +1,5 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createQueryClient } from "../../app/queryClient";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
@@ -56,9 +57,8 @@ function Host() {
 }
 
 function show(data = trip) {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
-  });
+  const client = createQueryClient();
+  client.setDefaultOptions({ queries: { retry: false, staleTime: Infinity } });
   client.setQueryData(tripKeys.trip(trip.id), data);
   render(
     <QueryClientProvider client={client}>
@@ -199,4 +199,21 @@ describe("suggested itinerary", () => {
     expect(screen.getByText("Verify hours")).toBeVisible();
     expect(button("Save itinerary")).toBeEnabled();
   });
+});
+
+it("retains unattended hours attempts past five minutes and expires them after a day", () => {
+  vi.useFakeTimers();
+  const client = createQueryClient();
+  try {
+    const key = ["hours-attempt", "cafe"];
+    const now = Date.now();
+    client.setQueryData(key, now);
+    vi.advanceTimersByTime(6 * 60 * 1000);
+    expect(client.getQueryData(key)).toBe(now);
+    vi.advanceTimersByTime(24 * 60 * 60 * 1000);
+    expect(client.getQueryData(key)).toBeUndefined();
+  } finally {
+    client.clear();
+    vi.useRealTimers();
+  }
 });
