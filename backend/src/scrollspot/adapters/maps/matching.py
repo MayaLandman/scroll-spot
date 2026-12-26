@@ -45,8 +45,11 @@ On 7,686 Israeli streets named in both, 97.7% of the pairs score above it, and s
 _STREET_WORDS = re.compile(
     r"(?<!\w)(?:street|avenue|road|route|highway|boulevard|sderot|derech|שדרות|דרך|כביש)(?!\w)"
 )
-_INSIDE = re.compile(r"(?<!\w)(?:floor|level|unit|suite|apt|apartment|קומה|דירה)(?!\w)")
-"""A number inside the building, not on the street."""
+_INSIDE = re.compile(
+    r"^(?:floor|level|unit|suite|apt|apartment|building|bldg|entrance|קומה|דירה|בניין|כניסה)(?!\w)"
+    r"|(?<!\w)floor$"
+)
+"""A part of an address whose number is the building's or inside it, not the street's."""
 
 Point = tuple[float, float]
 Hit = TypeVar("Hit")
@@ -182,7 +185,7 @@ def _sounds_elsewhere(street: str, number: str, address: str) -> bool:
     if same_number:
         scores = [alike(p) for p in same_number]
         return all(s is not None and s < OTHER_STREET_BELOW for s in scores)
-    # The number may be a building's ("Building 5, Dizengoff St"), with none for the street.
+    # The number may be of something else ("Gate 5, Dizengoff St"), with none for the street.
     return bool(numbered) and not any(
         (alike(p) or 0) >= SOUNDS_ALIKE for p in parts if p not in numbered
     )

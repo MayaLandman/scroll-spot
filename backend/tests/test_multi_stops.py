@@ -156,7 +156,9 @@ def test_a_hebrew_address_picks_the_branch_on_a_map_in_english():
         ("דיזנגוף 99", "Floor 2, Dizengoff St, Tel Aviv", False),  # nor by a floor's
         ("דיזנגוף 2", "Floor 2, Dizengoff St, Tel Aviv", False),
         ("דיזנגוף 50", "Dizengoff Center, Rothschild Blvd 50, Tel Aviv", True),
-        ("דיזנגוף 99", "Building 5, Dizengoff St, Tel Aviv", False),
+        ("דיזנגוף 99", "Gate 5, Dizengoff St, Tel Aviv", False),
+        ("דיזנגוף 5", "Building 5, Dizengoff St, Tel Aviv", False),
+        ("דיזנגוף 9", "Dizengoff St 50 Floor 2, Tel Aviv", True),
         ("דיזנגוף 99", "Floor 2, Allenby St 5, Tel Aviv", True),
         ("כביש 90", "Route 90, Ein Gedi", False),
         ("דאמראק 5", "Damrak, 1012 LG Amsterdam", False),  # a postcode is not one
