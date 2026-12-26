@@ -12,7 +12,7 @@ from scrollspot.domain.discovery import FoundPlace
 from scrollspot.domain.google import Resolution
 from scrollspot.domain.hours import parse_osm_hours
 from scrollspot.services.discovery import Discovery
-from scrollspot.services.routes import Routes
+from scrollspot.services.routes import Kept, Routes
 
 
 def _nominatim(settings, answer) -> NominatimGeocoder:
@@ -352,6 +352,13 @@ def test_street_times_between_two_places_are_asked_once(settings) -> None:
     assert minutes([c, b]) == [12] and len(asked) == 3  # the way back is another way
     drive = routes.times([a, b], "drive", None)
     assert drive and drive[0].mode == "drive" and len(asked) == 4
+
+
+def test_only_the_newest_answers_are_kept() -> None:
+    kept = Kept[str, int](2)
+    for key, answer in (("a", 1), ("b", 2), ("a", 3), ("c", 4)):
+        kept.put(key, answer)
+    assert [kept.get(k) for k in "abc"] == [3, None, 4]
 
 
 def test_osm_names_cities_and_finds_destinations(settings) -> None:
