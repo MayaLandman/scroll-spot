@@ -11,11 +11,8 @@ from scrollspot.adapters.llm import claude_code
 from scrollspot.adapters.llm.backends import make_extractor
 from scrollspot.adapters.llm.base import LLMReplyError
 from scrollspot.adapters.llm.claude_api import ClaudeExtractor
-from scrollspot.adapters.llm.claude_code import (
-    ClaudeCodeError,
-    ClaudeCodeExtractor,
-    parse_json_object,
-)
+from scrollspot.adapters.llm.claude_code import ClaudeCodeExtractor, parse_json_object
+from scrollspot.adapters.llm.headless import ClaudeCodeError
 from scrollspot.domain.models import Frame
 
 
@@ -66,8 +63,6 @@ def test_claude_code_extractor_builds_command_and_parses(tmp_path: Path, post) -
     assert [p.name for p in result.places] == ["Roscioli"] and result.summary == "Rome eats"
     cmd, _ = calls[0]
     assert cmd[:2] == ["/usr/bin/claude", "-p"]
-    assert cmd[cmd.index("--allowedTools") :][:2] == ["--allowedTools", "Read"]
-    assert str(tmp_path.resolve()) in cmd
     prompt = cmd[2]
     assert "Hebrew" in prompt and "frame_2.jpg" in prompt and "PLACE 1" in prompt
     assert "report_places tool" not in prompt

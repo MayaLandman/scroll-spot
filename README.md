@@ -115,10 +115,10 @@ make web                           # and the web app with hot reload on :5173
 | Backend | What you need | Billing |
 |---|---|---|
 | `api` | An `ANTHROPIC_API_KEY` from the [Claude Console](https://console.anthropic.com) in `.env` | Pay per use (a few cents per video) |
-| `claude-code` | [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) installed and signed in with a Claude plan (run `claude` once) | Counts against your plan's usage limits |
+| `claude-code` | [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) 2.1.248 or later, installed and signed in with a Claude plan (run `claude` once) | Counts against your plan's usage limits |
 | `ollama` | [Ollama](https://ollama.com) running locally with a vision model pulled | **Free**, runs on your machine, less accurate |
 
-The default, `--backend auto`, uses the first one available, in this order: the API (if a key is set), Claude Code, then Ollama. With `claude-code`, scrollspot runs `claude -p` in headless mode. Claude Code reads the frame images with its own Read tool and replies with JSON that follows the same schema as the API backend.
+The default, `--backend auto`, uses the first one available, in this order: the API (if a key is set), Claude Code, then Ollama. With `claude-code`, scrollspot runs `claude -p` in headless mode. Claude Code reads the frame images with its own Read tool, which can open only that video's images, and replies with JSON that follows the same schema as the API backend.
 
 ```bash
 uv run scrollspot extract URL --backend claude-code -o places.csv
@@ -206,6 +206,7 @@ One image runs every role: the API by default, a worker with `scrollspot worker`
 | Install fails while **building opencv-python** (`'algorithm' file not found`) | Newer OpenCV releases ship builds only for newer macOS versions. The project pins a release with builds for macOS 13+ and never compiles it; run `git pull` and `make install` again. |
 | `invalid literal for int()` inside `packaging/version.py` during install | You're on a pre-release Python (e.g. `3.12.0b1`). Recreate the venv with a stable release. |
 | `brew install ffmpeg` tries to compile and fails | Not needed: scrollspot falls back to the ffmpeg bundled with `imageio-ffmpeg`. |
+| `unknown option '--restricted'` | Claude Code is older than 2.1.248: run `claude update`. |
 | Instagram: `login required` | Pass `--cookies-from-browser chrome` (or set `SCROLLSPOT_COOKIES_FROM_BROWSER`). |
 
 ## Measuring quality
@@ -256,7 +257,7 @@ All settings are environment variables, which can also go in `backend/.env`:
 | `SCROLLSPOT_QUEUE` | `thread` | `thread` (jobs inside the API process) or `redis` (separate workers) |
 | `SCROLLSPOT_REDIS_URL` | `redis://localhost:6379/0` | Used with the Redis queue |
 | `SCROLLSPOT_WORKERS` | `2` | Parallel jobs per process with the thread queue |
-| `SCROLLSPOT_RESEARCH_MAX` | `8` | Places per video to look up on the web when the map can't pin them (`0` turns it off) |
+| `SCROLLSPOT_RESEARCH_MAX` | `12` | Places per video to look up on the web when the map can't pin them (`0` turns it off) |
 | `SCROLLSPOT_GOOGLE_CLIENT_ID` | none | OAuth client id for Sign in with Google. Without it there is one local user and no sign-in |
 | `SCROLLSPOT_SESSION_SECRET` | generated | Signs the session cookie. Set it in production, the same on every API process |
 | `SCROLLSPOT_SECURE_COOKIES` | `false` | Session cookie over HTTPS only. Turn on in production |

@@ -2,8 +2,9 @@
 
 This lets people who have Claude Code signed in with a Claude subscription run
 scrollspot without creating an API key: usage counts against their plan's limits.
-Claude Code reads the frame images itself with its Read tool, and is asked to answer
-with a single JSON object that follows the same schema as the API backend.
+Claude Code reads the frame images itself with its Read tool, which reaches only the
+folder they are in, and answers with a single JSON object that follows the same schema as
+the API backend.
 """
 
 from __future__ import annotations
@@ -12,21 +13,14 @@ import json
 import logging
 import shutil
 import subprocess
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 
-from scrollspot.adapters.llm.base import (
-    LANGUAGE_NAMES,
-    LLMReplyError,
-    parse_json_object,
-)
+from scrollspot.adapters.llm.base import LANGUAGE_NAMES, parse_json_object
+from scrollspot.adapters.llm.headless import Runner, ask_claude
 from scrollspot.adapters.llm.prompts import REPORT_TOOL, SYSTEM_PROMPT, build_evidence_text
-from scrollspot.domain.models import Extraction, Frame, LLMUsage, Place, Post, Transcript
+from scrollspot.domain.models import Extraction, Frame, Place, Post, Transcript
 
 log = logging.getLogger(__name__)
-
-
-class ClaudeCodeError(LLMReplyError):
-    pass
 
 
 def claude_cli() -> str | None:
@@ -41,7 +35,7 @@ class ClaudeCodeExtractor:
         max_images: int = 20,
         language: str = "en",
         cli: str | None = None,
-        runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+        runner: Runner = subprocess.run,
         timeout: int = 900,
     ) -> None:
         cli = cli or claude_cli()
@@ -87,47 +81,16 @@ class ClaudeCodeExtractor:
         from scrollspot.adapters.media.ocr import novelty_order
 
         images = novelty_order(frames, self.max_images)
-        dirs = sorted({str(f.path.resolve().parent) for f in images})
-        cmd = [
-            self.cli,
-            "-p",
+        reply, usage = ask_claude(
             self.build_prompt(post, transcript, frames, images),
-            "--output-format",
-            "json",
-            "--model",
-            self.model,
-            "--allowedTools",
-            "Read",
-        ]
-        for d in dirs:
-            cmd += ["--add-dir", d]
-        proc = self.runner(
-            cmd,
-            capture_output=True,
-            text=True,
-            timeout=self.timeout,
-            cwd=dirs[0] if dirs else None,
-            check=False,
-        )
-        if proc.returncode != 0:
-            raise ClaudeCodeError(f"claude -p failed: {(proc.stderr or proc.stdout)[-500:]}")
-        envelope = json.loads(proc.stdout)
-        if envelope.get("is_error"):
-            raise ClaudeCodeError(f"Claude Code error: {envelope.get('result')}")
-        data = parse_json_object(envelope.get("result", ""))
-        raw_usage = envelope.get("usage") or {}
-        usage = LLMUsage(
-            backend="claude-code",
+            cli=self.cli,
             model=self.model,
-            calls=1,
-            # Claude Code reports cached prompt tokens separately; count them as input.
-            input_tokens=sum(
-                int(raw_usage.get(k) or 0)
-                for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
-            ),
-            output_tokens=int(raw_usage.get("output_tokens") or 0),
-            cost_usd=envelope.get("total_cost_usd"),
+            runner=self.runner,
+            timeout=self.timeout,
+            tools=("Read",) if images else (),
+            folders=sorted({str(f.path.resolve().parent) for f in images}),
         )
+        data = parse_json_object(reply)
 
         places = []
         for raw in data.get("places", []):

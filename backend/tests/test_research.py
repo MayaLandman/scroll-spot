@@ -63,7 +63,7 @@ def test_claude_code_researcher_uses_web_search() -> None:
     finding, usage = ClaudeCodeResearcher("claude", runner=runner).research(TALIA, "")
     assert finding and finding.name == "Palazzo Talìa"
     assert usage and usage.input_tokens == 900
-    assert "WebSearch" in seen[0] and "--allowedTools" in seen[0]
+    assert "WebSearch,WebFetch" in seen[0]
 
 
 def test_claude_api_researcher_uses_the_web_search_tool() -> None:
