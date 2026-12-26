@@ -176,14 +176,14 @@ def _sounds_elsewhere(street: str, number: str, address: str) -> bool:
     # A part that opens with four digits or more is a postcode and its town.
     parts = [p for p in map(_street, parts) if not re.match(r"\d{4}", p)]
     numbered = [p for p in parts if _numbered(p)]
+    # The number may be a floor's ("Floor 2, Dizengoff St"), with none for the street.
+    if any((alike(p) or 0) >= SOUNDS_ALIKE for p in parts if p not in numbered):
+        return False
     same_number = [p for p in numbered if number in re.findall(r"\d+", p)]
     if same_number:
         scores = [alike(p) for p in same_number]
         return all(s is not None and s < OTHER_STREET_BELOW for s in scores)
-    # The number may be a floor's ("Floor 2, Dizengoff St"), with none for the street.
-    return bool(numbered) and not any(
-        (alike(p) or 0) >= SOUNDS_ALIKE for p in parts if p not in numbered
-    )
+    return bool(numbered)
 
 
 def branch_matches(place: Place, name: str | None, address: str | None) -> bool:

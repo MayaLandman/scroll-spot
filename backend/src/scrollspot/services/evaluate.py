@@ -177,7 +177,8 @@ def match(
     expected: Sequence[Expected], predicted: Sequence[Predicted], threshold: float = 0.8
 ) -> ItemScore:
     """Greedy one-to-one matching of the names alike enough: the places pinned right first, as
-    a chain's branches share a name, then the most alike."""
+    a chain's branches share a name, then the most alike. A pin
+    that close makes a wrong pair unlikely."""
 
     def alike(e: Expected, p: Predicted) -> float:
         return max(similarity(name, p.name) for name in (e.name, *e.aliases))
