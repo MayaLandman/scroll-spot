@@ -26,9 +26,7 @@ export const he = {
     stepGoBody: "בוחרים תאריכים וקצב, ובודקים איך להגיע ממקום למקום.",
     makeTrip: "תכנון טיול",
     places: (n: number) => `${n} מקומות מחכים לכם`,
-    libraryEyebrow: "הרשימות שלי",
     libraryTitle: "המקומות ששמרתם",
-    libraryBody: "חפשו מקום או בחרו עיר כדי להתחיל לתכנן את הטיול.",
     allCities: "כל הערים",
     cards: "כרטיסים",
     map: "מפה",
@@ -46,7 +44,7 @@ export const he = {
     noPins: "למקומות האלה עדיין אין סיכה. אפשר לפתוח את הפרטים ולחפש אותם בגוגל מפות.",
     filteredEmpty: "עוד לא מצאנו משהו שמתאים לסינון הזה.",
     clearFilters: "הצגת כל המקומות",
-    cities: (n: number) => (n === 1 ? "עיר אחת לגלות" : `${n} ערים לגלות`),
+    cities: (n: number) => (n === 1 ? "עיר אחת" : `${n} ערים`),
   },
   hero: {
     title: "מסרטון לגוגל מפות",
@@ -187,7 +185,7 @@ export const he = {
   map: { navigate: "ניווט", open: "גוגל מפות", myLocation: "המיקום שלי", you: "את/ה כאן" },
   lists: {
     title: "הרשימות שלי",
-    count: (n: number) => (n === 1 ? "מקום שמור אחד" : `${n} מקומות שמורים`),
+    count: (n: number) => (n === 1 ? "מקום אחד" : `${n} מקומות`),
     all: "הכול",
     inGoogle: (done: number, total: number) => `${done} מתוך ${total} בגוגל מפות`,
     saveKind: (kind: string, city: string) => `${kind} ${inPlace(city)}: שמירה כרשימה בגוגל מפות`,

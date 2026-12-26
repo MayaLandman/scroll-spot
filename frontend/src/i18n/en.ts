@@ -19,9 +19,7 @@ export const en: Strings = {
     stepGoBody: "Choose dates and a pace, then check how to get between stops.",
     makeTrip: "Plan a trip",
     places: (n) => `${n} places waiting for you`,
-    libraryEyebrow: "My lists",
     libraryTitle: "Your saved places",
-    libraryBody: "Search for a place or choose a city to start planning.",
     allCities: "Everywhere",
     cards: "Cards",
     map: "Map",
@@ -39,7 +37,7 @@ export const en: Strings = {
     noPins: "These places don't have pins yet. Open their details to look for them in Google Maps.",
     filteredEmpty: "Nothing matches these filters just yet.",
     clearFilters: "Show all places",
-    cities: (n) => (n === 1 ? "One city to explore" : `${n} cities to explore`),
+    cities: (n) => (n === 1 ? "1 city" : `${n} cities`),
   },
   hero: {
     title: "From video to Google Maps",
@@ -185,7 +183,7 @@ export const en: Strings = {
   },
   lists: {
     title: "My lists",
-    count: (n) => (n === 1 ? "1 saved place" : `${n} saved places`),
+    count: (n) => (n === 1 ? "1 place" : `${n} places`),
     all: "All",
     inGoogle: (done, total) => `${done} of ${total} in Google Maps`,
     saveKind: (kind, city) => `${kind} in ${city}: save as a Google Maps list`,

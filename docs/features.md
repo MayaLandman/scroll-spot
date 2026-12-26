@@ -18,7 +18,8 @@ Code: `features/analyze`, `services/pipeline.py`, `adapters/llm`, `adapters/medi
 
 Code: `features/lists`, `features/notes`, `components/place`, `services/library.py`.
 
-- **Three views** (Google Maps lists appear under the terracotta heading): grouped by country, city and kind, on a map, or as cards with photos. Search, a city filter and kind filters apply to all three.
+- **Saved places** shows the place and known city counts above two centered actions for planning a trip and adding a place. Google Maps lists appear under the terracotta heading.
+- **Three views**: grouped by country, city and kind, on a map, or as cards with photos. Search, a city filter and kind filters apply to all three.
 - **The place card**: rating, price, hours, address, phone, website and booking from Google or OpenStreetMap, a photo, why it was saved, and its videos, which play in the app.
 - **Adding by hand**: find any place by name on the map and save it.
 - **One place, one entry**: a place met again in another video keeps one entry with both videos. Branches of a chain are kept apart by Google's id, the pin or the house number.

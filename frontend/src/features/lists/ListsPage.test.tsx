@@ -98,6 +98,14 @@ describe("collection-first library", () => {
       </MemoryRouter>,
     );
 
+  it("summarizes the collection once without repeating the navigation label", () => {
+    show();
+    const header = screen.getByRole("heading", { level: 1 }).closest("header");
+    expect(header).toHaveTextContent("Your saved places");
+    expect(header).toHaveTextContent("4 places · 2 cities");
+    expect(header).not.toHaveTextContent("My lists");
+  });
+
   it("opens grouped by default and lets users switch to cards and see details", async () => {
     const user = userEvent.setup();
     show();

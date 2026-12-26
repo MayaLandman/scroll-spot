@@ -74,6 +74,7 @@ export function ListsPage() {
     () => groupByCity(all, t.lists.unknownCity, lang),
     [all, t.lists.unknownCity, lang],
   );
+  const cityCount = cities.filter((group) => cityKey(group.places[0]) !== null).length;
   // Places by kind as the user's own Google Maps lists divide them ("יוגורט").
   const kindOf = useKindOf();
   const groups = useMemo(() => groupByKind(all, kindOf), [all, kindOf]);
@@ -191,40 +192,30 @@ export function ListsPage() {
   // The collection comes first. Google Maps tools are secondary and disclose on demand.
   return (
     <div className="mx-auto max-w-6xl space-y-6 pt-6 pb-10 sm:pt-8">
-      <header className="@container trip-banner rounded-[26px] px-5 py-6 text-ink sm:px-8 sm:py-7">
-        <div className="grid items-center gap-5 @min-[35rem]:grid-cols-[minmax(0,1fr)_auto]">
-          <div className="min-w-0 max-w-2xl text-center @min-[35rem]:text-start">
-            <p className="mb-2 text-[12px] font-bold tracking-widest uppercase text-accent">
-              {t.experience.libraryEyebrow}
-            </p>
-            <h1 className="!font-sans text-balance text-[30px] font-bold leading-tight tracking-tight @min-[42rem]:text-[40px]">
-              {t.experience.libraryTitle}
-            </h1>
-            <p className="mt-2 hidden max-w-xl text-[16px] leading-relaxed text-secondary @min-[42rem]:block">
-              {t.experience.libraryBody}
-            </p>
-            <p className="mt-2 flex flex-wrap items-center justify-center @min-[35rem]:justify-start gap-x-5 gap-y-1 text-[14px] font-semibold text-secondary">
-              <span>{t.lists.count(all.length)}</span>
-              <span>{t.experience.cities(cities.length)}</span>
-            </p>
-          </div>
-          <div className="grid w-full grid-cols-2 gap-2 @min-[35rem]:w-[17rem] @min-[42rem]:w-[19rem]">
-            <Link
-              to="/trips/new"
-              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-accent px-2 py-2 text-sm @min-[35rem]:text-[15px] font-bold text-accent-ink hover:brightness-105"
-            >
-              <Luggage className="size-4 shrink-0" aria-hidden />
-              {t.experience.makeTrip}
-            </Link>
-            <button
-              type="button"
-              onClick={startAdding}
-              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-accent/50 text-accent px-2 py-2 text-sm @min-[35rem]:text-[15px] font-bold hover:bg-surface"
-            >
-              <Plus className="size-4 shrink-0" aria-hidden />
-              {t.addPlace.button}
-            </button>
-          </div>
+      <header className="trip-banner rounded-[26px] px-4 py-4 text-center text-ink sm:px-6">
+        <h1 className="!font-sans text-balance text-[30px] font-bold leading-tight tracking-tight sm:text-[34px]">
+          {t.experience.libraryTitle}
+        </h1>
+        <p className="mt-1 text-sm font-semibold text-secondary">
+          {t.lists.count(all.length)}
+          {cityCount > 0 && <> · {t.experience.cities(cityCount)}</>}
+        </p>
+        <div className="mx-auto mt-3 grid max-w-sm grid-cols-2 gap-2">
+          <Link
+            to="/trips/new"
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-accent px-2 py-2 text-sm sm:text-[15px] font-bold text-accent-ink hover:brightness-105"
+          >
+            <Luggage className="size-4 shrink-0" aria-hidden />
+            {t.experience.makeTrip}
+          </Link>
+          <button
+            type="button"
+            onClick={startAdding}
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-accent/50 text-accent px-2 py-2 text-sm sm:text-[15px] font-bold hover:bg-surface"
+          >
+            <Plus className="size-4 shrink-0" aria-hidden />
+            {t.addPlace.button}
+          </button>
         </div>
       </header>
       <section className="space-y-4" aria-label={t.experience.viewLabel}>
