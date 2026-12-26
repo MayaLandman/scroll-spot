@@ -8,6 +8,11 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - A video cannot give the AI orders. Captions, comments, on-screen text and web pages are marked as data in every prompt, and Claude Code runs with only the tools each job needs: it opens the images of the video it reads and no other file, and web research has only the web. Before, an instruction hidden in a video could have had it read files on the machine that runs the app. The `claude-code` backend now needs Claude Code 2.1.248 or later (ADR 0013).
 
 ### Fixed
+- An unknown address, a share without a video link and a page that breaks show a clear message in the app's language and a way on, inside the app's own frame. Before, an unknown address showed an unstyled English error.
+- A trip that fails to load offers to try again. Before, a lost connection said the trip did not exist.
+- Hebrew video rows show the count beside "מקומות" again, and long English titles are cut at their end.
+- Places on the map are framed with room for their names, and the first stop of a day no longer hides under the day buttons.
+- The trip calendar's buttons are no longer hidden behind the bottom bar of a phone.
 - "Add a place" stays available once a trip has places, beside the itinerary action and in the unsaved itinerary draft. A place added from the draft is planned into it and its opening hours are checked.
 - Downgrading migration 0011 maps manual Statue of Liberty artwork to the previous skyline artwork and clears automatic Liberty selections so the earlier app can still read every trip.
 - Places are pinned again where the map lookup had become too strict: a chain with several branches in the city, a venue OpenStreetMap holds twice, a city the map names in its own language ("Roma" for Rome), and an address the map writes in another script. The address in the video still picks the branch, and a branch the map does not know is pinned at its address, marked as approximate.
@@ -43,6 +48,13 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - **A place's summary copies as it reads**: why it was saved, then "Saved from the video: vt.tiktok.com/…" and "Saved from the list “…” in Google Maps", lines of words with the link only on the link, and no "Watch the video" button among them. A list's sheet shows it under each place it offers, outside the button that opens the place, to copy into the note in Google Maps.
 
 ### Changed
+- On a phone, a video's results open with what was found and the buttons to save it. The map and the list follow. Before, the map filled the first screen.
+- Empty days of a trip take one line each on a phone and on a computer, so a new four-day trip no longer needs a long scroll past four large boxes.
+- A city with up to four saved places opens with all of them showing, without opening each kind first.
+- Place kinds are written in the app's brown. Orange, pink, purple and turquoise labels were off brand and hard to read on cream. A place without a photo shows its kind's emoji.
+- The latest videos show each video once, by its newest search.
+- Explanations and the Google Maps tools open from the same chevron as every other section, and links inside the app no longer carry the diagonal arrow that means "opens another site".
+- Each page names its browser tab.
 - The Google Maps lists heading uses the terracotta accent. A compact library header shows place and city counts above two centered, equal-width actions. Search keeps the navigation in place. Library cards reserve consistent photo space and older trips can recover a missing flag from unambiguous stops.
 - Opening the preview replaces the manual hours button with a bounded background check.
 - **How the lists are divided moved off the top of "My lists in Google Maps"** into a sheet behind a quiet chip beside the lists ("By kind · general kinds"), and is asked once by itself when the first list is linked, the moment it starts to matter. A choice made once and rarely changed stays near what it shapes without standing above the lists, as Apple's and Android's guidelines advise for settings; the chip says what is chosen now.

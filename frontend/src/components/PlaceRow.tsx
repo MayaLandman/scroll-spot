@@ -3,7 +3,7 @@ import { AlertTriangle, Check, Globe, Info } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { useI18n } from "../i18n/context";
-import { categoryColor, categoryLabel } from "../lib/categories";
+import { categoryLabel } from "../lib/categories";
 import { CategoryBadge, CategoryIcon } from "./CategoryIcon";
 import { videosOf } from "../lib/places";
 import { VideoSource } from "./VideoSource";
@@ -99,10 +99,7 @@ export function PlaceRow({
           <span className="text-[15px] text-secondary">{data.place}</span>
         </div>
         {!data.hideCategory && (
-          <p
-            className="mt-1 inline-flex items-center gap-1.5 text-[13px] font-semibold"
-            style={{ color: categoryColor(data.category) }}
-          >
+          <p className="mt-1 inline-flex items-center gap-1.5 text-[13px] font-semibold text-secondary">
             <CategoryIcon category={data.category} size={14} />
             {category}
           </p>

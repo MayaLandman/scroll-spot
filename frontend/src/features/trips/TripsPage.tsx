@@ -1,9 +1,10 @@
 import { TripCover } from "./TripCover";
-import { ArrowUpRight, CalendarDays, MapPin, MapPinned, Plus } from "lucide-react";
+import { CalendarDays, ChevronLeft, MapPin, MapPinned, Plus } from "lucide-react";
 import { Link } from "react-router";
 
 import { useTrips, type Trip } from "../../api/trips";
 import { useI18n } from "../../i18n/context";
+import { usePageTitle } from "../../lib/pageTitle";
 import { flag } from "../../lib/places";
 import { usePlaces } from "../../api/hooks";
 import { formatRange, tripCountry, tripTitle } from "../../lib/trips";
@@ -13,6 +14,7 @@ import { QueryFeedback } from "../../components/QueryFeedback";
 export function TripsPage() {
   const { t } = useI18n();
   const trips = useTrips();
+  usePageTitle(t.trips.title);
   if (trips.isLoading) return <QueryFeedback />;
   if (trips.isError && !trips.data) return <QueryFeedback onRetry={() => void trips.refetch()} />;
   const list = trips.data ?? [];
@@ -58,7 +60,7 @@ function TripCard({ trip }: { trip: Trip }) {
   const planned = trip.stops.filter((s) => s.day !== null).length;
   const action =
     planned || !trip.stops.length ? "" : trip.start_date ? "?plan=auto" : "?plan=dates";
-  const emblem = flag(tripCountry(trip,places));
+  const emblem = flag(tripCountry(trip, places));
   const title = tripTitle(trip, lang, places, "compact");
   const when =
     trip.start_date && trip.end_date
@@ -103,7 +105,7 @@ function TripCard({ trip }: { trip: Trip }) {
               : trip.start_date
                 ? t.planner.build
                 : t.planner.addDates}
-          <ArrowUpRight className="size-4 shrink-0 rtl:-scale-x-100" aria-hidden />
+          <ChevronLeft className="size-4 shrink-0 ltr:rotate-180" aria-hidden />
         </div>
       </div>
     </Link>

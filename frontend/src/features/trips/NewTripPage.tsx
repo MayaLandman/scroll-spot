@@ -10,6 +10,7 @@ import { useCreateTrip } from "../../api/trips";
 import { Button } from "../../components/Button";
 import { DateRangeField } from "../../components/DateRangeField";
 import { useI18n } from "../../i18n/context";
+import { usePageTitle } from "../../lib/pageTitle";
 import { allCountries } from "../../lib/countries";
 import { countryName } from "../../lib/localize";
 import { flag } from "../../lib/places";
@@ -30,6 +31,7 @@ function sameDestination(a: DestinationOption, b: DestinationOption) {
  * city or town in the world, all named in the app's language. */
 export function NewTripPage() {
   const { t, lang } = useI18n();
+  usePageTitle(t.trips.new);
   const navigate = useNavigate();
   const places = usePlaces().data;
   const create = useCreateTrip();

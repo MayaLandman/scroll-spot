@@ -15,6 +15,7 @@ export function RecentJobs({ jobs, onOpen }: { jobs: JobSummary[]; onOpen: (id: 
   return (
     <Group title={t.recent.title} className="mx-auto max-w-3xl">
       {jobs.map((job) => {
+        const platform = PLATFORM[platformOf(job.url)];
         const status =
           job.status === "failed"
             ? t.recent.failed
@@ -32,15 +33,24 @@ export function RecentJobs({ jobs, onOpen }: { jobs: JobSummary[]; onOpen: (id: 
                 <History className="size-5" aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[15px] font-semibold">
+                {/* Each title in its own direction, so a long one is cut at its end, on the row's side. */}
+                <p
+                  dir="auto"
+                  className="truncate text-[15px] font-semibold [text-align:match-parent]"
+                >
                   {(job.language === lang ? job.summary : job.translations[lang]) ||
                     job.summary ||
                     job.url}
                 </p>
                 <p className="text-[13px] text-secondary">
-                  {[PLATFORM[platformOf(job.url)], status, timeAgo(job.created_at, lang)]
-                    .filter(Boolean)
-                    .join(" · ")}
+                  {/* Set apart, or the count beside a Latin name lands on its other side in Hebrew. */}
+                  {platform && (
+                    <>
+                      <bdi>{platform}</bdi>
+                      {" · "}
+                    </>
+                  )}
+                  {status} · {timeAgo(job.created_at, lang)}
                 </p>
               </div>
               {job.status === "running" || job.status === "queued" ? (
