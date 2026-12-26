@@ -11,6 +11,7 @@ from scrollspot.api.deps import Jobs, Owner, Service
 from scrollspot.api.schemas import BatchRequest, JobRequest
 from scrollspot.domain.jobs import Job, JobOptions, JobSummary
 from scrollspot.services.export import export
+from scrollspot.services.jobs import QueueUnavailable
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
 
@@ -26,15 +27,22 @@ def _options(req: JobOptions) -> JobOptions:
     return JobOptions.model_validate(req.model_dump(include=set(JobOptions.model_fields)))
 
 
+def _submit(service: Service, url: str, req: JobOptions, owner: str) -> Job:
+    try:
+        return service.submit(url, _options(req), owner)
+    except QueueUnavailable as e:
+        raise HTTPException(503, "analysis is unavailable, try again soon") from e
+
+
 @router.post("", status_code=202, summary="Analyse one link")
 def create_job(req: JobRequest, service: Service, owner: Owner) -> Job:
-    return service.submit(str(req.url), _options(req), owner)
+    return _submit(service, str(req.url), req, owner)
 
 
 @router.post("/batch", status_code=202, summary="Analyse several links")
 def create_batch(req: BatchRequest, service: Service, owner: Owner) -> list[Job]:
     unique = list(dict.fromkeys(str(u) for u in req.urls))
-    return [service.submit(url, _options(req), owner) for url in unique]
+    return [_submit(service, url, req, owner) for url in unique]
 
 
 @router.get("", summary="Recent jobs, newest first")

@@ -16,6 +16,10 @@ log = logging.getLogger(__name__)
 PipelineFactory = Callable[[str], Pipeline]
 
 
+class QueueUnavailable(Exception):
+    """The queue took no job: its Redis is down, or it is shutting down."""
+
+
 class JobService:
     def __init__(self, jobs: JobRepository, pipelines: PipelineFactory) -> None:
         self.jobs = jobs
@@ -27,9 +31,22 @@ class JobService:
             raise RuntimeError("no job queue configured")
         job = Job(url=url, options=options, owner=owner)
         self.jobs.add(job)
-        metrics.JOBS_IN_PROGRESS.inc()
-        self.queue.enqueue(job.id)
+        try:
+            self.queue.enqueue(job.id)
+        except Exception as exc:
+            log.exception("job not queued", extra={"job_id": job.id})
+            self.abandon(job.id, "the job queue is unavailable")
+            raise QueueUnavailable from exc
         return job
+
+    def abandon(self, job_id: str, reason: str) -> None:
+        """Record that nothing will finish this job, unless it did finish."""
+        job = self.jobs.get(job_id)
+        if job is None or job.status.finished:
+            return
+        self.jobs.set_status(job_id, JobStatus.FAILED, error=reason)
+        metrics.JOBS.labels("failed").inc()
+        log.warning("job abandoned", extra={"job_id": job_id, "error": reason})
 
     def run(self, job_id: str) -> None:
         """Run one job to completion. Never raises: failures are recorded on the job."""
@@ -39,6 +56,7 @@ class JobService:
             return
         ctx = {"job_id": job.id, "url": job.url}
         self.jobs.set_status(job.id, JobStatus.RUNNING)
+        metrics.JOBS_IN_PROGRESS.inc()
         start = time.perf_counter()
         log.info("job started", extra=ctx)
         try:

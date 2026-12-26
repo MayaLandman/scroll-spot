@@ -6,6 +6,7 @@ Each worker process builds its own container once, then runs job ids pulled from
 from __future__ import annotations
 
 from functools import cache
+from typing import Any
 
 from scrollspot.bootstrap import Container, build_container
 
@@ -17,3 +18,14 @@ def _container() -> Container:
 
 def run_job(job_id: str) -> None:
     _container().job_service.run(job_id)
+
+
+def job_abandoned(job: Any, *_: object) -> None:
+    """RQ's news of a job whose process died (out of memory, a lost machine), so whoever
+    waits for it is told. Runs in the process that forks the workers, which must not share
+    a database connection with them: it opens its own and closes it."""
+    container = build_container(queue=False)
+    try:
+        container.job_service.abandon(job.args[0], "interrupted: the worker stopped")
+    finally:
+        container.close()

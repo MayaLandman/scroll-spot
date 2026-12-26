@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from scrollspot.adapters.queue import QUEUE_NAME, WORKER_FUNCTION, RedisQueue, ThreadQueue
 from scrollspot.bootstrap import build_container
-from scrollspot.domain.jobs import JobOptions, JobStatus
+from scrollspot.domain.jobs import Job, JobOptions, JobStatus
 from scrollspot.domain.models import ExtractionResult, Platform, Post, ResolvedPlace
 
 
@@ -94,3 +94,45 @@ def test_serves_the_built_web_app(make_app, tmp_path: Path) -> None:
     assert "root:" not in client.get("/..%2F..%2Fetc%2Fpasswd").text
     assert client.get("/api/nothing-here").status_code == 404
     assert client.get("/openapi.json").json()["info"]["title"] == "ScrollSpot API"
+
+
+class _DownQueue:
+    def enqueue(self, job_id: str) -> None:
+        raise ConnectionError("redis is down")
+
+    def close(self) -> None: ...
+
+
+def test_a_link_the_queue_did_not_take_is_answered_and_not_left_waiting(make_app) -> None:
+    app = make_app()
+    app.state.container.job_service.queue = _DownQueue()
+    client = TestClient(app)
+    url = "https://www.tiktok.com/@a/video/1"
+    assert client.post("/api/jobs", json={"url": url}).status_code == 503
+    assert client.post("/api/jobs/batch", json={"urls": [url]}).status_code == 503
+    assert {j["status"] for j in client.get("/api/jobs").json()} == {"failed"}
+
+
+def test_a_job_whose_worker_died_fails(settings, database_url: str, monkeypatch) -> None:
+    import fakeredis
+    from rq import Queue
+
+    from scrollspot import worker
+
+    def container():
+        return build_container(settings, database_url=database_url, queue=False)
+
+    monkeypatch.setattr(worker, "build_container", lambda queue: container())
+    jobs = container().jobs
+    for id, status in {"half": JobStatus.RUNNING, "whole": JobStatus.DONE}.items():
+        jobs.add(Job(id=id, url="https://www.tiktok.com/@a/video/1", status=status))
+
+    redis = fakeredis.FakeStrictRedis()
+    for id in ("half", "whole"):
+        RedisQueue(connection=redis).enqueue(id)
+    for queued in Queue(QUEUE_NAME, connection=redis).jobs:
+        queued.failure_callback(queued, redis, None, None, None)
+
+    half, whole = jobs.get("half"), jobs.get("whole")
+    assert half.status is JobStatus.FAILED and "worker stopped" in half.error
+    assert whole.status is JobStatus.DONE
