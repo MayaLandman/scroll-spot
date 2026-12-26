@@ -209,6 +209,16 @@ export function RouteBuilder({
       {schedule.isPending ? p.saving : label}
     </Button>
   );
+  const addButton = (
+    <Button
+      variant="secondary"
+      disabled={busy}
+      onClick={onAdd}
+      icon={<Plus className="size-4" aria-hidden />}
+    >
+      {t.trips.addPlace}
+    </Button>
+  );
   return (
     <section
       ref={section}
@@ -255,23 +265,26 @@ export function RouteBuilder({
                     ? p.summary(scheduled.length, total)
                     : p.intro}
             </p>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                schedule.reset();
-                if (!total) onAdd();
-                else if (!canPlan) onDates();
-                else {
-                  onChange({ ...defaults });
-                  scroll();
-                }
-              }}
-              className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-5 py-2 text-[16px] font-bold text-accent-ink hover:brightness-105"
-            >
-              <Icon className="size-4" aria-hidden />
-              {!total ? t.trips.addPlace : !days.length ? p.addDates : timed ? p.adjust : p.build}
-            </button>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  schedule.reset();
+                  if (!total) onAdd();
+                  else if (!canPlan) onDates();
+                  else {
+                    onChange({ ...defaults });
+                    scroll();
+                  }
+                }}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-5 py-2 text-[16px] font-bold text-accent-ink hover:brightness-105"
+              >
+                <Icon className="size-4" aria-hidden />
+                {!total ? t.trips.addPlace : !days.length ? p.addDates : timed ? p.adjust : p.build}
+              </button>
+              {total > 0 && addButton}
+            </div>
           </div>
           {timed > 0 && <p className="px-1 text-sm text-secondary">{p.manualHint}</p>}
         </>
@@ -366,7 +379,11 @@ export function RouteBuilder({
               )}
             </fieldset>
             <HoursCheck
-              key={trip.id}
+              // A place added to the draft gets its hours looked up too.
+              key={trip.places
+                .map((place) => place.id)
+                .sort()
+                .join()}
               trip={trip}
               settings={settings}
               onChange={update}
@@ -378,9 +395,12 @@ export function RouteBuilder({
           {proposal && (
             <>
               <div className="space-y-1 px-1">
-                <h3 role="status" className="font-sans text-[21px] font-bold">
-                  {p.summary(proposedCount, total)}
-                </h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 role="status" className="font-sans text-[21px] font-bold">
+                    {p.summary(proposedCount, total)}
+                  </h3>
+                  {addButton}
+                </div>
                 <p className="text-sm leading-snug text-secondary">{p.assumptions}</p>
               </div>
               {proposal.plan.days.map((list, index) => (
@@ -564,7 +584,7 @@ function HoursCheck({
   const client = useQueryClient();
   const missing = trip.places.filter((place) => !hasHours(place));
   const [progress, setProgress] = useState({ count: 0, total: 0 });
-  // One serial pass per preview. A refetch or a change of pace must not restart it.
+  // One serial pass per set of places. A refetch or a change of pace must not restart it.
   const [candidates] = useState(() =>
     missing.filter((place) => hasPin(place) || !!place.google_place_id).map((place) => place.id),
   );

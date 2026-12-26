@@ -9,6 +9,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ### Fixed
 - The city filter and the menu that moves a stop to another day open in the app's own style in every browser. Safari showed its dark system menu. The thick outline no longer appears when they are clicked, and the outline for keyboard users is thinner across the app.
+- "Add a place" stays available once a trip has places, beside the itinerary action and in the unsaved itinerary draft. A place added from the draft is planned into it and its opening hours are checked.
 - Downgrading migration 0011 maps manual Statue of Liberty artwork to the previous skyline artwork and clears automatic Liberty selections so the earlier app can still read every trip.
 - Places are pinned again where the map lookup had become too strict: a chain with several branches in the city, a venue OpenStreetMap holds twice, a city the map names in its own language ("Roma" for Rome), and an address the map writes in another script. The address in the video still picks the branch, and a branch the map does not know is pinned at its address, marked as approximate.
 - A place already saved shows as saved when another video or list wrote its address differently, and is not saved a second time.
