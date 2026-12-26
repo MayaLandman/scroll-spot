@@ -17,7 +17,6 @@ from scrollspot.domain.base import Schema
 from scrollspot.domain.jobs import JobSummary
 from scrollspot.domain.library import Localized, has_hebrew
 from scrollspot.domain.ports import JobRepository, PlaceRepository, Translator, TripRepository
-from scrollspot.domain.trips import Trip
 from scrollspot.services.library import Library
 
 log = logging.getLogger(__name__)
@@ -113,28 +112,42 @@ class Translations:
 
     def _trips(self, owner: str, language: str) -> int:
         texts = []
-        done = 0
+        updates: dict[str, dict[int, str]] = {}
         for trip in self.trips.all(owner):
-            where = trip.destination
-            if where.name_in(language) or _written_in(where.label) == language:
+            for i, where in enumerate([trip.destination, *trip.additional_destinations]):
+                if where.name_in(language) or _written_in(where.label) == language:
+                    continue
+
+                def keep(result: str, key: str = trip.id, index: int = i) -> None:
+                    updates.setdefault(key, {})[index] = result
+
+                known = (
+                    self.library.town_name(where.label, where.country_code, language)
+                    if self.library
+                    else None
+                )
+                if known:
+                    keep(known)
+                else:
+                    texts.append(_Text(where.label, keep))
+        self._run(texts, language, names=True)
+        done = 0
+        for key, changes in updates.items():
+            current = self.trips.get(key, owner)
+            if current is None:
                 continue
-
-            def keep(result: str, trip: Trip = trip) -> None:
-                names = {**trip.destination.names, language: result}
-                destination = trip.destination.model_copy(update={"names": names})
-                self.trips.save(trip.model_copy(update={"destination": destination}), owner)
-
-            known = (
-                self.library.town_name(where.label, where.country_code, language)
-                if self.library
-                else None
+            route = [current.destination, *current.additional_destinations]
+            for index, name in changes.items():
+                target = route[index]
+                route[index] = target.model_copy(update={"names": {**target.names, language: name}})
+            self.trips.save(
+                current.model_copy(
+                    update={"destination": route[0], "additional_destinations": route[1:]}
+                ),
+                owner,
             )
-            if known:
-                keep(known)
-                done += 1
-            else:
-                texts.append(_Text(where.label, keep))
-        return done + self._run(texts, language, names=True)
+            done += 1
+        return done
 
     def _run(self, texts: list[_Text], language: str, names: bool = False) -> int:
         """Translate in batches; a batch that fails is left for the next time."""

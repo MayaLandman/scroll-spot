@@ -171,6 +171,17 @@ describe("suggested itinerary", () => {
     expect(screen.getByText("09:00–09:40")).toBeVisible();
   });
 
+  it("unlocks save after closing a pending check and avoids retrying on reopen", async () => {
+    const get = vi.spyOn(api, "GET").mockImplementation(() => new Promise(() => {}));
+    const user = show();
+    await user.click(button("Build my itinerary"));
+    expect(button("Save itinerary")).toBeDisabled();
+    await user.click(screen.getByText("Discard preview"));
+    await user.click(button("Build my itinerary"));
+    expect(button("Save itinerary")).toBeEnabled();
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
   it("handles a failed hours lookup without inventing opening times", async () => {
     const get = vi
       .spyOn(api, "GET")

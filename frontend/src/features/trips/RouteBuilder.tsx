@@ -571,9 +571,15 @@ function HoursCheck({
   useEffect(() => {
     const controller = new AbortController();
     const run = async () => {
+      // One per-place cooldown across trips in this QueryClient, including timeouts.
+      const cooldown = 24 * 60 * 60 * 1000;
+      client.setQueryDefaults(["hours-attempt"], { gcTime: cooldown, staleTime: cooldown });
       const pending = candidates
-        .filter((id) => !client.getQueryData(["hours-attempt", trip.id, id]))
-        .slice(0, 10);
+        .filter(
+          (id) =>
+            Date.now() - (client.getQueryData<number>(["hours-attempt", id]) ?? 0) >= cooldown,
+        )
+        .slice(0, 3);
       if (!pending.length) return;
       setChecking(true);
       setProgress({ count: 0, total: pending.length });
@@ -584,6 +590,7 @@ function HoursCheck({
           if (signal.aborted) break;
           if (i > 0) await new Promise((resolve) => setTimeout(resolve, 1050));
           if (signal.aborted) break;
+          client.setQueryData(["hours-attempt", id], Date.now());
           try {
             const { data } = await api.GET("/api/places/{place_id}/details", {
               params: { path: { place_id: id }, query: { lang } },
@@ -594,7 +601,6 @@ function HoursCheck({
             if (signal.aborted) break;
           }
           if (controller.signal.aborted) return;
-          client.setQueryData(["hours-attempt", trip.id, id], true);
           setProgress({ count: i + 1, total: pending.length });
         }
         if (found)
@@ -610,7 +616,10 @@ function HoursCheck({
     void Promise.resolve().then(() => {
       if (!controller.signal.aborted) return run();
     });
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      setChecking(false);
+    };
   }, [client, candidates, lang, trip.id, setChecking]);
   const p = t.planner;
   return (

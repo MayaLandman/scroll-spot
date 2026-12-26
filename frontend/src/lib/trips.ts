@@ -286,8 +286,6 @@ function cityNames(place: SavedPlace): string[] {
   ].filter((name): name is string => !!name);
 }
 
-/** Is a saved place at the trip's destination? The same rule the server uses to fill a
- * new trip's shortlist. */
 export function tripCountry(
   trip: Pick<TripDetail, "destination" | "stops">,
   places: SavedPlace[] = [],
@@ -313,6 +311,8 @@ export function tripCountry(
   return codes.size === 1 ? [...codes][0] : null;
 }
 
+/** Is a saved place at the trip's destination? The same rule the server uses to fill a
+ * new trip's shortlist. */
 export function atDestination(place: SavedPlace, destination: TripDetail["destination"]): boolean {
   const cities = cityNames(place);
   if (

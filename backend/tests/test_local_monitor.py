@@ -1,13 +1,12 @@
 """Exercise the standalone SQLite diagnostics against two synthetic owners."""
 
 import json
-import runpy
 import sqlite3
-from pathlib import Path
+
+from scrollspot.monitor import render
 
 
 def test_local_report_is_scoped_and_counts_distinct_videos() -> None:
-    render = runpy.run_path(str(Path(__file__).parents[2] / "docs/monitor.py"))["render"]
     db = sqlite3.connect(":memory:")
     db.executescript("""
         CREATE TABLE saved_places(owner_id,id,city,country_code,lat,lon);

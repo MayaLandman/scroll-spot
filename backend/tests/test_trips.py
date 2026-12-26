@@ -326,15 +326,19 @@ def test_trip_destinations_follow_the_language(make_app) -> None:
 
     class Echo:
         def translate(self, texts, language, names=False):
-            return [{"רומא": "Rome"}.get(t, t) for t in texts]
+            return [{"רומא": "Rome", "פריז": "Paris"}.get(t, t) for t in texts]
 
     app.state.container.translations.translator = Echo()
     client = TestClient(app)
-    trip = client.post("/api/trips", json={"destination": {"label": "רומא"}}).json()
+    trip = client.post(
+        "/api/trips",
+        json={"destination": {"label": "רומא"}, "additional_destinations": [{"label": "פריז"}]},
+    ).json()
     assert trip["destination"]["names"] == {"he": "רומא"}
     assert client.post("/api/translate", json={"language": "en"}).json()["trips"] == 1
     trip = client.get(f"/api/trips/{trip['id']}").json()
     assert trip["destination"]["names"] == {"he": "רומא", "en": "Rome"}
+    assert trip["additional_destinations"][0]["names"] == {"he": "פריז", "en": "Paris"}
     assert client.post("/api/translate", json={"language": "en"}).json()["trips"] == 0
 
 
@@ -642,3 +646,25 @@ def test_multi_destination_round_trip(client) -> None:
     stored = client.get(url).json()
     assert [d["label"] for d in stored["additional_destinations"]] == ["Florence", "Italy"]
     assert _names(stored, None) == _names(trip, None)
+
+
+def test_free_text_destinations_resolve_one_per_request(make_app) -> None:
+    app = make_app()
+    calls = []
+
+    class Geocoder:
+        def locate_address(self, address):
+            calls.append(address)
+            return (42.0, 12.0)
+
+    app.state.container.trip_service.geocoder = Geocoder()
+    client = TestClient(app)
+    trip = _new(client, additional_destinations=[{"label": "Paris"}, {"label": "London"}])
+    assert len(calls) == 1
+    url = "/api/trips/" + trip["id"]
+    stored = client.get(url).json()
+    assert calls[-1] == "Paris" and len(calls) == 2
+    assert stored["additional_destinations"][0]["lat"] == 42.0
+    client.get(url)
+    client.get(url)
+    assert calls[-1] == "London" and len(calls) == 3

@@ -1,0 +1,27 @@
+<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8">$meta
+    <meta name="viewport" content="width=device-width, initial-scale=1"><title>ScrollSpot · מדדי מוצר</title>
+    <style>body{background:#faf7f1;color:#382821;font:16px/1.55 system-ui;max-width:980px;margin:4% auto;padding:16px}
+    b,h2{color:#a84529}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px}
+    article,div{background:#fffdfa;border:1px solid #eaded3;border-radius:16px;padding:14px;overflow:auto}
+    strong{display:block;font-size:30px}td,th{padding:10px;text-align:start;border-bottom:1px solid #eee}th{font-size:14px}table{width:100%;border-collapse:collapse}p{max-width:78ch}</style>
+    <b>ScrollSpot · דוח פנימי</b><h1>מהסרטון אל הטיול</h1><p>נתוני חשבון אחד בלבד · <bdi>$stamp UTC</bdi></p><main>
+<article>ניתוחים שהושלמו<strong>$done</strong></article>
+<article>סרטונים שונים<strong>$videos</strong></article>
+<article>סרטונים שנותחו שוב<strong>$repeat</strong></article>
+<article>טיולים<strong>$trips</strong></article>
+</main><h2>מקומות שמופיעים בכמה סרטונים</h2>
+<p><span $hide_signal>אות ראשוני לבדיקה · $signal</span><span $hide_empty>אין מספיק ראיות למגמה חדשה השבוע.</span></p>
+<p>סף ניסיוני של שלושה סרטונים חדשים משני יוצרים לפחות ועלייה לעומת השבוע הקודם לפי מועד הניתוח הראשון אצלנו. אין כאן מדידת צפיות או שיתופים ברשת.</p>
+<div><table><tr><th>מקום</th><th>סרטונים שונים</th><th>יוצרים מזוהים</th><th>7 ימים</th><th>7 קודמים</th></tr>$places</table></div>
+<p>עד 30 מקומות עם התאמה מדויקת לקישור בניתוח שהושלם. קישורים מקוצרים או נתוני עבר חסרים עלולים לגרום לספירה חלקית.</p>
+<h2>סרטונים שחזרו לניתוח</h2><p>כל שורה מייצגת סרטון. גם ניסיונות חוזרים ותוצאות מהמטמון עשויים להיספר.</p>
+<div><table><tr><th>פלטפורמה וקוד פנימי</th><th>ניתוחים</th><th>7 ימים</th><th>7 קודמים</th></tr>$repeats</table></div>
+<h2>איכות המידע</h2><div><table>
+<tr><th>מדד</th><th>כמות</th></tr>
+<tr><td>ניתוחים שנכשלו</td><td>$failed</td></tr>
+<tr><td>ניתוחים ללא מזהה מוכר</td><td>$unknown</td></tr>
+<tr><td>מקומות שמורים</td><td>$saved_places</td></tr>
+<tr><td>ללא קישור מקור</td><td>$unsourced</td></tr>
+<tr><td>ללא נקודה במפה</td><td>$without_pin</td></tr>
+<tr><td>טיולים ללא קוד מדינה</td><td>$trips_missing_country</td></tr>
+<tr><td>תחנות ללא מקום תואם</td><td>$unmatched_stops</td></tr></table></div></html>

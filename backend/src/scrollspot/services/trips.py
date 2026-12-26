@@ -48,9 +48,17 @@ class TripService:
         saved = self.places.all(owner)
         route: list[Destination] = []
         shortlist: dict[str, None] = {}
+        requested: list[Destination] = []
         for target in (destination, *additional_destinations):
+            if target in requested:
+                continue
+            requested.append(target)
             matches = [p for p in reversed(saved) if target.includes(p)]
-            where = self._located(self._saved_city(target, matches)).with_known_names()
+            # Only the primary destination may need a remote lookup on creation.
+            where = self._saved_city(target, matches)
+            if not route:
+                where = self._located(where)
+            where = where.with_known_names()
             if where in route:
                 continue
             route.append(where)
@@ -102,11 +110,24 @@ class TripService:
         trip = self.trips.get(trip_id, owner)
         if trip is None:
             raise TripNotFound(trip_id)
-        if trip.destination.lat is None and trip.destination.label not in self._unlocatable:
-            # Trips made before destinations had a point get one the first time they open.
-            located = self._located(trip.destination)
-            if located.lat is not None:
-                trip = self.trips.save(trip.model_copy(update={"destination": located}), owner)
+        # Resolve at most one missing point per read, including legacy destinations.
+        for i, target in enumerate([trip.destination, *trip.additional_destinations]):
+            if target.lat is not None or target.label in self._unlocatable:
+                continue
+            located = self._located(target)
+            if located.lat is None:
+                break
+            current = self.trips.get(trip_id, owner)
+            if current is None:
+                raise TripNotFound(trip_id)
+            route = [current.destination, *current.additional_destinations]
+            route[i] = located.model_copy(update={"names": route[i].names})
+            return self.trips.save(
+                current.model_copy(
+                    update={"destination": route[0], "additional_destinations": route[1:]}
+                ),
+                owner,
+            )
         return trip
 
     def _located(self, destination: Destination) -> Destination:
