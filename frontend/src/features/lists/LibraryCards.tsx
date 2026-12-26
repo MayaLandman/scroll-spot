@@ -45,7 +45,7 @@ export function LibraryCards({
                   <MapPin className="size-3.5" aria-hidden />
                   {cityName(place, lang)}
                 </p>
-                <h2 className="!font-sans text-[22px] font-bold leading-tight tracking-tight">
+                <h2 className="text-[22px] font-bold leading-tight tracking-tight">
                   <bdi>{name}</bdi>
                 </h2>
                 <p className="mt-3 line-clamp-2 min-h-11 text-[15px] leading-snug text-secondary">

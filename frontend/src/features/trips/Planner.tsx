@@ -192,7 +192,7 @@ export function Planner({ trip }: { trip: TripDetail }) {
                     <PlanSection
                       sectionKey="short"
                       title={
-                        <h2 className="font-sans text-[23px] font-bold">
+                        <h2 className="text-[23px] font-bold">
                           {t.trips.shortlist} · {plan.shortlist.length}
                         </h2>
                       }
@@ -205,7 +205,7 @@ export function Planner({ trip }: { trip: TripDetail }) {
                       onSelect={selectStop}
                     />
                     <div className="space-y-4">
-                      <h2 className="px-1 font-sans text-[25px] font-bold">{t.trips.itinerary}</h2>
+                      <h2 className="px-1 text-[25px] font-bold">{t.trips.itinerary}</h2>
                       {days.length === 0 && (
                         <p className="rounded-3xl bg-soft px-5 py-4 text-[15px] text-secondary">
                           {t.trips.addDates}
@@ -217,7 +217,7 @@ export function Planner({ trip }: { trip: TripDetail }) {
                           sectionKey={i}
                           date={date}
                           title={
-                            <h3 className="flex flex-wrap items-center gap-x-2.5 font-sans text-[20px] font-bold">
+                            <h3 className="flex flex-wrap items-center gap-x-2.5 text-[20px] font-bold">
                               <span
                                 className="size-3 rounded-full"
                                 style={{ background: dayColor(i) }}

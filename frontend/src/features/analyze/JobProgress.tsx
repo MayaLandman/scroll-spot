@@ -33,9 +33,7 @@ export function JobProgress({ job, compact = false }: { job: Job; compact?: bool
   return (
     <div className="mx-auto max-w-xl space-y-5" aria-live="polite">
       <div className="rounded-3xl bg-soft p-6">
-        <p className="font-[family-name:var(--font-display)] text-[22px] font-semibold">
-          {t.progress.title}
-        </p>
+        <p className="text-[22px] font-semibold">{t.progress.title}</p>
         <p className="mt-0.5 text-secondary">{t.stages[stage] ?? stage}</p>
         <div className="mt-4 h-2 overflow-hidden rounded-full bg-surface">
           <div

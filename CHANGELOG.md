@@ -66,6 +66,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - **A place's summary copies as it reads**: why it was saved, then "Saved from the video: vt.tiktok.com/…" and "Saved from the list “…” in Google Maps", lines of words with the link only on the link, and no "Watch the video" button among them. A list's sheet shows it under each place it offers, outside the button that opens the place, to copy into the note in Google Maps.
 
 ### Changed
+- One typeface across the app. In English, about half the headings were handwritten (Playpen Sans) beside plain ones on the same screen; all are Assistant now, as Hebrew headings already were. English visitors download about 190 KB less.
 - On a phone, a video's results open with what was found and the buttons to save it. The map and the list follow. Before, the map filled the first screen.
 - Empty days of a trip take one line each on a phone and on a computer, so a new four-day trip no longer needs a long scroll past four large boxes.
 - A city with up to four saved places opens with all of them showing, without opening each kind first.

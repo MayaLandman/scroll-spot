@@ -1,7 +1,6 @@
 @import "tailwindcss";
 @import "maplibre-gl/dist/maplibre-gl.css";
 @import "react-day-picker/style.css";
-@import "./fonts.css";
 @import "@fontsource/assistant/400.css";
 @import "@fontsource/assistant/600.css";
 @import "@fontsource/assistant/700.css";
@@ -9,7 +8,6 @@
 /* Warm neutrals for surfaces, terracotta for actions. */
 :root {
   --ui-sans: "Assistant", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --ui-display: "Playpen Sans Hebrew Variable", "Assistant", system-ui, sans-serif;
   --canvas: #faf8f4;
   --soft: #f3eee7;
   --surface: #fffefd;
@@ -33,7 +31,6 @@
 /* Apple platforms select SF Hebrew through the native system font. */
 html:lang(he) {
   --ui-sans: -apple-system, BlinkMacSystemFont, "SF Hebrew", "Assistant", system-ui, sans-serif;
-  --ui-display: var(--ui-sans);
 }
 
 .trip-banner {
@@ -71,7 +68,6 @@ html:lang(he) {
   --color-action-ink: var(--accent-ink);
   --color-pin: var(--accent);
   --font-sans: var(--ui-sans);
-  --font-display: var(--ui-display);
   --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
   --shadow-sm: 0 1px 3px rgb(56 40 33 / 10%), 0 1px 2px -1px rgb(56 40 33 / 10%);
   --shadow-lg: 0 10px 15px -3px rgb(56 40 33 / 10%), 0 4px 6px -4px rgb(56 40 33 / 10%);
@@ -92,7 +88,6 @@ html:lang(he) {
   h1,
   h2,
   h3 {
-    font-family: var(--font-display);
     letter-spacing: -0.01em;
   }
   :focus-visible {
@@ -279,7 +274,6 @@ details.fold[open] > summary .fold-chevron {
   font-size: 15px;
 }
 .scrollspot-calendar .rdp-caption_label {
-  font-family: var(--font-display);
   font-size: 17px;
   font-weight: 600;
 }

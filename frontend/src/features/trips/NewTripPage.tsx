@@ -116,7 +116,7 @@ export function NewTripPage() {
   return (
     <form onSubmit={submit} className="mx-auto max-w-xl space-y-4 pt-14 pb-10">
       <header className="pb-3 text-center">
-        <h1 className="font-sans text-[38px] font-bold">{t.trips.createTitle}</h1>
+        <h1 className="text-[38px] font-bold">{t.trips.createTitle}</h1>
         <p className="mx-auto mt-2 max-w-sm text-secondary">{t.planner.datesHelp}</p>
       </header>
 

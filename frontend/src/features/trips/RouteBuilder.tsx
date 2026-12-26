@@ -278,7 +278,7 @@ export function RouteBuilder({
           )}
           {error}
           <div className="overflow-hidden rounded-[26px] trip-banner px-5 py-5 text-ink sm:px-6">
-            <h2 className="font-sans text-[25px] font-bold leading-tight">
+            <h2 className="text-[25px] font-bold leading-tight">
               {timed ? p.savedTitle : p.ready}
             </h2>
             <p className="mt-1 max-w-md text-[16px] leading-snug text-secondary">
@@ -320,7 +320,7 @@ export function RouteBuilder({
               <div>
                 <div className="flex items-center gap-2">
                   <Route className="size-5" aria-hidden />
-                  <h2 className="font-sans text-2xl font-bold">{p.preview}</h2>
+                  <h2 className="text-2xl font-bold">{p.preview}</h2>
                 </div>
                 <p className="text-sm text-secondary">{p.notSaved}</p>
               </div>
@@ -444,7 +444,7 @@ export function RouteBuilder({
             <>
               <div className="space-y-1 px-1">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 role="status" className="font-sans text-[21px] font-bold">
+                  <h3 role="status" className="text-[21px] font-bold">
                     {p.summary(proposedCount, total)}
                   </h3>
                   {addButton}
@@ -570,7 +570,7 @@ export function RouteBuilder({
               </p>
               {proposal.plan.shortlist.length > 0 && (
                 <div className="rounded-2xl bg-soft p-4">
-                  <h3 className="font-sans text-lg font-bold">{p.left}</h3>
+                  <h3 className="text-lg font-bold">{p.left}</h3>
                   <ul className="mt-2 divide-y divide-hairline">
                     {proposal.plan.shortlist.map(({ place, stop }) => (
                       <li
@@ -774,7 +774,7 @@ function PreviewDay({
     >
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="flex items-center gap-2 font-sans text-[19px] font-bold">
+          <h3 className="flex items-center gap-2 text-[19px] font-bold">
             <span className="size-2.5 rounded-full" style={{ background: color }} />
             {formatDay(date, lang)}
           </h3>
