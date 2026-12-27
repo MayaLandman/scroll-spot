@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from sqlalchemy import Engine, event
@@ -14,6 +16,7 @@ from scrollspot.adapters.db import (
     make_engine,
     migrate,
 )
+from scrollspot.adapters.db.repositories import places as places_module
 from scrollspot.domain.google import GoogleList
 from scrollspot.domain.library import ListNote, Localized, NewPlace, place_id
 from scrollspot.domain.trips import Destination, Stop, Trip
@@ -135,3 +138,22 @@ def test_a_branch_saved_again_is_found_after_the_first_was_removed(engine: Engin
     places.delete(first.id, ACCOUNT)
     [again] = places.add([_zara(41.90)], ACCOUNT)
     assert again.id == second.id and len(places.all(ACCOUNT)) == 1
+
+
+def test_a_new_branch_saved_twice_at_once_is_one_place(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    places = SqlPlaceRepository(engine)
+    places.add([_zara(41.95)], ACCOUNT)
+    write = places_module._new
+
+    def slowly(*args: object) -> object:
+        time.sleep(0.1)  # long enough for the others to choose an id, if they could
+        return write(*args)
+
+    monkeypatch.setattr(places_module, "_new", slowly)
+    videos = [f"https://video.example/{n}" for n in range(4)]
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(lambda v: places.add([_zara(41.90, source=v)], ACCOUNT), videos))
+    [branch] = [p for p in places.all(ACCOUNT) if p.lat == 41.90]
+    assert sorted(branch.sources) == videos and len(places.all(ACCOUNT)) == 2
