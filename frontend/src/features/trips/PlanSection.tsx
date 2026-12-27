@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import { CategoryBadge } from "../../components/CategoryIcon";
 import { Fold } from "../../components/Fold";
 import { Rating } from "../../components/place/Rating";
+import { SelectMenu } from "../../components/SelectMenu";
 import { useI18n } from "../../i18n/context";
 import { clock, openingWindows } from "../../lib/hours";
 import { visitStatus } from "../../lib/itinerary";
@@ -243,22 +244,16 @@ function StopRow({
         </button>
         <div className="flex shrink-0 items-center gap-1">
           {choices.length > 1 && (
-            <label className="relative">
-              <span className="sr-only">{t.trips.moveTo}</span>
-              <select
-                value={section === "short" ? "short" : String(section)}
-                onChange={(e) =>
-                  onMove(stop.id, e.target.value === "short" ? "short" : Number(e.target.value))
-                }
-                className="h-8 max-w-16 appearance-none truncate rounded-full bg-soft px-2 text-[13px] font-semibold text-secondary outline-none hover:bg-fill focus-visible:ring-2 focus-visible:ring-accent/40 sm:max-w-28"
-              >
-                {choices.map((choice) => (
-                  <option key={String(choice.key)} value={String(choice.key)}>
-                    {choice.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <SelectMenu
+              label={t.trips.moveTo}
+              options={choices.map((choice) => ({
+                value: String(choice.key),
+                label: choice.label,
+              }))}
+              value={String(section)}
+              onChange={(value) => onMove(stop.id, value === "short" ? "short" : Number(value))}
+              buttonClassName="h-8 max-w-20 gap-1 rounded-full bg-soft ps-2.5 pe-2 text-[13px] font-semibold text-secondary hover:bg-fill sm:max-w-32"
+            />
           )}
           <button
             type="button"

@@ -96,7 +96,7 @@ html:lang(he) {
     letter-spacing: -0.01em;
   }
   :focus-visible {
-    outline: 3px solid var(--accent);
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
     border-radius: 12px;
   }
@@ -287,45 +287,4 @@ details.fold[open] > summary .fold-chevron {
 }
 .scrollspot-calendar .rdp-chevron {
   fill: var(--secondary);
-}
-
-@supports (appearance: base-select) {
-  .city-picker,
-  .city-picker::picker(select) {
-    appearance: base-select;
-  }
-  .city-picker {
-    align-items: center;
-  }
-  .city-picker::picker-icon {
-    display: none;
-  }
-  .city-picker::picker(select) {
-    margin-block: 6px;
-    padding: 5px;
-    min-inline-size: 10rem;
-    border: 1px solid var(--hairline);
-    border-radius: 16px;
-    background: var(--surface);
-    color: var(--ink);
-    box-shadow: 0 8px 24px rgb(56 40 33 / 12%);
-  }
-  .city-picker option {
-    min-height: 44px;
-    padding-inline: 12px;
-    border-radius: 11px;
-    gap: 8px;
-    cursor: pointer;
-  }
-  .city-picker option:checked {
-    background: var(--accent-soft);
-    color: var(--accent);
-    font-weight: 700;
-  }
-  .city-picker option:is(:hover, :focus-visible) {
-    background: var(--soft);
-  }
-  .city-picker:open + svg {
-    rotate: 180deg;
-  }
 }
