@@ -390,6 +390,9 @@ function restore(
   const movable = new Map(candidates.map((c) => [c.id, c]));
   const routes: (DayRoute | null)[] = [];
   for (const [day, route] of base.entries()) {
+    // A saved day that no longer suits its hours shows only its own stops: what was added
+    // to it needs another place.
+    if (!route && picked[day].some(({ id }) => movable.has(id))) return null;
     const order = picked[day].flatMap(({ id, meal }) => {
       const c = movable.get(id);
       return kept.get(id) ?? (meal ? c?.asMeal.find((as) => as.meal === meal) : c) ?? [];
@@ -398,7 +401,7 @@ function restore(
     if (route && !next) return null;
     routes.push(next);
   }
-  const placed = new Set(picked.flat().map((p) => p.id));
+  const placed = new Set(routes.flatMap((route) => route?.order ?? []).map((c) => c.id));
   const left = candidates.filter((c) => !placed.has(c.id));
   const reasons = new Map(left.map((c) => [c.id, whyLeft(c)]));
   return { routes, reasons, added: candidates.length - left.length };
