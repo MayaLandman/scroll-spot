@@ -122,7 +122,8 @@ def test_listicle_frames_and_ocr(tmp_path: Path) -> None:
         ],
         check=True,
     )
-    frames = ocr_frames(extract_frames(video, tmp_path / "frames", interval=2.0))
+    frames = extract_frames(video, tmp_path / "frames", interval=2.0)
+    ocr_frames(frames)
     text = " ".join(f.ocr_text for f in frames).upper()
     for name, _, _ in cards:
         assert name in text
