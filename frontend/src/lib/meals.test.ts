@@ -232,4 +232,11 @@ describe("meals in an automatic route", () => {
     expect(result.plan.days[0]).toHaveLength(5);
     expect(result.reasons.get("park5")).toBe("noRoom");
   });
+
+  it("takes another place in the order when the cheapest one is past the pace", () => {
+    const data = trip(["park", "park", "park", "park", "museum"]);
+    [12.52, 12.55, 12.57, 12.49, 12.5].forEach((lon, i) => (data.places[i].lon = lon));
+    const { added } = propose(data, { ...defaults, end: 1020, pace: "full", meals: [] });
+    expect(added).toBe(5);
+  });
 });

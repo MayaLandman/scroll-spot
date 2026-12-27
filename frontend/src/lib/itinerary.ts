@@ -245,7 +245,7 @@ function mealSlot(meal: Meal, days: Date[], prefs: Preferences): Candidate {
  * less its meals, and not from a number of places: three museums can fill a day that has
  * room for six short stops. A stop takes at least an hour with settling in and moving
  * on, so many short ones don't pile up. One place is never too many. */
-function suitsPace({ order, times, travel }: DayRoute, prefs: Preferences) {
+export function suitsPace({ order, times, travel }: DayRoute, prefs: Preferences, grace = 0) {
   if (paced(order) <= 1) return true;
   let free = prefs.end - prefs.start,
     busy = travel;
@@ -253,7 +253,7 @@ function suitsPace({ order, times, travel }: DayRoute, prefs: Preferences) {
     if (c.meal) free -= Math.max(0, Math.min(times[i].end, prefs.end) - times[i].start);
     else busy += Math.max(60, c.duration);
   }
-  return busy <= free * paceShare[prefs.pace];
+  return busy <= free * paceShare[prefs.pace] + grace;
 }
 
 /** How many of the places count towards the pace: a meal comes on top. */
@@ -512,13 +512,15 @@ function arrange(base: (DayRoute | null)[], candidates: Candidate[], prefs: Pref
 const whyLeft = (c: Candidate): Reason =>
   c.reason ?? (isRestaurant(c.item!.place.category) ? "noMeal" : "noRoom");
 
-/** The cheapest place for a visit among a day's others, or null when it doesn't fit. */
+/** The cheapest place for a visit among a day's others that keeps to the pace, or null when
+ * there is none. A meal comes on top of the pace. */
 function bestPosition(c: Candidate, order: Candidate[], day: number, prefs: Preferences) {
   let best: DayRoute | null = null;
   if (!c.windows[day].length) return null;
   for (let i = order.length; i >= 0; i--) {
     const route = fit(order.toSpliced(i, 0, c), day, prefs);
-    if (route && (!best || route.cost < best.cost)) best = route;
+    if (!route || (best && route.cost >= best.cost)) continue;
+    if (c.meal || suitsPace(route, prefs)) best = route;
   }
   return best;
 }
@@ -544,7 +546,7 @@ export function insert(
         : current.order;
       if (c.meal && order.some((other) => other.meal === c.meal)) continue;
       const route = bestPosition(c, order, day, prefs);
-      if (!route || (!c.meal && !suitsPace(route, prefs))) continue;
+      if (!route) continue;
       const empty = !current.order.some((other) => other.item);
       const load = c.meal ? (empty ? 30 : 0) : paced(current.order) * 18;
       const cost = route.cost - current.cost + load + (empty ? newDayCost : 0);
