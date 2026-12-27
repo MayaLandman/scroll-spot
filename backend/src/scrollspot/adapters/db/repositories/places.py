@@ -3,6 +3,7 @@ its notes in linked lists and what a map says of it in rows of their own."""
 
 from __future__ import annotations
 
+from collections import defaultdict
 from itertools import chain, count
 from typing import Any
 
@@ -13,6 +14,7 @@ from scrollspot.adapters.db.repositories.base import _moment, _Repo, _seconds
 from scrollspot.adapters.db.tables import (
     ListDeclinedRow,
     ListVerdictRow,
+    OwnerRow,
     PlaceFactsRow,
     PlaceListNoteRow,
     PlaceSourceRow,
@@ -106,30 +108,41 @@ def _new(s: Session, place: SavedPlace, owner: str) -> SavedPlaceRow:
     return write(s, row, place)
 
 
-def _names(s: Session, owner: str) -> dict[str, str]:
-    """Each of the owner's places by its id, with the id its name and city alone give."""
-    query = select(SavedPlaceRow.id, SavedPlaceRow.name, SavedPlaceRow.city)
-    rows = s.execute(query.where(SavedPlaceRow.owner_id == owner))
-    return {pid: place_id(name, city) for pid, name, city in rows}
+class _Ids:
+    """The ids an owner's places go by, for one transaction to choose from: others that add
+    places for the same owner wait for it to end."""
 
+    def __init__(self, s: Session, owner: str) -> None:
+        self.s, self.owner = s, owner
+        # Rows that refer to the owner can still be written. SQLite, which has no row locks,
+        # has one writer at a time since the owner's row was ensured.
+        mine = select(OwnerRow.id).where(OwnerRow.id == owner)
+        s.execute(mine.with_for_update(key_share=True))
+        self.taken: set[str] = set()
+        self.namesakes: defaultdict[str, list[str]] = defaultdict(list)
+        columns = select(SavedPlaceRow.id, SavedPlaceRow.name, SavedPlaceRow.city)
+        for pid, name, city in s.execute(columns.where(SavedPlaceRow.owner_id == owner)):
+            self._take(pid, place_id(name, city))
 
-def _home(
-    s: Session, owner: str, names: dict[str, str], place: PlaceFields, *first: str
-) -> tuple[str, SavedPlaceRow | None]:
-    """The id a place goes by among the owner's, and its row if it is saved already. Another
-    place may hold any of its ids (a branch of the chain, a pin corrected since), so all of
-    its name in the city are compared by their spot. With no match it takes a free id."""
-    by_name = place_id(place.name, place.city)
-    ids = [*first, by_name, place_id(place.name, place.city, place.branch)]
-    namesakes = (pid for pid, name in names.items() if name == by_name)
-    for pid in dict.fromkeys([*(pid for pid in ids if pid in names), *namesakes]):
-        row = s.get(SavedPlaceRow, (owner, pid), with_for_update=True)
-        if row is not None and to_model(row).same_spot(place):
-            return pid, row
-    numbered = (place_id(place.name, place.city, f"{place.branch}/{n}") for n in count(2))
-    pid = next(pid for pid in chain(ids, numbered) if pid not in names)
-    names[pid] = by_name
-    return pid, None
+    def _take(self, pid: str, by_name: str) -> None:
+        self.taken.add(pid)
+        self.namesakes[by_name].append(pid)
+
+    def home(self, place: PlaceFields, *first: str) -> tuple[str, SavedPlaceRow | None]:
+        """The id a place goes by, and its row if it is saved already. Another place may hold
+        any of its ids (a branch of the chain, a pin corrected since), so all of its name in
+        the city are compared by their spot. With no match it takes a free id."""
+        by_name = place_id(place.name, place.city)
+        ids = [*first, by_name, place_id(place.name, place.city, place.branch)]
+        held = [pid for pid in ids if pid in self.taken]
+        for pid in dict.fromkeys(held + self.namesakes[by_name]):
+            row = self.s.get(SavedPlaceRow, (self.owner, pid), with_for_update=True)
+            if row is not None and to_model(row).same_spot(place):
+                return pid, row
+        numbered = (place_id(place.name, place.city, f"{place.branch}/{n}") for n in count(2))
+        pid = next(pid for pid in chain(ids, numbered) if pid not in self.taken)
+        self._take(pid, by_name)
+        return pid, None
 
 
 class SqlPlaceRepository(_Repo):
@@ -156,9 +169,9 @@ class SqlPlaceRepository(_Repo):
         saved: list[SavedPlace] = []
         with self.session() as s, s.begin():
             self._ensure_owner(s, owner)
-            names = _names(s, owner)
+            ids = _Ids(s, owner)
             for new in places:
-                pid, row = _home(s, owner, names, new)
+                pid, row = ids.home(new)
                 if row is None:
                     place = SavedPlace.from_new(new, pid)
                     _new(s, place, owner)
@@ -194,12 +207,12 @@ class SqlPlaceRepository(_Repo):
             self._ensure_owner(s, to_owner)
             rows = s.scalars(select(SavedPlaceRow).where(SavedPlaceRow.owner_id == from_owner))
             guests = rows.all()
-            names = _names(s, to_owner)
+            ids = _Ids(s, to_owner)
             for row in guests:
                 theirs = to_model(row)
                 s.delete(row)
                 s.flush()
-                kept, same = _home(s, to_owner, names, theirs, theirs.id)
+                kept, same = ids.home(theirs, theirs.id)
                 if same is not None:
                     write(s, same, to_model(same).joined_with(theirs))
                 else:
