@@ -11,7 +11,7 @@ from typing import Any, Literal
 from pydantic import Field, model_validator
 
 from scrollspot.domain.base import Schema
-from scrollspot.domain.categories import Category, CategoryName
+from scrollspot.domain.categories import GENERAL_KIND, Category, CategoryName
 from scrollspot.domain.geo import metres
 from scrollspot.domain.hours import OpeningHours
 
@@ -101,6 +101,8 @@ BRANCH_METRES = 250
 _KINDS: dict[str, CategoryName] = {
     "restaurant": "restaurant",
     "food": "restaurant",
+    "steak_house": "restaurant",
+    "bar_and_grill": "restaurant",
     "pizza_restaurant": "pizzeria",
     "pizzeria": "pizzeria",
     "sushi_restaurant": "sushi",
@@ -137,8 +139,15 @@ _KINDS: dict[str, CategoryName] = {
 
 
 def category_of(kinds: list[str]) -> Category:
-    """The first kind a map service gives that the app has a category for."""
-    return next((_KINDS[k] for k in kinds if k in _KINDS), "other")
+    """The first kind a map service gives that the app has a category for. Google names a
+    restaurant by its kitchen ("korean_restaurant"), with pizza or sushi after it."""
+    for i, kind in enumerate(kinds):
+        if kind in _KINDS:
+            return _KINDS[kind]
+        if kind.endswith("_restaurant"):
+            closer = (_KINDS.get(k) for k in kinds[i:])
+            return next((c for c in closer if c in GENERAL_KIND), "restaurant")
+    return "other"
 
 
 class Locality(Schema):

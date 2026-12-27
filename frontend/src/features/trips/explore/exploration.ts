@@ -4,7 +4,7 @@ import type { TripDetail } from "../../../api/trips";
 
 /** What the map is showing besides the plan: the places videos recommend near the trip,
  * the best places of a kind there, or the results of a search by name. */
-export type Exploration = { recommended: true } | { kind: Kind } | { query: string };
+export type Exploration = { recommended: true } | { kind: Kind; near?: Point } | { query: string };
 
 /** Who ranked the places found: Google's popularity, OpenStreetMap, or how many videos. */
 export type Ranking = "google" | "osm" | "videos";
@@ -37,7 +37,7 @@ export function useExploration(
   exploring: Exploration | null,
   lang: "he" | "en",
 ): { places: FoundPlace[]; loading: boolean; failed: boolean; source: Ranking | null } {
-  const near = destinationPoint(trip);
+  const near = (exploring && "near" in exploring && exploring.near) || destinationPoint(trip);
   const kind = exploring && "kind" in exploring ? exploring.kind : null;
   const query = exploring && "query" in exploring ? exploring.query : "";
   const videos = !!exploring && "recommended" in exploring;

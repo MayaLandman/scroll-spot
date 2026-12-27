@@ -8,6 +8,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - A video cannot give the AI orders. Captions, comments, on-screen text and web pages are marked as data in every prompt, and Claude Code runs with only the tools each job needs: it opens the images of the video it reads and no other file, and web research has only the web. Before, an instruction hidden in a video could have had it read files on the machine that runs the app. The `claude-code` backend now needs Claude Code 2.1.248 or later (ADR 0013).
 
 ### Fixed
+- A place Google describes first as a steakhouse, or by its kitchen, is saved as a restaurant, not as a bar for the bar in it. Places already saved keep their category.
 - Downgrading migration 0011 maps manual Statue of Liberty artwork to the previous skyline artwork and clears automatic Liberty selections so the earlier app can still read every trip.
 - Places are pinned again where the map lookup had become too strict: a chain with several branches in the city, a venue OpenStreetMap holds twice, a city the map names in its own language ("Roma" for Rome), and an address the map writes in another script. The address in the video still picks the branch, and a branch the map does not know is pinned at its address, marked as approximate.
 - A place already saved shows as saved when another video or list wrote its address differently, and is not saved a second time.
@@ -21,6 +22,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - Sign-in invitations are hidden when Google sign-in is not configured.
 
 ### Added
+- **Meals in an automatic route**: choose breakfast, lunch and dinner. Saved restaurants fill the chosen meals and don't count towards the pace, and those beyond them stay on the shortlist. Time is left for a meal with no place yet, with a search nearby.
 - **"Another suggestion" on each day of an automatic route**: places left out come in first, then the next best order, and after the last one the first comes round again. Other days and visits already scheduled stay as they are, and nothing is saved until approved.
 - Multi-destination trips, city and category bulk selection, illustrated trip cards and automatic opening-hour checks with save actions at both ends of the preview.
 - A local per-owner SQLite report for repeated analyses and video mentions.

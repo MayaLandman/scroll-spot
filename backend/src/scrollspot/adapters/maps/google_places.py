@@ -60,7 +60,15 @@ PRICE_LEVELS = {
     "PRICE_LEVEL_EXPENSIVE": 3,
     "PRICE_LEVEL_VERY_EXPENSIVE": 4,
 }
-PIN_FIELDS = ["id", "displayName", "formattedAddress", "location", "googleMapsUri", "types"]
+PIN_FIELDS = [
+    "id",
+    "displayName",
+    "formattedAddress",
+    "location",
+    "googleMapsUri",
+    "primaryType",
+    "types",
+]
 LIST_FIELDS = [
     *PIN_FIELDS,
     "shortFormattedAddress",
@@ -112,7 +120,8 @@ def _found(hit: dict[str, Any]) -> FoundPlace | None:
     return FoundPlace(
         ref=google_ref(hit["id"]),
         name=name,
-        category=category_of(hit.get("types") or []),
+        # What it mainly is first: a steakhouse with a bar is a restaurant.
+        category=category_of([hit.get("primaryType") or "", *(hit.get("types") or [])]),
         city=_component(hit, "locality") or _component(hit, "postal_town"),
         country=_component(hit, "country"),
         country_code=_component(hit, "country", short=True),
