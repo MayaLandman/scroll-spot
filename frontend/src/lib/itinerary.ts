@@ -273,8 +273,12 @@ function restore(
   const stops = new Map(
     [...base.flatMap((route) => route?.order ?? []), ...candidates].map((c) => [c.item.stop.id, c]),
   );
+  const movable = new Set(candidates.map((c) => c.item.stop.id));
   const routes: (DayRoute | null)[] = [];
   for (const [day, route] of base.entries()) {
+    // A saved day that no longer suits its hours shows only its own stops: what was added
+    // to it needs another place.
+    if (!route && picked[day].some((id) => movable.has(id))) return null;
     const order = picked[day].flatMap((id) => stops.get(id) ?? []);
     const next = route && fit(order, day, prefs);
     if (route && !next) return null;

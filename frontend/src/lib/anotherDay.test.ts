@@ -128,4 +128,26 @@ describe("another suggestion for a day", () => {
     expect(plan.days[0]).toHaveLength(1);
     expect(reasons.get(first)).toBe("closed");
   });
+
+  it("keeps every stop when a saved day no longer suits its hours", () => {
+    const data = trip(6, "2027-01-12");
+    data.stops[0] = { ...data.stops[0], day: 0, visit: { start: 600, end: 645 } };
+    const next = again(data, { ...defaults, limit: 3 })!;
+    expect(ids(data, next).length).toBeGreaterThan(1);
+    data.places[0].facts = {
+      ...({} as NonNullable<(typeof data.places)[0]["facts"]>),
+      hours: {
+        periods: [{ day: 2, opens: "09:00", closes: "18:00" }],
+        always_open: false,
+        open_now: null,
+        utc_offset_minutes: null,
+        week: null,
+      },
+    };
+    const { plan, untouched, reasons } = propose(data, next);
+    expect(untouched).toEqual([0]);
+    const shown = [...plan.days.flat(), ...plan.shortlist].map((s) => s.stop.id);
+    expect(shown.sort()).toEqual(data.stops.map((s) => s.id).sort());
+    expect([...reasons.keys()].sort()).toEqual(plan.shortlist.map((s) => s.stop.id).sort());
+  });
 });
