@@ -39,11 +39,11 @@ const again = (data: TripDetail, prefs: Preferences, day = 0) =>
 
 describe("another suggestion for a day", () => {
   it("brings in the places left out, without losing a visit or a stop", () => {
-    const data = trip(6);
-    const prefs = { ...defaults, limit: 3 };
+    const data = trip(8);
+    const prefs: Preferences = { ...defaults, pace: "relaxed" };
     const first = ids(data, prefs);
     const next = again(data, prefs)!;
-    expect(ids(data, next)).toHaveLength(3);
+    expect(ids(data, next)).toHaveLength(4);
     expect(ids(data, next).filter((id) => first.includes(id))).toEqual([]);
     const layout = scheduleLayout(propose(data, next).plan, data);
     expect([...layout.places!, ...layout.days!.flat()].sort()).toEqual(
@@ -67,7 +67,7 @@ describe("another suggestion for a day", () => {
 
   it("leaves the other days alone and drops only this day's checked travel times", () => {
     const data = trip(8, "2027-01-12");
-    const start = { ...defaults, limit: 3 };
+    const start: Preferences = { ...defaults, pace: "relaxed" };
     const { days } = propose(data, start).plan;
     const prefs: Preferences = {
       ...start,
@@ -89,7 +89,7 @@ describe("another suggestion for a day", () => {
     const data = trip(5);
     data.stops[0] = { ...data.stops[0], day: 0, visit: { start: 720, end: 765 } };
     data.stops[1] = { ...data.stops[1], day: 0, visit: { start: 840, end: 885 } };
-    let prefs: Preferences = { ...defaults, limit: 3 };
+    let prefs: Preferences = { ...defaults, pace: "relaxed" };
     for (let i = 0; i < 4; i++) {
       prefs = again(data, prefs)!;
       const day = propose(data, prefs).plan.days[0];
@@ -132,7 +132,7 @@ describe("another suggestion for a day", () => {
   it("keeps every stop when a saved day no longer suits its hours", () => {
     const data = trip(6, "2027-01-12");
     data.stops[0] = { ...data.stops[0], day: 0, visit: { start: 600, end: 645 } };
-    const next = again(data, { ...defaults, limit: 3 })!;
+    const next = again(data, { ...defaults, pace: "relaxed" })!;
     expect(ids(data, next).length).toBeGreaterThan(1);
     data.places[0].facts = {
       ...({} as NonNullable<(typeof data.places)[0]["facts"]>),

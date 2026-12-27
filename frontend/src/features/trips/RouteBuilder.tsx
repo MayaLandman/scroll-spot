@@ -28,6 +28,7 @@ import { useI18n } from "../../i18n/context";
 import { clock, hoursAttemptKey, hoursCooldown, openingWindows } from "../../lib/hours";
 import {
   defaults,
+  PACES,
   hasHours,
   hasPin,
   journey,
@@ -360,22 +361,18 @@ export function RouteBuilder({
               <div role="group" aria-label={p.pace}>
                 <p className="mb-1.5 text-sm font-semibold text-secondary">{p.pace}</p>
                 <div className="grid grid-cols-3 gap-2">
-                  {[p.relaxed, p.balanced, p.packed].map((label, i) => {
-                    const limit = 3 + i * 2;
-                    return (
-                      <button
-                        key={limit}
-                        type="button"
-                        aria-pressed={settings.limit === limit}
-                        onClick={() => update({ limit })}
-                        className="relative rounded-xl px-1 py-2 text-center text-secondary ring-1 ring-hairline hover:bg-soft aria-pressed:bg-ink/10 aria-pressed:text-ink aria-pressed:ring-2 aria-pressed:ring-ink"
-                      >
-                        {settings.limit === limit && <SelectionMark />}
-                        <span className="block font-bold">{label}</span>
-                        <span className="block text-sm">{p.upTo(limit)}</span>
-                      </button>
-                    );
-                  })}
+                  {PACES.map((pace) => (
+                    <button
+                      key={pace}
+                      type="button"
+                      aria-pressed={settings.pace === pace}
+                      onClick={() => update({ pace })}
+                      className="relative min-h-11 rounded-xl px-1 py-2 text-center font-bold text-secondary ring-1 ring-hairline hover:bg-soft aria-pressed:bg-ink/10 aria-pressed:text-ink aria-pressed:ring-2 aria-pressed:ring-ink"
+                    >
+                      {settings.pace === pace && <SelectionMark />}
+                      {p.paces[pace]}
+                    </button>
+                  ))}
                 </div>
               </div>
               <div role="group" aria-label={p.meals}>
