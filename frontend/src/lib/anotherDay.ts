@@ -46,14 +46,16 @@ export function anotherDay(
     0,
   ).routes[day]!.order;
   const current = [...kept.order, ...free].filter((c) => now.includes(c.item.stop.id));
-  // Swapping places must not cost the day a visit.
-  const selections = (fresh.length >= now.length ? [fresh, current] : [current]).map((stops) =>
-    goodOrders(stops, kept.order, day, prefs),
-  );
+  // Swapping places must not cost the day a visit. Orders are worked out once, and those of
+  // the current places only when the fresh ones have all been shown.
+  const same = fresh.length === now.length && fresh.every((c) => now.includes(c.item.stop.id));
+  const selections = fresh.length < now.length || same ? [current] : [fresh, current];
+  const orders: string[][][] = [];
 
   const pick = (skip: string[]) => {
-    for (const orders of selections) {
-      const next = orders.find((ids) => !skip.includes(keyOf(ids)));
+    for (const [i, stops] of selections.entries()) {
+      orders[i] ??= goodOrders(stops, kept.order, day, prefs);
+      const next = orders[i].find((ids) => !skip.includes(keyOf(ids)));
       if (next) return { next, seen: [...skip, keyOf(next)] };
     }
     return null;
