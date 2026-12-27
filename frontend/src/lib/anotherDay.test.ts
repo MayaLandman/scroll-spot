@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { TripDetail } from "../api/trips";
 import { savedPlace } from "../test/savedPlace";
 import { anotherDay } from "./anotherDay";
-import { defaults, propose, scheduleLayout, type Preferences } from "./itinerary";
+import { defaults, propose, scheduleLayout, suitsPace, type Preferences } from "./itinerary";
 
 function trip(count: number, end = "2027-01-11"): TripDetail {
   const places = Array.from({ length: count }, (_, i) =>
@@ -149,5 +149,16 @@ describe("another suggestion for a day", () => {
     const shown = [...plan.days.flat(), ...plan.shortlist].map((s) => s.stop.id);
     expect(shown.sort()).toEqual(data.stops.map((s) => s.id).sort());
     expect([...reasons.keys()].sort()).toEqual(plan.shortlist.map((s) => s.stop.id).sort());
+  });
+
+  it("keeps every suggestion to the pace, give or take ten minutes", () => {
+    const data = trip(5);
+    [12.494, 12.517, 12.493, 12.528, 12.48].forEach((lon, i) => (data.places[i].lon = lon));
+    let prefs: Preferences = { ...defaults, end: 960, pace: "relaxed", meals: [] };
+    for (let i = 0; i < 12; i++) {
+      const [route] = propose(data, prefs).routes;
+      expect(suitsPace(route!, prefs, 10)).toBe(true);
+      prefs = again(data, prefs)!;
+    }
   });
 });

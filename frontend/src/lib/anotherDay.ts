@@ -3,6 +3,7 @@ import {
   fit,
   insert,
   prepare,
+  suitsPace,
   type Candidate,
   type DayRoute,
   type Preferences,
@@ -12,6 +13,9 @@ import {
 /** How much worse than the best order a suggestion may be, in the planner's cost: about
  * six more kilometres. Past it, a different order is only a detour. */
 const SLACK = 60;
+/** Minutes a suggestion may run past the pace, so that a day which just meets it still has
+ * other orders to offer. */
+const GRACE = 10;
 
 const keyOf = (order: Candidate[]) =>
   order
@@ -84,9 +88,10 @@ export function anotherDay(
 }
 
 /** The route and every order one move or swap away from it that fits the day and is close
- * to the best cost known, best first. The fixed stops stay in their own order. */
+ * to the best cost known, best first. A day already past its pace spends no longer on the
+ * way. The fixed stops stay in their own order. */
 function nearbyOrders(
-  { order, cost }: DayRoute,
+  { order, cost, travel }: DayRoute,
   known: number,
   fixed: string[],
   day: number,
@@ -102,6 +107,7 @@ function nearbyOrders(
   const routes = orders
     .filter((o) => fixed.join() === o.flatMap((c) => (fixed.includes(c.id) ? c.id : [])).join())
     .flatMap((o) => fit(o, day, prefs) ?? [])
+    .filter((r) => r.travel <= travel || suitsPace(r, prefs, GRACE))
     .sort((a, b) => a.cost - b.cost);
   const best = Math.min(cost, known, routes[0]?.cost ?? cost);
   return routes.filter((r) => r.cost <= best + SLACK).map((r) => r.order);
