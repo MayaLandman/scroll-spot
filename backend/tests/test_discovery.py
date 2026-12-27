@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
+from threading import Barrier, BrokenBarrierError
+
 import httpx
 import pytest
 
@@ -12,7 +17,7 @@ from scrollspot.domain.discovery import FoundPlace
 from scrollspot.domain.google import Resolution
 from scrollspot.domain.hours import parse_osm_hours
 from scrollspot.services.discovery import Discovery
-from scrollspot.services.routes import Routes
+from scrollspot.services.routes import Kept, Routes
 
 
 def _nominatim(settings, answer) -> NominatimGeocoder:
@@ -323,6 +328,62 @@ def test_routes_follow_the_streets_or_fall_back_to_straight_lines(settings, fail
         assert route.exact and route.path[1] == (41.895, 12.475)
         routes.through([(41.89, 12.47), (41.9, 12.48)], "walk")
         assert len(calls) == 1  # kept
+
+
+def test_street_times_between_two_places_are_asked_once(settings) -> None:
+    asked = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.path)
+        if len(asked) == 1:
+            return httpx.Response(503)
+        points = request.url.path.rsplit("/", 1)[1].split(";")
+        # Each leg takes as long as the place it goes to is far east.
+        legs = [{"duration": float(p.split(",")[0]) * 60, "distance": 900} for p in points[1:]]
+        return httpx.Response(200, json={"routes": [{"legs": legs}]})
+
+    router = OsrmRouter(settings, client=httpx.Client(transport=httpx.MockTransport(answer)))
+    router.base = "https://router.example"  # no waiting between requests
+    routes = Routes(router)
+    a, b, c = (41.0, 11.0), (41.0, 12.0), (41.0, 13.0)
+
+    def minutes(points, mode="walk"):
+        times = routes.times(points, mode, None)
+        return times and [t.minutes for t in times]
+
+    assert minutes([a, b, c]) is None  # the router was down, which is not kept
+    assert minutes([a, b, c]) == [12, 13] and len(asked) == 2
+    assert minutes([a, b, c]) == [12, 13] and minutes([b, c]) == [13] and len(asked) == 2
+    assert minutes([c, b]) == [12] and len(asked) == 3  # the way back is another way
+    drive = routes.times([a, b], "drive", None)
+    assert drive and drive[0].mode == "drive" and len(asked) == 4
+
+
+def test_only_the_newest_answers_are_kept() -> None:
+    kept = Kept[str, int](2)
+    for key, answer in (("a", 1), ("b", 2), ("a", 3), ("c", 4)):
+        kept.put(key, answer)
+    assert [kept.get(k) for k in "abc"] == [3, None, 4]
+
+
+def test_answers_kept_at_the_same_moment_make_room_one_at_a_time() -> None:
+    both_choosing = Barrier(2)
+
+    class Answers(dict[str, int]):
+        """Holds whoever has chosen the oldest answer until another thread chose it too."""
+
+        def __iter__(self) -> Iterator[str]:
+            oldest = list(self.keys())[:1]
+            with suppress(BrokenBarrierError):  # nobody else can be choosing now
+                both_choosing.wait(timeout=0.3)
+            return iter(oldest)
+
+    kept = Kept[str, int](2)
+    kept._answers = Answers(a=1, b=2)
+    with ThreadPoolExecutor(2) as threads:
+        list(threads.map(kept.put, "cd", (3, 4)))
+    assert kept.get("a") is None and kept.get("b") is None
+    assert (kept.get("c"), kept.get("d")) == (3, 4)
 
 
 def test_osm_names_cities_and_finds_destinations(settings) -> None:
