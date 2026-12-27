@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
+from threading import Barrier, BrokenBarrierError
+
 import httpx
 import pytest
 
@@ -359,6 +364,26 @@ def test_only_the_newest_answers_are_kept() -> None:
     for key, answer in (("a", 1), ("b", 2), ("a", 3), ("c", 4)):
         kept.put(key, answer)
     assert [kept.get(k) for k in "abc"] == [3, None, 4]
+
+
+def test_answers_kept_at_the_same_moment_make_room_one_at_a_time() -> None:
+    both_choosing = Barrier(2)
+
+    class Answers(dict[str, int]):
+        """Holds whoever has chosen the oldest answer until another thread chose it too."""
+
+        def __iter__(self) -> Iterator[str]:
+            oldest = list(self.keys())[:1]
+            with suppress(BrokenBarrierError):  # nobody else can be choosing now
+                both_choosing.wait(timeout=0.3)
+            return iter(oldest)
+
+    kept = Kept[str, int](2)
+    kept._answers = Answers(a=1, b=2)
+    with ThreadPoolExecutor(2) as threads:
+        list(threads.map(kept.put, "cd", (3, 4)))
+    assert kept.get("a") is None and kept.get("b") is None
+    assert (kept.get("c"), kept.get("d")) == (3, 4)
 
 
 def test_osm_names_cities_and_finds_destinations(settings) -> None:
