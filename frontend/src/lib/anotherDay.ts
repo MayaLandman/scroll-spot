@@ -50,14 +50,17 @@ export function anotherDay(
   const same = plan(free.filter((c) => now.order.some((other) => other.id === c.id)));
 
   const fixed = kept.order.filter((c) => c.item).map((c) => c.id);
-  const selections = [nearbyOrders(now, same.cost, fixed, day, prefs)];
+  const selections = [{ route: now, known: same.cost }];
   // Swapping places must not cost the day a visit.
   if (visits(fresh.order) >= visits(now.order))
-    selections.unshift(nearbyOrders(fresh, fresh.cost, fixed, day, prefs));
+    selections.unshift({ route: fresh, known: fresh.cost });
+  // Worked out once, and for the current places only when the fresh ones have all been shown.
+  const orders: Candidate[][][] = [];
 
   const pick = (skip: string[]) => {
-    for (const orders of selections) {
-      const next = orders.find((order) => !skip.includes(keyOf(order)));
+    for (const [i, { route, known }] of selections.entries()) {
+      orders[i] ??= nearbyOrders(route, known, fixed, day, prefs);
+      const next = orders[i].find((order) => !skip.includes(keyOf(order)));
       if (next) return { next, seen: [...skip, keyOf(next)] };
     }
     return null;

@@ -33,6 +33,15 @@ export function mealAt(category: Category, start: number): Meal | null {
     : null;
 }
 
+/** When a visit can be on a day with these hours: its meal's hours, or the day's. One the
+ * traveller has scheduled keeps its time, and a scheduled dinner may follow the day's end. */
+export function visitWindow(meal: Meal | undefined, day: Window, scheduled: boolean) {
+  if (!meal) return { start: day.start, end: day.end };
+  const window = mealWindow(meal, day);
+  if (!scheduled) return window;
+  return { start: day.start, end: (meal === "dinner" && window?.end) || day.end };
+}
+
 /** When a meal can be on a day with these hours. Dinner may follow the end of the day,
  * unless the day ends in the afternoon. */
 export function mealWindow(meal: Meal, day: Window): Window | null {

@@ -1,7 +1,7 @@
 import type { SavedPlace } from "../api/client";
 import type { Layout, TripDetail } from "../api/trips";
 import { openingWindows, type Window } from "./hours";
-import { isRestaurant, mealAt, mealSpec, mealWindow, type Meal } from "./meals";
+import { isRestaurant, mealAt, mealSpec, mealWindow, visitWindow, type Meal } from "./meals";
 import {
   layoutOf,
   legBetween,
@@ -153,12 +153,7 @@ function candidate(
     const at = mealAt(place.category, fixed.start);
     if (at && (at !== "breakfast" || prefs.meals.includes(at))) meal = at;
   }
-  // A scheduled dinner keeps its time even past the end of the day.
-  const range = fixed
-    ? { start: prefs.start, end: (meal === "dinner" && mealWindow(meal, prefs)?.end) || prefs.end }
-    : meal
-      ? mealWindow(meal, prefs)
-      : prefs;
+  const range = visitWindow(meal, prefs, !!fixed);
   const length = fixed ? fixed.end - fixed.start : (duration[place.category] ?? 45);
   let flexibility = 0,
     availableDays = 0,
@@ -395,6 +390,9 @@ function restore(
   const movable = new Map(candidates.map((c) => [c.id, c]));
   const routes: (DayRoute | null)[] = [];
   for (const [day, route] of base.entries()) {
+    // A saved day that no longer suits its hours shows only its own stops: what was added
+    // to it needs another place.
+    if (!route && picked[day].some(({ id }) => movable.has(id))) return null;
     const order = picked[day].flatMap(({ id, meal }) => {
       const c = movable.get(id);
       return kept.get(id) ?? (meal ? c?.asMeal.find((as) => as.meal === meal) : c) ?? [];
@@ -403,7 +401,7 @@ function restore(
     if (route && !next) return null;
     routes.push(next);
   }
-  const placed = new Set(picked.flat().map((p) => p.id));
+  const placed = new Set(routes.flatMap((route) => route?.order ?? []).map((c) => c.id));
   const left = candidates.filter((c) => !placed.has(c.id));
   const reasons = new Map(left.map((c) => [c.id, whyLeft(c)]));
   return { routes, reasons, added: candidates.length - left.length };
