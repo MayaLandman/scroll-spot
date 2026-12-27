@@ -1,7 +1,7 @@
 import type { SavedPlace } from "../api/client";
 import type { Layout, TripDetail } from "../api/trips";
 import { openingWindows, type Window } from "./hours";
-import { isRestaurant, mealAt, mealSpec, mealWindow, type Meal } from "./meals";
+import { isRestaurant, mealAt, mealSpec, mealWindow, visitWindow, type Meal } from "./meals";
 import {
   layoutOf,
   legBetween,
@@ -153,12 +153,7 @@ function candidate(
     const at = mealAt(place.category, fixed.start);
     if (at && (at !== "breakfast" || prefs.meals.includes(at))) meal = at;
   }
-  // A scheduled dinner keeps its time even past the end of the day.
-  const range = fixed
-    ? { start: prefs.start, end: (meal === "dinner" && mealWindow(meal, prefs)?.end) || prefs.end }
-    : meal
-      ? mealWindow(meal, prefs)
-      : prefs;
+  const range = visitWindow(meal, prefs, !!fixed);
   const length = fixed ? fixed.end - fixed.start : (duration[place.category] ?? 45);
   let flexibility = 0,
     availableDays = 0,

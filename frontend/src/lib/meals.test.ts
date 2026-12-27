@@ -153,10 +153,58 @@ describe("meals in an automatic route", () => {
       new AbortController().signal,
       async (body) =>
         body.points.slice(1).map(() => ({ mode: "walk", minutes: 1, meters: 50, lines: null })),
-      slots[0],
+      { slots: slots[0] },
     );
     const before = day[lunch.before - 1].stop.visit!.end;
     const after = day[lunch.before].stop.visit!.start;
     expect(after - Math.max(before, lunch.start)).toBeGreaterThanOrEqual(60);
+  });
+
+  const check = (data: TripDetail, prefs: Preferences, minutes: number) => {
+    const { plan, slots, meals } = propose(data, prefs);
+    return refineDay(
+      data,
+      prefs,
+      0,
+      plan.days[0],
+      "drive",
+      new AbortController().signal,
+      async (body) =>
+        body.points.slice(1).map(() => ({ mode: "drive", minutes, meters: 50, lines: null })),
+      { slots: slots[0], meals },
+    );
+  };
+
+  it("does not accept travel that takes lunch, planned or open, out of its hours", async () => {
+    const prefs: Preferences = { ...defaults, meals: ["lunch"] };
+    const data = trip(["museum", "restaurant"]);
+    data.stops[0] = { ...data.stops[0], day: 0, visit: { start: 600, end: 720 } };
+    await expect(check(data, prefs, 60)).resolves.toHaveLength(2);
+    await expect(check(data, prefs, 150)).rejects.toMatchObject({ kind: "late" });
+
+    const open = trip(["museum", "park"]);
+    open.stops[0] = { ...open.stops[0], day: 0, visit: { start: 540, end: 660 } };
+    const { plan, slots } = propose(open, prefs);
+    const signal = new AbortController().signal;
+    const late = [{ ...slots[0][0], before: plan.days[0].length }];
+    await expect(
+      refineDay(
+        open,
+        prefs,
+        0,
+        plan.days[0],
+        "drive",
+        signal,
+        async () => [{ mode: "drive", minutes: 200, meters: 50, lines: null }],
+        { slots: late },
+      ),
+    ).rejects.toMatchObject({ kind: "late" });
+  });
+
+  it("lets a dinner that ended within the day move past its end", async () => {
+    const data = trip(["museum", "restaurant"]);
+    data.stops[0] = { ...data.stops[0], day: 0, visit: { start: 960, end: 1080 } };
+    const day = await check(data, { ...defaults, end: 1260, meals: ["dinner"] }, 120);
+    expect(day[1].stop.visit).toMatchObject({ start: 1205, end: 1280 });
   });
 });

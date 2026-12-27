@@ -156,7 +156,7 @@ export function RouteBuilder({
         modes,
         AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]),
         undefined,
-        proposal.slots[day],
+        { slots: proposal.slots[day], meals: proposal.meals },
       );
       if (controller.signal.aborted) return;
       const other = settings.checked?.revision === trip.updated_at ? settings.checked.days : {};
