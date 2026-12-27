@@ -104,6 +104,48 @@ def test_a_place_saved_as_guest_and_in_the_account_is_merged(app) -> None:
     assert merged["sources"] == ["old", "new"] and merged["in_google"]
 
 
+def test_another_branch_saved_as_a_guest_stays_its_own_place(app) -> None:
+    device = TestClient(app)
+    device.post("/api/auth/google", json={"credential": "maya-token"})
+    trastevere = _place("Zara", lat=41.889, lon=12.469, source="old")
+    device.post("/api/places", json={"places": [trastevere]})
+    device.post("/api/auth/logout")
+
+    corso = _place("Zara", lat=41.903, lon=12.480, source="new", why="Bigger")
+    [guest] = device.post("/api/places", json={"places": [corso]}).json()
+    trip = device.post("/api/trips", json={"destination": {"label": "Oslo"}}).json()
+    path = f"/api/trips/{trip['id']}"
+    device.post(f"{path}/stops", json={"place_ids": [guest["id"]]})
+    signed = device.post("/api/auth/google", json={"credential": "maya-token"}).json()
+    assert signed["moved_places"] == 1
+
+    places = {p["lat"]: p for p in device.get("/api/places").json()}
+    assert places.keys() == {41.889, 41.903}
+    assert places[41.903]["why"] == "Bigger" and places[41.903]["sources"] == ["new"]
+    # The trip planned as a guest still goes to the branch it was planned with.
+    [stop] = device.get(path).json()["places"]
+    assert stop["lat"] == 41.903
+
+    # Saved once more as a guest, each branch finds its own.
+    device.post("/api/auth/logout")
+    device.post("/api/places", json={"places": [corso, trastevere]})
+    device.post("/api/auth/google", json={"credential": "maya-token"})
+    assert len(device.get("/api/places").json()) == 2
+
+
+def test_a_place_in_both_takes_what_the_account_did_not_know(app) -> None:
+    device = TestClient(app)
+    device.post("/api/auth/google", json={"credential": "maya-token"})
+    device.post("/api/places", json={"places": [_place("Giolitti", why="Gelato")]})
+    device.post("/api/auth/logout")
+    known = {"lat": 41.901, "lon": 12.477, "address": "Via 40", "google_place_id": "ChIJ1"}
+    device.post("/api/places", json={"places": [_place("Giolitti", why="Other", **known)]})
+    device.post("/api/auth/google", json={"credential": "maya-token"})
+
+    [merged] = device.get("/api/places").json()
+    assert merged["why"] == "Gelato" and known.items() <= merged.items()
+
+
 def test_a_new_account_starts_with_only_what_its_owner_ran(make_app) -> None:
     before = TestClient(make_app())  # no sign-in yet: the local user
     before.post("/api/places", json={"places": [_place("Pizzarium")]})
