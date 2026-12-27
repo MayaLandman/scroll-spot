@@ -16,6 +16,8 @@ from scrollspot.adapters.media import hebrew
 from scrollspot.adapters.media import transcribe as speech
 from scrollspot.domain.models import Frame
 
+TITLE = (50, 40, 150, 60)
+
 
 @pytest.fixture
 def folder(tmp_path: Path) -> Path:
@@ -48,11 +50,10 @@ def _tesseract(monkeypatch, answers: list[str], seen: list[Image.Image] | None =
 
 
 def test_each_line_is_read_without_the_picture_behind_it(monkeypatch, folder, frames) -> None:
-    monkeypatch.setattr(hebrew, "text_boxes", lambda image: [(50, 40, 150, 60)])
     seen: list[Image.Image] = []
     _tesseract(monkeypatch, ["מיזנון", "Pizza"], seen)
     frames[0].ocr_text = "[IU'TN"
-    hebrew.enrich_hebrew(frames, folder)
+    hebrew.enrich_hebrew(frames, [[TITLE]] * 2, folder)
     assert [f.ocr_text for f in frames] == ["[IU'TN | מיזנון", ""]  # no Hebrew in the second
     line = seen[0]
     assert line.size == (100 + 2 * (8 + 12), 20 + 2 * (8 + 12))
@@ -60,38 +61,42 @@ def test_each_line_is_read_without_the_picture_behind_it(monkeypatch, folder, fr
 
 
 def test_lines_go_back_to_their_own_frames(monkeypatch, folder, frames) -> None:
-    boxes = iter([[(50, 40, 150, 60), (0, 0, 200, 100)], [(50, 40, 150, 60)]])
-    monkeypatch.setattr(hebrew, "text_boxes", lambda image: next(boxes))
+    boxes = [[TITLE, (0, 0, 200, 100)], [TITLE]]
     _tesseract(monkeypatch, ["מיזנון", "אלנבי\u202899", "גולדה"])
-    hebrew.enrich_hebrew(frames, folder)
+    hebrew.enrich_hebrew(frames, boxes, folder)
     assert [f.ocr_text for f in frames] == ["מיזנון | אלנבי\u202899", "גולדה"]
 
 
 def test_a_failed_reading_leaves_the_first_one(monkeypatch, folder, frames) -> None:
-    monkeypatch.setattr(hebrew, "text_boxes", lambda image: [(50, 40, 150, 60)])
     frames[0].ocr_text = "Golda"
     _tesseract(monkeypatch, ["גולדה"])  # one answer for two lines
-    hebrew.enrich_hebrew(frames, folder)
+    hebrew.enrich_hebrew(frames, [[TITLE]] * 2, folder)
 
     def broken(*_, **__):
         raise subprocess.TimeoutExpired("node", 1)
 
     monkeypatch.setattr(hebrew.subprocess, "run", broken)
-    hebrew.enrich_hebrew(frames, folder)
+    hebrew.enrich_hebrew(frames, [[TITLE]] * 2, folder)
     assert [f.ocr_text for f in frames] == ["Golda", ""]
 
 
-def test_text_is_found_in_any_script(tmp_path: Path) -> None:
+def test_a_line_the_first_reading_is_unsure_of_is_still_found(monkeypatch, tmp_path) -> None:
     pytest.importorskip("rapidocr_onnxruntime")
     from PIL import ImageFont
 
-    from scrollspot.adapters.media.ocr import text_boxes
+    from scrollspot.adapters.media import ocr
 
     image = Image.new("RGB", (400, 200), "black")
-    assert text_boxes(image) == []
+    image.save(tmp_path / "empty.png")
     ImageDraw.Draw(image).text((60, 80), "Miznon 99", "white", ImageFont.load_default(40))
-    ((left, top, right, bottom),) = text_boxes(image)
-    assert left < 80 and right > 200 and top < 100 < bottom
+    image.save(tmp_path / "title.png")
+    empty, title = (Frame(path=tmp_path / f"{name}.png") for name in ("empty", "title"))
+    assert ocr.read_text(empty) == ("", [])
+    text, ((left, top, right, bottom),) = ocr.read_text(title)
+    assert "99" in text and left < 80 and right > 200 and top < 100 < bottom
+    # The engine keeps a line whatever its score, so another reader can try it.
+    monkeypatch.setattr(ocr._engine(), "text_rec", lambda *_: ([("?", 0.01)], 0.0))
+    assert ocr.read_text(title) == ("", [(left, top, right, bottom)])
 
 
 @pytest.mark.parametrize(

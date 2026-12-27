@@ -46,16 +46,15 @@ def test_hebrew_ocr_keeps_original(tmp_path: Path, monkeypatch):
     (tmp_path / "heb.traineddata").touch()
     Image.new("RGB", (40, 40)).save(tmp_path / "a.png")
     frames = [Frame(path=tmp_path / "a.png", ocr_text="Cafe")]
-    monkeypatch.setattr(hebrew, "text_boxes", lambda image: [(0, 0, 40, 10)] * 3)
     monkeypatch.setattr(
         hebrew.subprocess, "run", lambda *a, **kw: CompletedProcess([], 0, '"שלום"\n"!!"\n"שלום"')
     )
-    hebrew.enrich_hebrew(frames, tmp_path)
+    hebrew.enrich_hebrew(frames, [[(0, 0, 40, 10)] * 3], tmp_path)
     assert frames[0].ocr_text == "Cafe | שלום"
 
     def fail(*a, **kw):
         raise FileNotFoundError
 
     monkeypatch.setattr(hebrew.subprocess, "run", fail)
-    hebrew.enrich_hebrew(frames, tmp_path)
+    hebrew.enrich_hebrew(frames, [[(0, 0, 40, 10)] * 3], tmp_path)
     assert frames[0].ocr_text == "Cafe | שלום"

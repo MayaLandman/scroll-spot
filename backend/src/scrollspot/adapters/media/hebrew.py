@@ -14,7 +14,7 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
-from scrollspot.adapters.media.ocr import OCRUnavailable, text_boxes
+from scrollspot.adapters.media.ocr import Box
 from scrollspot.domain.models import Frame
 
 log = logging.getLogger(__name__)
@@ -41,12 +41,12 @@ BRIGHT = 200
 come out white on black, which Tesseract reads as well."""
 
 
-def _lines(path: Path) -> list[Image.Image]:
+def _lines(path: Path, boxes: Sequence[Box]) -> list[Image.Image]:
     """The lines of text in a frame, black and white, without the picture behind them."""
     with Image.open(path) as source:
         image = source.convert("RGB")
     lines = []
-    for left, top, right, bottom in text_boxes(image):
+    for left, top, right, bottom in boxes:
         box = (
             max(0, left - MARGIN),
             max(0, top - MARGIN),
@@ -58,7 +58,10 @@ def _lines(path: Path) -> list[Image.Image]:
     return lines
 
 
-def enrich_hebrew(frames: Sequence[Frame], folder: Path | None) -> None:
+def enrich_hebrew(
+    frames: Sequence[Frame], boxes: Sequence[Sequence[Box]], folder: Path | None
+) -> None:
+    """Add the Hebrew text of each frame, read where the primary OCR found text in it."""
     if not folder or not frames:
         return
     try:
@@ -69,8 +72,8 @@ def enrich_hebrew(frames: Sequence[Frame], folder: Path | None) -> None:
         with tempfile.TemporaryDirectory(prefix="scrollspot_he_") as tmp:
             owners: list[Frame] = []
             files: list[str] = []
-            for frame in frames:
-                for line in _lines(frame.path):
+            for frame, found in zip(frames, boxes, strict=True):
+                for line in _lines(frame.path, found):
                     file = Path(tmp) / f"{len(files)}.png"
                     line.save(file)
                     owners.append(frame)
@@ -93,5 +96,5 @@ def enrich_hebrew(frames: Sequence[Frame], folder: Path | None) -> None:
             parts = frame.ocr_text.split(" | ") if frame.ocr_text else []
             if isinstance(text, str) and len(re.findall("[א-ת]", text)) >= 3 and text not in parts:
                 frame.ocr_text = " | ".join([*parts, text])
-    except (OCRUnavailable, OSError, subprocess.SubprocessError, ValueError) as exc:
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
         log.warning("Hebrew OCR failed (%s), retaining primary OCR", type(exc).__name__)
