@@ -12,10 +12,16 @@ import {
   type PlannedStop,
 } from "./trips";
 
+/** How much of a day's free time its visits and the way between them may take. Even a full
+ * day keeps some to breathe. */
+const paceShare = { relaxed: 0.5, balanced: 0.75, full: 0.95 };
+export type Pace = keyof typeof paceShare;
+export const PACES = Object.keys(paceShare) as Pace[];
+
 export interface Preferences {
   start: number;
   end: number;
-  limit: number;
+  pace: Pace;
   includeUnknown: boolean;
   rebuild: boolean;
   /** The meals to leave time for each day, besides the places the pace allows. */
@@ -41,7 +47,7 @@ interface Pick {
 export const defaults: Preferences = {
   start: 9 * 60,
   end: 19 * 60,
-  limit: 5,
+  pace: "balanced",
   includeUnknown: true,
   rebuild: false,
   meals: ["lunch", "dinner"],
@@ -235,6 +241,21 @@ function mealSlot(meal: Meal, days: Date[], prefs: Preferences): Candidate {
   };
 }
 
+/** Whether a day with this route keeps to the pace. It follows from the hours of the day,
+ * less its meals, and not from a number of places: three museums can fill a day that has
+ * room for six short stops. A stop takes at least an hour with settling in and moving
+ * on, so many short ones don't pile up. One place is never too many. */
+export function suitsPace({ order, times, travel }: DayRoute, prefs: Preferences, grace = 0) {
+  if (paced(order) <= 1) return true;
+  let free = prefs.end - prefs.start,
+    busy = travel;
+  for (const [i, c] of order.entries()) {
+    if (c.meal) free -= Math.max(0, Math.min(times[i].end, prefs.end) - times[i].start);
+    else busy += Math.max(60, c.duration);
+  }
+  return busy <= free * paceShare[prefs.pace] + grace;
+}
+
 /** How many of the places count towards the pace: a meal comes on top. */
 const paced = (order: Candidate[]) => order.filter((c) => !c.meal).length;
 
@@ -242,6 +263,8 @@ export interface DayRoute {
   order: Candidate[];
   times: Window[];
   cost: number;
+  /** Minutes on the way between the day's visits. Dinner's can be after the day. */
+  travel: number;
 }
 
 /** Work backwards for the latest feasible start at each stop, then forward for the
@@ -323,7 +346,11 @@ export function fit(order: Candidate[], day: number, prefs: Preferences): DayRou
     ready = start + c.duration;
     times.push({ start, end: ready });
   }
-  return { order, times, cost };
+  const onTheWay = travel.reduce(
+    (sum, minutes, i) => (order[i]?.meal === "dinner" ? sum : sum + minutes),
+    0,
+  );
+  return { order, times, cost, travel: onTheWay };
 }
 
 /** What a plan starts from: the days that stay as they are, and the stops still to place,
@@ -374,7 +401,7 @@ function keepDay(list: PlannedStop[], days: Date[], prefs: Preferences, day: num
       break;
     }
   }
-  if (paced(order) > prefs.limit || order.some((c) => c.reason)) return null;
+  if (order.some((c) => c.reason)) return null;
   return fit(order, day, prefs);
 }
 
@@ -408,7 +435,7 @@ function restore(
 }
 
 /** Insert the least flexible visits first. Compare every position on every feasible
- * day by extra travel, idle time and day load. A bounded daily limit keeps insertion
+ * day by extra travel, idle time and day load. A day's pace keeps insertion
  * cheap. Nothing moves in the saved trip until the user approves the preview. */
 export function propose(trip: TripDetail, prefs: Preferences): Proposal {
   const { original, pool, base, candidates, untouched } = prepare(trip, prefs);
@@ -485,13 +512,15 @@ function arrange(base: (DayRoute | null)[], candidates: Candidate[], prefs: Pref
 const whyLeft = (c: Candidate): Reason =>
   c.reason ?? (isRestaurant(c.item!.place.category) ? "noMeal" : "noRoom");
 
-/** The cheapest place for a visit among a day's others, or null when it doesn't fit. */
+/** The cheapest place for a visit among a day's others that keeps to the pace, or null when
+ * there is none. A meal comes on top of the pace. */
 function bestPosition(c: Candidate, order: Candidate[], day: number, prefs: Preferences) {
   let best: DayRoute | null = null;
   if (!c.windows[day].length) return null;
   for (let i = order.length; i >= 0; i--) {
     const route = fit(order.toSpliced(i, 0, c), day, prefs);
-    if (route && (!best || route.cost < best.cost)) best = route;
+    if (!route || (best && route.cost >= best.cost)) continue;
+    if (c.meal || suitsPace(route, prefs)) best = route;
   }
   return best;
 }
@@ -510,7 +539,6 @@ export function insert(
     for (let day = 0; day < routes.length; day++) {
       const current = routes[day];
       if (!current) continue;
-      if (!c.meal && paced(current.order) >= prefs.limit) continue;
       if (current.order.some((other) => other.item?.place.id === c.item!.place.id)) continue;
       // A meal's place takes the time left for that meal.
       const order = c.meal

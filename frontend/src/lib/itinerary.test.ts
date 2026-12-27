@@ -163,14 +163,14 @@ describe("automatic itinerary", () => {
     const fresh = propose(data, { ...defaults, rebuild: true });
     expect(fresh.plan.days[1][0].place.id).toBe("a");
   });
-  it("spreads the trip across days, caps stops and preserves repeated visits by ID", () => {
+  it("spreads the trip across days, keeps to the pace and preserves repeated visits by ID", () => {
     const data = trip(
-      Array.from({ length: 7 }, (_, i) => point(String(i))),
+      Array.from({ length: 9 }, (_, i) => point(String(i))),
       "2027-01-12",
     );
     data.stops.push({ id: "repeat", place_id: "0", day: null, visit: null });
-    const { plan } = propose(data, { ...defaults, limit: 3 });
-    expect(plan.days.map((d) => d.length)).toEqual([3, 3]);
+    const { plan } = propose(data, { ...defaults, pace: "relaxed" });
+    expect(plan.days.map((d) => d.length)).toEqual([4, 4]);
     const layout = scheduleLayout(plan, data);
     expect([...layout.places!, ...layout.days!.flat()].sort()).toEqual(
       data.stops.map((s) => s.id).sort(),

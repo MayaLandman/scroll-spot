@@ -44,7 +44,7 @@ const starts = (data: TripDetail, prefs: Preferences, day = 0) =>
 describe("meals in an automatic route", () => {
   it("puts restaurants at lunch and dinner, on top of the pace, and leaves the rest out", () => {
     const data = trip(["restaurant", "park", "pizzeria", "park", "sushi", "park"]);
-    const result = propose(data, { ...defaults, limit: 3 });
+    const result = propose(data, { ...defaults, pace: "relaxed" });
     const day = result.plan.days[0];
     expect(day).toHaveLength(5);
     expect([...result.meals.values()].sort()).toEqual(["dinner", "lunch"]);
@@ -113,7 +113,7 @@ describe("meals in an automatic route", () => {
 
   it("lets only dinner pass the end of the day, and shows no meals on an empty day", () => {
     const data = trip(["restaurant", "museum", "museum", "museum", "museum", "museum"]);
-    const { plan, meals } = propose(data, { ...defaults, meals: ["dinner"], limit: 7 });
+    const { plan, meals } = propose(data, { ...defaults, meals: ["dinner"], pace: "full" });
     expect(meals.get("restaurant0")).toBe("dinner");
     for (const { stop } of plan.days[0])
       if (!meals.has(stop.id)) expect(stop.visit!.end).toBeLessThanOrEqual(defaults.end);
@@ -206,5 +206,37 @@ describe("meals in an automatic route", () => {
     data.stops[0] = { ...data.stops[0], day: 0, visit: { start: 960, end: 1080 } };
     const day = await check(data, { ...defaults, end: 1260, meals: ["dinner"] }, 120);
     expect(day[1].stop.visit).toMatchObject({ start: 1205, end: 1280 });
+  });
+
+  it("fits more places in a longer day or with shorter visits, without filling it to the brim", () => {
+    const count = (kind: Category, prefs: Partial<Preferences>) =>
+      propose(trip(Array(20).fill(kind)), { ...defaults, ...prefs }).added;
+    const full = { pace: "full" } as const;
+    expect(count("park", { pace: "relaxed" })).toBeLessThan(count("park", {}));
+    expect(count("park", {})).toBeLessThan(count("park", full));
+    expect(count("park", { ...full, end: 780 })).toBeLessThan(count("park", full));
+    expect(count("park", { ...full, end: 1320 })).toBeGreaterThan(count("park", full));
+    expect(count("museum", full)).toBeLessThan(count("park", full));
+    // Ten hours would hold a dozen 25-minute stops.
+    expect(count("gelato", full)).toBeLessThanOrEqual(8);
+    expect(count("museum", { pace: "relaxed", end: 780 })).toBe(1);
+  });
+
+  it("keeps a saved day that is fuller than the pace, and adds nothing to it", () => {
+    const data = trip(["park", "park", "park", "park", "park", "park"]);
+    data.stops = data.stops.map((s, i) =>
+      i < 5 ? { ...s, day: 0, visit: { start: 540 + i * 70, end: 600 + i * 70 } } : s,
+    );
+    const result = propose(data, { ...defaults, pace: "relaxed", meals: [] });
+    expect(result.untouched).toEqual([]);
+    expect(result.plan.days[0]).toHaveLength(5);
+    expect(result.reasons.get("park5")).toBe("noRoom");
+  });
+
+  it("takes another place in the order when the cheapest one is past the pace", () => {
+    const data = trip(["park", "park", "park", "park", "museum"]);
+    [12.52, 12.55, 12.57, 12.49, 12.5].forEach((lon, i) => (data.places[i].lon = lon));
+    const { added } = propose(data, { ...defaults, end: 1020, pace: "full", meals: [] });
+    expect(added).toBe(5);
   });
 });
