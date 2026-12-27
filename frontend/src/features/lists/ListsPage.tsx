@@ -257,7 +257,7 @@ export function ListsPage() {
             value={city}
             onChange={(value) => filter("city", value)}
             className="min-w-0 max-w-[45%] sm:max-w-64"
-            buttonClassName="h-12 w-full min-w-28 gap-2 rounded-2xl bg-surface px-3 text-[15px] font-semibold text-ink ring-1 ring-hairline hover:ring-brand aria-expanded:ring-brand"
+            buttonClassName="h-12 w-full min-w-28 gap-2 sm:min-w-44 rounded-2xl bg-surface px-3 text-[15px] font-semibold text-ink ring-1 ring-hairline hover:ring-brand"
           />
         </div>
         {kinds.length > 1 && (
