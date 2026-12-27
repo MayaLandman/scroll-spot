@@ -44,7 +44,11 @@ export function SelectMenu({
       <button
         {...triggerProps}
         aria-label={label}
-        className={clsx("flex items-center text-start", buttonClassName)}
+        // Its own edge in place of the app's outline, which Safari shows after a click too.
+        className={clsx(
+          "flex items-center text-start outline-none focus-visible:ring-[1.5px] focus-visible:ring-brand aria-expanded:ring-[1.5px] aria-expanded:ring-brand",
+          buttonClassName,
+        )}
       >
         {/* A value that is no longer offered (an old link to a city) reads as the first choice. */}
         <span className="min-w-0 flex-1 truncate">{(options[selected] ?? options[0])?.label}</span>
@@ -61,7 +65,7 @@ export function SelectMenu({
           {...listProps}
           aria-label={label}
           className={clsx(
-            "absolute end-0 z-30 max-h-[min(20rem,45dvh)] w-max min-w-full max-w-[min(18rem,80vw)] overflow-y-auto overscroll-contain rounded-2xl bg-surface p-1.5 shadow-[var(--shadow-card)] ring-1 ring-hairline [scrollbar-width:thin]",
+            "absolute start-0 z-30 max-h-[min(20rem,45dvh)] w-max min-w-full max-w-[min(18rem,80vw)] overflow-y-auto overscroll-contain rounded-2xl bg-surface p-1.5 shadow-[var(--shadow-card)] ring-1 ring-hairline [scrollbar-width:thin]",
             above ? "bottom-full mb-2" : "top-full mt-2",
           )}
         >

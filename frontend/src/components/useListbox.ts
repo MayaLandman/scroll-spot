@@ -10,6 +10,8 @@ import {
 
 /** Room the list wants under its button, the bottom bar of a phone included. */
 const ROOM = 320;
+/** Room kept between the list and the screen's edge. */
+const MARGIN = 12;
 const TYPING_PAUSE = 700;
 
 /** Keeps focus on the button while the mouse is used. */
@@ -59,6 +61,17 @@ export function useListbox({
     };
     document.addEventListener("pointerdown", away);
     return () => document.removeEventListener("pointerdown", away);
+  }, [open]);
+
+  // The list starts where the button starts and runs on in the reading direction, moved back
+  // only as far as it takes to stay on the screen.
+  useLayoutEffect(() => {
+    if (!open || !trigger.current || !list.current) return;
+    const { left, right } = trigger.current.getBoundingClientRect();
+    const width = list.current.offsetWidth;
+    const rtl = getComputedStyle(trigger.current).direction === "rtl";
+    const room = rtl ? right : document.documentElement.clientWidth - left;
+    list.current.style.insetInlineStart = `${Math.min(0, room - MARGIN - width)}px`;
   }, [open]);
 
   // Opens on the current choice, in the middle, and follows the keyboard from there.
@@ -119,8 +132,7 @@ export function useListbox({
       // Safari takes focus off a button that is pressed, which would close and reopen the list.
       onMouseDown: keepFocus,
       onClick: () => {
-        // The focus ring is for the keyboard; a tap or a click does not show it.
-        trigger.current?.focus({ preventScroll: true, focusVisible: false });
+        trigger.current?.focus({ preventScroll: true });
         if (open) close();
         else show();
       },

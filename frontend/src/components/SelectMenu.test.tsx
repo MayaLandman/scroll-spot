@@ -1,7 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SelectMenu } from "./SelectMenu";
 
@@ -39,6 +39,8 @@ function show(initial = "rome") {
 /** The option the keyboard is on. */
 const current = (field: HTMLElement) =>
   document.getElementById(field.getAttribute("aria-activedescendant") ?? "");
+
+afterEach(() => void vi.restoreAllMocks());
 
 describe("SelectMenu", () => {
   it("opens on the current choice and picks another with a click", async () => {
@@ -96,5 +98,19 @@ describe("SelectMenu", () => {
     await user.click(field);
     await user.click(screen.getByRole("option", { name: "Barcelona" }));
     expect(picked).toHaveBeenCalledExactlyOnceWith("barcelona");
+  });
+
+  it.each([
+    { where: "with room to the left", right: 340, start: "0px" },
+    { where: "near the screen's edge", right: 132, start: "-80px" },
+  ])("opens to the left in Hebrew, $where", async ({ right, start }) => {
+    const { field } = show();
+    field.style.direction = "rtl";
+    vi.spyOn(field, "getBoundingClientRect").mockReturnValue({ right } as DOMRect);
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(200);
+    fireEvent.click(field);
+    expect(document.querySelector<HTMLElement>("[role=listbox]")?.style.insetInlineStart).toBe(
+      start,
+    );
   });
 });

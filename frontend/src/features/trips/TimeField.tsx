@@ -26,7 +26,7 @@ export function TimeField({ label, value, first, onChange }: Props) {
       <button
         {...triggerProps}
         aria-labelledby={id + "-label"}
-        className="grid h-12 w-full grid-cols-[1.125rem_1fr_1.125rem] items-center rounded-2xl border border-hairline bg-canvas px-3 text-ink transition-colors hover:border-ink aria-expanded:border-ink aria-expanded:bg-surface aria-expanded:ring-2 aria-expanded:ring-ink/10"
+        className="grid h-12 w-full grid-cols-[1.125rem_1fr_1.125rem] items-center rounded-2xl border border-hairline bg-canvas px-3 text-ink outline-none transition-colors hover:border-ink focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/10 aria-expanded:border-ink aria-expanded:bg-surface aria-expanded:ring-2 aria-expanded:ring-ink/10"
       >
         <Clock3 className="size-[18px] text-ink" aria-hidden />
         <bdi dir="ltr" className="text-center text-ink text-lg font-bold tabular-nums">{clock(value)}</bdi>
