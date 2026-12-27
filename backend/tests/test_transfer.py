@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 import pytest
-from sqlalchemy import Engine
+from sqlalchemy import Engine, event
 
 from scrollspot.adapters.db import (
     SqlGoogleListRepository,
@@ -71,6 +71,26 @@ def test_two_places_that_become_one_share_a_verdict(engine: Engine) -> None:
     assert linked.fits == {kept.id: True}
 
 
+def test_only_the_verdicts_of_renamed_places_are_written_again(engine: Engine) -> None:
+    places, lists = SqlPlaceRepository(engine), SqlGoogleListRepository(engine)
+    places.add([_zara(41.95)], ACCOUNT)
+    [zara] = places.add([_zara(41.90)], GUEST)
+    [cafe] = places.add([_zara(41.90).model_copy(update={"name": "Café"})], GUEST)
+    lists.save(GoogleList(id="l", title="Shops", fits={zara.id: True, cafe.id: False}), GUEST)
+    deleted: list[str] = []
+
+    @event.listens_for(engine, "before_cursor_execute")
+    def note(_c: object, _cur: object, sql: str, values: object, *_: object) -> None:
+        if sql.startswith("DELETE FROM google_list_verdicts"):
+            deleted.append(str(values))
+
+    places.transfer(GUEST, ACCOUNT)
+    assert zara.id in str(deleted) and cafe.id not in str(deleted)
+    lists.transfer(GUEST, ACCOUNT)
+    [linked] = lists.all(ACCOUNT)
+    assert sorted(linked.fits.values()) == [False, True] and linked.fits[cafe.id] is False
+
+
 def test_a_place_is_kept_when_others_hold_every_id_it_could_have(engine: Engine) -> None:
     places = SqlPlaceRepository(engine)
     new = _zara(41.90)
@@ -83,10 +103,15 @@ def test_a_place_is_kept_when_others_hold_every_id_it_could_have(engine: Engine)
     assert sorted(p.lat or 0 for p in places.all(ACCOUNT)) == [41.90, 41.95, 41.99]
     assert not places.all(GUEST)
 
+    [again] = places.add([_zara(41.90, source="https://video.example/2")], ACCOUNT)
+    assert again.lat == 41.90 and again.sources == ["https://video.example/2"]
+    assert len(places.all(ACCOUNT)) == 3
+
 
 def test_a_place_in_both_keeps_the_guests_words_and_list_notes(engine: Engine) -> None:
     places = SqlPlaceRepository(engine)
     [mine] = places.add([_zara(41.90)], ACCOUNT)
+    places.update(mine.id, ACCOUNT, localized={"he": Localized(name="זארה", city="רומא")})
     note = ListNote(google="Sale", app="Sale")
     [theirs] = places.add([_zara(41.90, why="Sale")], GUEST)
     places.update(theirs.id, GUEST, list_notes={"l": note}, localized={"he": Localized(why="מבצע")})
@@ -94,4 +119,12 @@ def test_a_place_in_both_keeps_the_guests_words_and_list_notes(engine: Engine) -
     places.transfer(GUEST, ACCOUNT)
     merged = places.get(mine.id, ACCOUNT)
     assert merged and merged.why == "Sale" and merged.list_notes == {"l": note}
-    assert merged.localized["he"].why == "מבצע"
+    assert merged.localized["he"] == Localized(name="זארה", city="רומא", why="מבצע")
+
+
+def test_a_branch_saved_again_is_found_after_the_first_was_removed(engine: Engine) -> None:
+    places = SqlPlaceRepository(engine)
+    first, second = places.add([_zara(41.95), _zara(41.90)], ACCOUNT)
+    places.delete(first.id, ACCOUNT)
+    [again] = places.add([_zara(41.90)], ACCOUNT)
+    assert again.id == second.id and len(places.all(ACCOUNT)) == 1

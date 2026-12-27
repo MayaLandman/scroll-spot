@@ -358,7 +358,12 @@ class SavedPlace(PlaceFields):
             "list_notes": {**other.list_notes, **self.list_notes},
         }
         if not self.why:
-            words = {**self.localized, **other.localized}
+            words = {
+                lang: other.text_in(lang).model_copy(
+                    update=self.text_in(lang).model_dump(exclude={"why"}, exclude_none=True)
+                )
+                for lang in {**self.localized, **other.localized}
+            }
             update |= {"why": other.why, "language": other.language, "localized": words}
         for field in ("address", "country", "country_code", "google_place_id", "facts"):
             if getattr(self, field) is None:
