@@ -170,6 +170,49 @@ describe("suggested itinerary", () => {
     expect(get).toHaveBeenCalledTimes(1);
   });
 
+  it("offers another order for a day, and says so when there is none", async () => {
+    vi.spyOn(api, "GET").mockRejectedValue(new Error("no hours"));
+    const second = savedPlace({
+      id: "park",
+      name: "Garden",
+      category: "park",
+      lat: 41.901,
+      lon: 12.481,
+    });
+    const user = show({
+      ...trip,
+      places: [...trip.places, second],
+      stops: [...trip.stops, { id: "s2", day: null, place_id: "park", visit: null }],
+    });
+    const order = () =>
+      [...document.querySelectorAll("[data-stop]")].map((e) => e.getAttribute("data-stop"));
+    await user.click(button("Build my itinerary"));
+    await vi.waitFor(() => expect(button("Another suggestion")).toBeEnabled(), 3000);
+    const first = order();
+    await user.click(button("Another suggestion"));
+    expect(order()).toEqual(first.toReversed());
+    expect(button("Save itinerary")).toBeEnabled();
+  });
+
+  it("explains why a single place has no other suggestion", async () => {
+    vi.spyOn(api, "GET").mockRejectedValue(new Error("no hours"));
+    const user = show();
+    await user.click(button("Build my itinerary"));
+    await user.click(button("Another suggestion"));
+    expect(screen.getByRole("alert")).toHaveTextContent("no other good suggestion");
+  });
+
+  it("points to replanning when the day is already saved", async () => {
+    vi.spyOn(api, "GET").mockRejectedValue(new Error("no hours"));
+    const user = show({
+      ...trip,
+      stops: [{ id: "s1", day: 0, place_id: "cafe", visit: { start: 600, end: 640 } }],
+    });
+    await user.click(button("Adjust itinerary"));
+    await user.click(button("Another suggestion"));
+    expect(screen.getByRole("alert")).toHaveTextContent("already saved");
+  });
+
   it("saves once on approval, then restores the exact original layout on undo", async () => {
     const layouts: Layout[] = [];
     vi.spyOn(api, "PUT").mockImplementation(async (_path, params) => {

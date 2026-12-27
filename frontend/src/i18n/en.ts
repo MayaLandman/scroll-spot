@@ -447,6 +447,11 @@ export const en: Strings = {
     build: "Build my itinerary",
     preview: "Suggested itinerary",
     adjust: "Adjust itinerary",
+    another: "Another suggestion",
+    anotherNone:
+      "There is no other good suggestion for this day. Add places to the trip or change your daily hours.",
+    anotherKept:
+      "The places on this day are already saved. For another suggestion, select “Replan stops already assigned to a day”.",
     savedTitle: "Your itinerary",
     saved: "Itinerary saved to your trip",
     undone: "Previous itinerary restored",
