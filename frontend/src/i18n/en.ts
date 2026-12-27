@@ -460,11 +460,8 @@ export const en: Strings = {
     dayStart: "Start of day",
     dayEnd: "End of day",
     invalid: "Choose an end time after the start time.",
-    pace: "How many places per day?",
-    relaxed: "Relaxed",
-    balanced: "Balanced",
-    packed: "Full",
-    upTo: (n) => "Up to " + n,
+    pace: "What pace suits you?",
+    paces: { relaxed: "Relaxed", balanced: "Balanced", full: "Full" },
     meals: "Which meals should each day include?",
     mealShort: { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner" },
     mealNames: { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner" },
@@ -488,7 +485,7 @@ export const en: Strings = {
     saveBottom: "Confirm and save",
     whyPlan: "How is the order chosen?",
     planSource:
-      "We use places in this trip. We start with the tightest opening windows and try to fit as many stops as possible around your pace, visit length and travel time. We prefer cafés in the morning, for example. Restaurants are placed only in the meals you chose, on top of the number of places, and dinner can follow the end of the day. Ratings and video counts do not affect the order.",
+      "We use places in this trip. We start with the tightest opening windows and try to fit as many stops as possible around your pace, the length of the day, visit length and travel time. We prefer cafés in the morning, for example. Restaurants are placed only in the meals you chose, and even a full day keeps some time to breathe. Dinner can follow the end of the day. Ratings and video counts do not affect the order.",
     untouched: "Your original day is unchanged because it didn’t fit these settings.",
     left: "Still on your shortlist",
     reason: {
