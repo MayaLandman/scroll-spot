@@ -58,6 +58,7 @@ class Stages:
                 self.settings.whisper_model,
                 self.settings.whisper_device,
                 hebrew_hint=hebrew_hint,
+                hebrew_model=self.settings.hebrew_whisper_model,
             )
         return self._transcriber(audio, self.settings.whisper_model)
 
@@ -75,15 +76,15 @@ class Stages:
         return frames + frames_from_images(images)
 
     def read_text(self, frames: list[Frame], *, hebrew: bool = False) -> list[Frame]:
-        if self._ocr is None:
-            from scrollspot.adapters.media.ocr import ocr_frames
+        if self._ocr is not None:
+            return self._ocr(frames)
+        from scrollspot.adapters.media.ocr import ocr_frames
 
-            self._ocr = ocr_frames
-        frames = self._ocr(frames)
+        boxes = ocr_frames(frames)
         if hebrew and self.settings.hebrew_ocr_dir:
             from scrollspot.adapters.media.hebrew import enrich_hebrew
 
-            enrich_hebrew(frames, self.settings.hebrew_ocr_dir)
+            enrich_hebrew(frames, boxes, self.settings.hebrew_ocr_dir)
         return frames
 
     @property

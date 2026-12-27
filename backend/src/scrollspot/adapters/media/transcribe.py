@@ -57,7 +57,12 @@ def load_wav(path: Path):
 
 
 def transcribe(
-    audio: Path, model_name: str = "small", device: str | None = None, *, hebrew_hint: bool = False
+    audio: Path,
+    model_name: str = "small",
+    device: str | None = None,
+    *,
+    hebrew_hint: bool = False,
+    hebrew_model: str | None = None,
 ) -> Transcript:
     if device is None:
         from scrollspot.core.config import get_settings
@@ -70,7 +75,12 @@ def transcribe(
         samples, vad_filter=True, beam_size=3, condition_on_previous_text=False
     )
     # Language identification is weak on short clips. Do not override confident foreign speech.
-    if hebrew_hint and info.language != "he" and info.language_probability < 0.65:
+    hebrew = hebrew_hint and info.language != "he" and info.language_probability < 0.65
+    # Segments are read lazily, so the first model has only told the language by now.
+    if hebrew_model and (hebrew or info.language == "he"):
+        model = _load_model(hebrew_model, device)
+        hebrew = True
+    if hebrew:
         segments, info = model.transcribe(
             samples, language="he", vad_filter=True, beam_size=3, condition_on_previous_text=False
         )

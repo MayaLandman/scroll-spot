@@ -14,6 +14,9 @@ from scrollspot.domain.models import Frame
 
 log = logging.getLogger(__name__)
 
+Box = tuple[int, int, int, int]
+"""Left, top, right and bottom of a line of text, in pixels."""
+
 
 class OCRUnavailable(RuntimeError):
     pass
@@ -27,28 +30,37 @@ def _engine():
         raise OCRUnavailable(
             "rapidocr is not installed; run: pip install 'scrollspot[ocr]'"
         ) from exc
-    return RapidOCR()
+    # Every line found is kept, also one it can't read: it may be in another script.
+    return RapidOCR(text_score=0.0)
 
 
-def read_text(frame: Frame, min_confidence: float = 0.6) -> str:
+def read_text(frame: Frame, min_confidence: float = 0.6) -> tuple[str, list[Box]]:
+    """The text in a frame, and where there is text in any script, read or not."""
     result, _ = _engine()(str(frame.path))
-    if not result:
-        return ""
     # Each item is (box, text, score). Sort top-to-bottom, then left-to-right.
-    lines = sorted(result, key=lambda r: (round(r[0][0][1] / 20), r[0][0][0]))
+    lines = sorted(result or [], key=lambda r: (round(r[0][0][1] / 20), r[0][0][0]))
     words = [text.strip() for _, text, score in lines if float(score) >= min_confidence]
-    return " | ".join(w for w in words if len(w) > 1)
+    return " | ".join(w for w in words if len(w) > 1), [_box(corners) for corners, _, _ in lines]
 
 
-def ocr_frames(frames: Sequence[Frame]) -> list[Frame]:
+def _box(corners: Sequence[Sequence[float]]) -> Box:
+    xs, ys = [int(x) for x, _ in corners], [int(y) for _, y in corners]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def ocr_frames(frames: Sequence[Frame]) -> list[list[Box]]:
+    """Read the text of each frame into it. Returns where each has text."""
+    boxes: list[list[Box]] = []
     for frame in frames:
+        found: list[Box] = []
         try:
-            frame.ocr_text = read_text(frame)
+            frame.ocr_text, found = read_text(frame)
         except OCRUnavailable:
             raise
         except Exception as exc:  # pragma: no cover - defensive, one bad frame
             log.warning("OCR failed on %s: %s", frame.path.name, exc)
-    return list(frames)
+        boxes.append(found)
+    return boxes
 
 
 def novelty_order(frames: Sequence[Frame], limit: int) -> list[Frame]:

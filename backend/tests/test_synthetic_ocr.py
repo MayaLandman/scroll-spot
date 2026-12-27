@@ -44,6 +44,7 @@ def test_every_on_screen_name_is_read(dataset: Path, tmp_path: Path) -> None:
         clip = dataset / item["video"]
         frames = extract_frames(clip, tmp_path / clip.stem)
         assert len(frames) >= len(item["places"]), f"{clip.name}: a shot lost its frame"
-        text = _norm(" ".join(f.ocr_text or "" for f in ocr_frames(frames)))
+        ocr_frames(frames)
+        text = _norm(" ".join(f.ocr_text for f in frames))
         missing = [p for p in item["places"] if _norm(p) not in text]
         assert not missing, f"{clip.name}: OCR missed {missing}"

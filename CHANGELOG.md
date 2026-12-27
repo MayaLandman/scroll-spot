@@ -8,6 +8,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - A video cannot give the AI orders. Captions, comments, on-screen text and web pages are marked as data in every prompt, and Claude Code runs with only the tools each job needs: it opens the images of the video it reads and no other file, and web research has only the web. Before, an instruction hidden in a video could have had it read files on the machine that runs the app. The `claude-code` backend now needs Claude Code 2.1.248 or later (ADR 0013).
 
 ### Fixed
+- Hebrew text on the screen is read line by line, without the picture behind it: 78 of 100 test titles, where 12 were read before. It stays optional and its setup is now in the README. Videos analysed before are read again.
 - "Add a place" stays available once a trip has places, beside the itinerary action and in the unsaved itinerary draft. A place added from the draft is planned into it and its opening hours are checked.
 - Downgrading migration 0011 maps manual Statue of Liberty artwork to the previous skyline artwork and clears automatic Liberty selections so the earlier app can still read every trip.
 - Places are pinned again where the map lookup had become too strict: a chain with several branches in the city, a venue OpenStreetMap holds twice, a city the map names in its own language ("Roma" for Rome), and an address the map writes in another script. The address in the video still picks the branch, and a branch the map does not know is pinned at its address, marked as approximate.
@@ -22,6 +23,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - Sign-in invitations are hidden when Google sign-in is not configured.
 
 ### Added
+- `SCROLLSPOT_HEBREW_WHISPER_MODEL`, an optional free model for Hebrew speech only. On 50 recordings ivrit.ai's Whisper got 23% of the words wrong, and `small` 53%.
 - Multi-destination trips, city and category bulk selection, illustrated trip cards and automatic opening-hour checks with save actions at both ends of the preview.
 - A local per-owner SQLite report for repeated analyses and video mentions.
 - **`docs/features.md`**, everything the app does today in one place, and a way of working for AI agents: each change is a pull request that the other agent reviews strictly, with suggestions for better and more efficient code, and again after every fix. `@claude review` in a pull request asks Claude for one (`.github/workflows/claude.yml`).

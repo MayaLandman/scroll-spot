@@ -52,6 +52,9 @@ class Settings(BaseSettings):
 
     # --- Media processing ---
     whisper_model: str = "small"
+    hebrew_whisper_model: str | None = Field(
+        default=None, description="Reads Hebrew speech instead of whisper_model."
+    )
     whisper_device: str = Field(default="auto", description="auto, cpu, cuda or mps")
     scene_threshold: float = 0.30
     frame_interval: float = Field(default=2.0, description="Max seconds between sampled frames.")
