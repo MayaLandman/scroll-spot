@@ -3,10 +3,10 @@ its notes in linked lists and what a map says of it in rows of their own."""
 
 from __future__ import annotations
 
-from itertools import count
+from itertools import chain, count
 from typing import Any
 
-from sqlalchemy import CursorResult, case, delete, select, update
+from sqlalchemy import CursorResult, and_, case, delete, or_, select, update
 from sqlalchemy.orm import Session
 
 from scrollspot.adapters.db.repositories.base import _moment, _Repo, _seconds
@@ -110,23 +110,24 @@ def _home(
     s: Session, owner: str, place: PlaceFields, *first: str
 ) -> tuple[str, SavedPlaceRow | None]:
     """The id a place goes by among the owner's, and its row if it is saved already. Another
-    place may hold any of its ids (a branch of the chain, a pin corrected since), so each is
-    compared by its spot, and a place with no match takes the first free id."""
-
-    def held(pid: str) -> SavedPlaceRow | None:
-        return s.get(SavedPlaceRow, (owner, pid), with_for_update=True)
-
-    last = place_id(place.name, place.city, place.branch)
-    ids = dict.fromkeys([*first, place_id(place.name, place.city), last])
-    there = {pid: held(pid) for pid in ids}
-    for n in count(2):
-        if there[last] is None:
-            break
-        last = place_id(place.name, place.city, f"{place.branch}/{n}")
-        there[last] = held(last)
-    same = (pid for pid, row in there.items() if row and to_model(row).same_spot(place))
-    pid = next(same, None) or next(pid for pid, row in there.items() if row is None)
-    return pid, there[pid]
+    place may hold any of its ids (a branch of the chain, a pin corrected since), so all of
+    its name in the city are compared by their spot. With no match it takes a free id."""
+    by_branch = place_id(place.name, place.city, place.branch)
+    ids = list(dict.fromkeys([*first, place_id(place.name, place.city), by_branch]))
+    named = and_(SavedPlaceRow.name == place.name, SavedPlaceRow.city == place.city)
+    query = (
+        select(SavedPlaceRow)
+        .where(SavedPlaceRow.owner_id == owner, or_(SavedPlaceRow.id.in_(ids), named))
+        .order_by(SavedPlaceRow.id)
+        .with_for_update()
+    )
+    there = {row.id: row for row in s.scalars(query)}
+    for pid in dict.fromkeys([*ids, *there]):
+        if pid in there and to_model(there[pid]).same_spot(place):
+            return pid, there[pid]
+    numbered = (place_id(place.name, place.city, f"{place.branch}/{n}") for n in count(2))
+    free = (pid for pid in chain(ids, numbered) if pid not in there)
+    return next(pid for pid in free if s.get(SavedPlaceRow, (owner, pid)) is None), None
 
 
 class SqlPlaceRepository(_Repo):

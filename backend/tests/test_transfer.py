@@ -107,6 +107,10 @@ def test_a_place_is_kept_when_others_hold_every_id_it_could_have(engine: Engine)
     assert again.lat == 41.90 and again.sources == ["https://video.example/2"]
     assert len(places.all(ACCOUNT)) == 3
 
+    places.delete(second.id, ACCOUNT)  # an id between its own and the first is free now
+    [again] = places.add([new], ACCOUNT)
+    assert again.lat == 41.90 and len(places.all(ACCOUNT)) == 2
+
 
 def test_a_place_in_both_keeps_the_guests_words_and_list_notes(engine: Engine) -> None:
     places = SqlPlaceRepository(engine)
